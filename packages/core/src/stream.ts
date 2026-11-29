@@ -95,6 +95,7 @@ export class BidiStream {
   #text = '';
   #currentText = '';
   #completedParagraphs: StreamParagraph[] = [];
+  #paragraphStarts = [0];
   #direction: Direction;
   #locked = false;
   #lastChanged = false;
@@ -303,6 +304,7 @@ export class BidiStream {
     this.#text = '';
     this.#currentText = '';
     this.#completedParagraphs = [];
+    this.#paragraphStarts = [0];
     this.#direction = this.#fallback;
     this.#locked = false;
     this.#lastChanged = false;
@@ -363,6 +365,11 @@ export class BidiStream {
     this.#lastChanged = previous !== this.#direction;
     this.#finished = true;
     return this.snapshot();
+  }
+
+  /** UTF-16 source starts, in the same order as the current raw stream's paragraphs. */
+  getParagraphSourceStarts(): number[] {
+    return [...this.#paragraphStarts];
   }
 
   snapshot(): BidiStreamSnapshot {
@@ -487,7 +494,8 @@ export class BidiStream {
     this.#updateLiveDirection();
   }
 
-  #completeCurrentParagraph(): void {
+  #completeCurrentParagraph(nextStart: number): void {
+    this.#paragraphStarts.push(nextStart);
     this.#flushPendingHighSurrogate();
     this.#completedParagraphs.push({
       text: this.#currentText,
@@ -550,7 +558,7 @@ export class BidiStream {
         break;
       }
       this.#appendCurrent(combined.slice(start, match.index));
-      this.#completeCurrentParagraph();
+      this.#completeCurrentParagraph(this.#text.length - combined.length + end);
       start = end;
     }
     this.#appendCurrent(combined.slice(start));
@@ -578,13 +586,16 @@ export class BidiStream {
       }
 
       if (newline) {
+        const nextStart = this.#text.length - combined.length + index + 1;
         if (this.#markdownBoundaryOpen) {
+          this.#paragraphStarts[this.#paragraphStarts.length - 1] = nextStart;
           this.#pendingMarkdownSeparator = '';
           continue;
         }
         if (this.#pendingMarkdownSeparator) {
           this.#pendingMarkdownSeparator = '';
-          if (this.#currentText) this.#completeCurrentParagraph();
+          if (this.#currentText) this.#completeCurrentParagraph(nextStart);
+          else this.#paragraphStarts[this.#paragraphStarts.length - 1] = nextStart;
           this.#markdownBoundaryOpen = true;
         } else {
           this.#pendingMarkdownSeparator = newline;
@@ -648,8 +659,8 @@ export class BidiStream {
     let match: RegExpExecArray | null;
     while ((match = separator.exec(combined)) !== null) {
       this.#appendCurrent(combined.slice(start, match.index));
-      this.#completeCurrentParagraph();
       start = match.index + match[0].length;
+      this.#completeCurrentParagraph(start);
       if (match[0].length === 0) {
         const codePoint = combined.codePointAt(separator.lastIndex);
         const unicodeSets = (separator as RegExp & { readonly unicodeSets?: boolean }).unicodeSets === true;

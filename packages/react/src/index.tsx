@@ -1,6 +1,5 @@
 import {
   createBidiStream,
-  DEFAULT_PARAGRAPH_SEPARATOR_SOURCE,
   detectDirection,
   needsBidiIntervention,
   planInlineIsolation,
@@ -232,6 +231,15 @@ export function useBidiStream(
   options: BidiStreamOptions = {},
   completed = false
 ): UseBidiStreamResult {
+  const { snapshot, reset, finish } = useStreamLayout(text, options, completed);
+  return { snapshot, reset, finish };
+}
+
+function streamLayout(stream: ReturnType<typeof createBidiStream>, snapshot: BidiStreamSnapshot) {
+  return { snapshot, paragraphStarts: stream.getParagraphSourceStarts() };
+}
+
+function useStreamLayout(text: string, options: BidiStreamOptions = {}, completed = false) {
   const optionsKey = bidiStreamOptionsKey(options);
   const stateRef = useRef<{
     stream: ReturnType<typeof createBidiStream>;
@@ -252,7 +260,10 @@ export function useBidiStream(
       completed
     };
   }
-  const [snapshot, setSnapshot] = useState(() => stateRef.current!.snapshot);
+  const [layout, setLayout] = useState(() => {
+    const state = stateRef.current!;
+    return streamLayout(state.stream, state.snapshot);
+  });
 
   useIsomorphicLayoutEffect(() => {
     const state = stateRef.current!;
@@ -261,7 +272,7 @@ export function useBidiStream(
       let next = text ? stream.push(text) : stream.snapshot();
       if (completed) next = stream.finish();
       stateRef.current = { stream, previousText: text, optionsKey, snapshot: next, completed };
-      setSnapshot(next);
+      setLayout(streamLayout(stream, next));
       return;
     }
     const previous = state.previousText;
@@ -277,25 +288,27 @@ export function useBidiStream(
     }
     if (completed && !state.completed) next = state.stream.finish();
     state.completed = completed;
-    state.snapshot = next;
-    setSnapshot(next);
+    if (next !== state.snapshot) {
+      state.snapshot = next;
+      setLayout(streamLayout(state.stream, next));
+    }
   }, [text, optionsKey, completed]);
 
   return {
-    snapshot,
+    ...layout,
     reset: () => {
       const state = stateRef.current!;
       state.previousText = '';
       state.completed = false;
       state.snapshot = state.stream.reset();
-      setSnapshot(state.snapshot);
+      setLayout(streamLayout(state.stream, state.snapshot));
     },
     finish: () => {
       const state = stateRef.current!;
       if (state.snapshot.finished) return;
       state.completed = true;
       state.snapshot = state.stream.finish();
-      setSnapshot(state.snapshot);
+      setLayout(streamLayout(state.stream, state.snapshot));
     }
   };
 }
@@ -306,52 +319,15 @@ export interface StreamingBidiMessageProps extends Omit<BidiMessageProps, 'text'
   completed?: boolean;
 }
 
-function streamParagraphParts(
-  text: string,
-  customSeparator?: RegExp,
-  paragraphBoundary?: BidiStreamOptions['paragraphBoundary']
-): Array<{ text: string; separator: string }> {
-  const separator = paragraphBoundary === 'markdown'
-    ? /(?:\r\n|\r|\n)[ \t]*(?:\r\n|\r|\n)/gu
-    : customSeparator
-    ? new RegExp(
-        customSeparator.source,
-        customSeparator.flags.replaceAll('y', '').includes('g')
-          ? customSeparator.flags.replaceAll('y', '')
-          : `${customSeparator.flags.replaceAll('y', '')}g`
-      )
-    : new RegExp(DEFAULT_PARAGRAPH_SEPARATOR_SOURCE, 'gu');
-  const parts: Array<{ text: string; separator: string }> = [];
-  let start = 0;
-  let match: RegExpExecArray | null;
-  while ((match = separator.exec(text)) !== null) {
-    parts.push({ text: text.slice(start, match.index), separator: match[0] });
-    start = match.index + match[0].length;
-    if (match[0].length === 0) {
-      const codePoint = text.codePointAt(separator.lastIndex);
-      const unicodeSets = (separator as RegExp & { readonly unicodeSets?: boolean }).unicodeSets === true;
-      separator.lastIndex += (separator.unicode || unicodeSets) && codePoint !== undefined && codePoint > 0xffff ? 2 : 1;
-    }
-  }
-  parts.push({ text: text.slice(start), separator: '' });
-  return parts;
-}
-
 export const StreamingBidiMessage = forwardRef<HTMLElement, StreamingBidiMessageProps>(function StreamingBidiMessage(
   { text, streamOptions, completed = false, children, ...props },
   ref
 ) {
-  const { snapshot } = useBidiStream(text, streamOptions, completed);
+  const { snapshot, paragraphStarts } = useStreamLayout(text, streamOptions, completed);
   const paragraphDirections = new Set(snapshot.paragraphs
     .filter((paragraph) => paragraph.text.length > 0)
     .map((paragraph) => paragraph.direction));
-  const paragraphParts = streamParagraphParts(
-    snapshot.text,
-    streamOptions?.paragraphSeparator,
-    streamOptions?.paragraphBoundary
-  );
-  const canRenderParagraphs = (children === undefined || children === snapshot.text)
-    && paragraphParts.length === snapshot.paragraphs.length;
+  const canRenderParagraphs = children === undefined || children === snapshot.text;
   if (canRenderParagraphs && snapshot.paragraphs.length > 1 && paragraphDirections.size > 1) {
     const {
       as = 'article',
@@ -374,7 +350,7 @@ export const StreamingBidiMessage = forwardRef<HTMLElement, StreamingBidiMessage
     if (majorityThreshold !== undefined) childOptions.majorityThreshold = majorityThreshold;
     if (technicalIdentifiers !== undefined) childOptions.technicalIdentifiers = technicalIdentifiers;
     if (intervention !== undefined) childOptions.intervention = intervention;
-    return createElement(as, { ...outerProps, ref }, snapshot.paragraphs.map((paragraph) => (
+    const blocks = snapshot.paragraphs.map((paragraph) => (
       <Fragment key={paragraph.index}>
         <BidiMessage
           {...childOptions}
@@ -383,9 +359,13 @@ export const StreamingBidiMessage = forwardRef<HTMLElement, StreamingBidiMessage
           style={{ display: 'block', whiteSpace: 'pre-wrap' }}
           text={paragraph.text}
         />
-        {paragraphParts[paragraph.index]!.separator}
+        {snapshot.text.slice(
+          paragraphStarts[paragraph.index]! + paragraph.text.length,
+          paragraphStarts[paragraph.index + 1]
+        )}
       </Fragment>
-    )));
+    ));
+    return createElement(as, { ...outerProps, ref }, snapshot.text.slice(0, paragraphStarts[0]), blocks);
   }
   const streamNeedsIntervention = snapshot.direction === 'rtl'
     || needsBidiIntervention(text, {

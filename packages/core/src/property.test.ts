@@ -35,6 +35,40 @@ function splitsSurrogatePair(text: string, offset: number): boolean {
 }
 
 describe('property-based invariants', () => {
+  it('maps every streamed paragraph to immutable source offsets across chunk boundaries', () => {
+    const inputs = [
+      { text: 'A\r\n\r\nسلام\u0085\u2029B', options: {} },
+      { text: '\r\n\r\nA\nsoft\r\n \t\r\n\r\n  ب\r\n\r\n\t', options: { paragraphBoundary: 'markdown' as const } },
+      { text: 'A😀||שלום||A😀', options: { paragraphSeparator: /\|\||(?=😀)/gu } }
+    ];
+    for (const { text, options } of inputs) {
+      const stream = createBidiStream(options);
+      function check() {
+        const snapshot = stream.snapshot();
+        const starts = stream.getParagraphSourceStarts();
+        expect(starts).toHaveLength(snapshot.paragraphs.length);
+        let previousEnd = 0;
+        for (const p of snapshot.paragraphs) {
+          const start = starts[p.index]!;
+          expect(start).toBeGreaterThanOrEqual(previousEnd);
+          expect(start).toBeLessThanOrEqual(snapshot.text.length);
+          previousEnd = start + p.text.length;
+          expect(snapshot.text.slice(start, previousEnd)).toBe(p.text);
+        }
+        starts[0] = -1;
+        expect(stream.getParagraphSourceStarts()[0]).toBeGreaterThanOrEqual(0);
+      }
+      for (let i = 0; i < text.length; i += 1) {
+        stream.push(text[i]!);
+        check();
+      }
+      stream.finish();
+      check();
+      stream.reset('New');
+      expect(stream.getParagraphSourceStarts()).toEqual([0]);
+    }
+  });
+
   it('never mutates source text and reports internally consistent raw counts', () => {
     fc.assert(fc.property(fc.string({ maxLength: 300 }), (source) => {
       const result = analyzeText(source);

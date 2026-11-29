@@ -275,6 +275,33 @@ describe('React adapter', () => {
       .toBe('<article>Hello world</article>');
   });
 
+  it.each([
+    ['triple LF', 'Hello world\n\n\nسلام به همه', 'Hello world', 'سلام به همه'],
+    ['soft CRLF', 'Hello world\r\ncontinued here\r\n\r\nسلام به همه', 'Hello world\r\ncontinued here', 'سلام به همه'],
+    ['outer and tabbed blank lines', '\r\n\r\nEnglish\r\n \t\r\n\r\n  سلام\r\n\r\n\t', 'English', '  سلام']
+  ])('preserves exact client text before and after finishing %s', async (_name, source, first, second) => {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    try {
+      for (let end = 1; end <= source.length; end += 1) {
+        const prefix = source.slice(0, end);
+        await act(async () => root.render(
+          <StreamingBidiMessage text={prefix} streamOptions={{ paragraphBoundary: 'markdown' }} />
+        ));
+        expect(container.textContent).toBe(prefix);
+      }
+      await act(async () => root.render(
+        <StreamingBidiMessage text={source} streamOptions={{ paragraphBoundary: 'markdown' }} completed />
+      ));
+      expect(container.textContent).toBe(source);
+      const blocks = [...container.querySelectorAll('article > span')].filter((block) => block.textContent);
+      expect(blocks.map((block) => [block.textContent, block.getAttribute('dir')]))
+        .toEqual([[first, 'ltr'], [second, 'rtl']]);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
   it('preserves consecutive streaming paragraph separators and empty paragraphs', () => {
     const source = 'Hello\n\n\u0633\u0644\u0627\u0645\u2029English';
     const html = renderToStaticMarkup(<StreamingBidiMessage text={source} completed />);

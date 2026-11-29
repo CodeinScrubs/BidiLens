@@ -38,6 +38,11 @@ stream.push('old response');
 stream.reset(source); // clear and analyze replacement text atomically
 ```
 
+For a raw text stream, `stream.getParagraphSourceStarts()` returns a copy of the current
+UTF-16 offsets in snapshot paragraph order. Each paragraph's text occupies
+`[start, start + paragraph.text.length)`. Slice the original source between those
+ranges to retain its exact leading, trailing and inter-paragraph separators.
+
 `needsBidiIntervention(text, context)` exposes the shared non-interference
 gate. LTR-only text in an LTR context returns `false`; RTL content, bidi
 formatting controls, an inherited RTL context, or `{ intervention: 'always' }`
