@@ -931,6 +931,7 @@ export class BidiMarkdownStream implements BidiMarkdownStreamSession {
   #revision = 0;
   #parseCount = 0;
   #finished = false;
+  #rendering = false;
   #openFence: OpenFenceContext | null = null;
   #terminalBlockPending = false;
   #preferLineDirection = false;
@@ -993,6 +994,7 @@ export class BidiMarkdownStream implements BidiMarkdownStreamSession {
   }
 
   push(chunk: string): void {
+    if (this.#rendering) throw new Error('Cannot push during a Markdown render.');
     if (this.#finished) throw new Error('Cannot push after finish().');
     if (!chunk) return;
     const terminalBoundary = this.#terminalBlockPending
@@ -1007,7 +1009,7 @@ export class BidiMarkdownStream implements BidiMarkdownStreamSession {
   getUpdate(): BidiMarkdownStreamUpdate {
     const hasPendingSource = this.#source.length !== this.#renderedThrough;
     const structuralRevisionRequired = hasPendingSource && this.#completedStructuralBoundary;
-    if (!this.#finished && hasPendingSource
+    if (!this.#rendering && !this.#finished && hasPendingSource
       && (this.#source.length >= this.#nextCheckpoint || structuralRevisionRequired)) {
       return this.#parse(this.#revision === 0 ? 'initial-render' : 'open-markdown');
     }
@@ -1016,12 +1018,11 @@ export class BidiMarkdownStream implements BidiMarkdownStreamSession {
 
   finish(): BidiMarkdownStreamUpdate {
     if (this.#finished) return this.#snapshot(false, [], [], { added: [], removed: [] });
-    this.#finished = true;
-    this.#directionStream.finish();
     return this.#parse('final-reconciliation');
   }
 
   reset(initialText = ''): BidiMarkdownStreamUpdate {
+    const document = this.#renderDocument(initialText);
     this.#finished = false;
     this.#source = initialText;
     this.#directionStream = new BidiStream(directionStreamOptions(this.#options));
@@ -1029,12 +1030,24 @@ export class BidiMarkdownStream implements BidiMarkdownStreamSession {
     this.#pendingLineDirectionStream = new BidiStream(directionStreamOptions(this.#options));
     this.#directionStream.reset(initialText);
     this.#nextCheckpoint = 1;
-    return this.#parse('reset');
+    return this.#parse('reset', document);
   }
 
-  #parse(reason: MarkdownDirtyRegion['reason']): BidiMarkdownStreamUpdate {
+  #renderDocument(source: string): BidiMarkdownDocument {
+    if (this.#rendering) throw new Error('Cannot start another render on this Markdown stream.');
+    this.#rendering = true;
+    try {
+      return analyzeConfiguredBidiMarkdown(this.#markdownIt, source, this.#options);
+    } finally {
+      this.#rendering = false;
+    }
+  }
+
+  #parse(
+    reason: MarkdownDirtyRegion['reason'],
+    current = this.#renderDocument(this.#source)
+  ): BidiMarkdownStreamUpdate {
     const previous = this.#document;
-    const current = analyzeConfiguredBidiMarkdown(this.#markdownIt, this.#source, this.#options);
     const changedBlocks = changedBlockIndexes(previous.blocks, current.blocks);
     const dirtyStart = reason === 'reset'
       ? 0
@@ -1046,6 +1059,10 @@ export class BidiMarkdownStream implements BidiMarkdownStreamSession {
       ? []
       : [{ start: dirtyStart, end: current.source.length, reason }];
     const delta = securityDelta(previous, current);
+    if (reason === 'final-reconciliation') {
+      this.#directionStream.finish();
+      this.#finished = true;
+    }
     this.#document = current;
     this.#renderedThrough = this.#source.length;
     this.#resetPendingStructure();

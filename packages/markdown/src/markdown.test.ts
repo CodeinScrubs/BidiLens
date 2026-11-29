@@ -1521,6 +1521,61 @@ describe('rich Markdown streaming', () => {
       .toBe('Hello world');
   });
 
+  it.each([false, true])('can retry a failed final render (append before retry: %s)', (append) => {
+    const parser = new MarkdownIt({ html: false });
+    let fail = false;
+    parser.renderer.rules.text = (tokens, index) => {
+      if (fail) throw new Error('temporary renderer error');
+      return parser.utils.escapeHtml(tokens[index]!.content);
+    };
+    const stream = createBidiMarkdownStream(parser);
+    stream.push('سلام');
+    const prior = stream.getUpdate();
+    stream.push(' دنیا');
+    fail = true;
+    expect(() => stream.finish()).toThrow('temporary renderer error');
+    expect(() => stream.finish()).toThrow('temporary renderer error');
+    fail = false;
+    if (append) stream.push('!');
+    const source = append ? 'سلام دنیا!' : 'سلام دنیا';
+    const done = stream.finish();
+    expect(done.finished).toBe(true);
+    expect(done.document).toEqual(analyzeBidiMarkdown(parser, source));
+    expect(done.renderedThrough).toBe(source.length);
+    expect(done.stableThrough).toBe(source.length);
+    expect(done.pendingSourceRange).toBeNull();
+    expect(done.revision).toBe(prior.revision + 1);
+    expect(done.parseCount).toBe(prior.parseCount + 1);
+    expect(stream.finish().revision).toBe(done.revision);
+    expect(() => stream.push('late')).toThrow('Cannot push after finish()');
+  });
+
+  it('retains the prior document on failed reset and guards same-stream renderer reentry', () => {
+    const parser = new MarkdownIt({ html: false });
+    const stream = createBidiMarkdownStream(parser);
+    stream.push('First.');
+    const original = stream.finish();
+    const renderText = parser.renderer.rules.text!;
+    parser.renderer.rules.text = () => { throw new Error('reset failed'); };
+    expect(() => stream.reset('Replacement')).toThrow('reset failed');
+    expect(stream.getUpdate().document).toEqual(original.document);
+    expect(stream.getUpdate().source).toBe('First.');
+    expect(stream.getUpdate().finished).toBe(true);
+    parser.renderer.rules.text = renderText;
+    stream.reset();
+    stream.push('سلام دنیا');
+    parser.renderer.rules.text = (...args) => {
+      expect(stream.getUpdate().finished).toBe(false);
+      expect(() => stream.push('extra')).toThrow('during a Markdown render');
+      expect(() => stream.finish()).toThrow('another render');
+      expect(() => stream.reset('other')).toThrow('another render');
+      return renderText(...args);
+    };
+    const done = stream.finish();
+    expect(done.document.source).toBe('سلام دنیا');
+    expect(done.pendingSourceRange).toBeNull();
+  });
+
   it('resets replacement text atomically and rejects pushes after finishing', () => {
     const session = createBidiMarkdownStream(new MarkdownIt({ html: false }));
     session.push('old \u202Eresponse');
