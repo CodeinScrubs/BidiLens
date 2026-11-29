@@ -27,7 +27,7 @@
     "packages/core/src/paragraph.ts": "02032b85031bd9cd65a0a25004eaef58020733635cf927da83f72e9589ae1ab4",
     "packages/core/src/security.ts": "4bcc6f0a91a780eecd22c021fd1fc30a69ac68c5b3e7944721cd877ebebe0dbb",
     "packages/core/src/segments.ts": "24fd6dafb4b6211131cd2f3d56489dd2d1dd474727a58c2c5c592144a4301f65",
-    "packages/core/src/stream.ts": "2b7e57cd6e2355639384a048fdaaf6b66b1d6304597cd5696a3403d926542b79",
+    "packages/core/src/stream.ts": "fa88cc26591427fbe82597302e35f86feea9997f4347128c59d6348e81a3da6d",
     "packages/core/src/types.ts": "f0350b53d142c51e5a2383a57efe525eca8f4a141979a727673aca2908d05910",
     "packages/core/src/unicode-ranges.ts": "b4bb886239267f33d0492ca05fa10b2ac81793e5665f29d998b39a7a98f9d0f3",
     "packages/html/src/index.ts": "73de0b4e69b04f350d8ff8829ca355ef38a748339da69aafb7e57995a0c3dcbc",
