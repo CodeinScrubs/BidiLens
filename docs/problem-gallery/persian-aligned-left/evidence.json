@@ -1,7 +1,7 @@
 {
   "id": "persian-aligned-left",
   "title": "RTL order with physical left alignment",
-  "capturedAt": "2026-12-03T10:20:37.161Z",
+  "capturedAt": "2026-12-03T14:35:23.823Z",
   "renderer": "Chromium 153.0.8010.12",
   "artifactStatus": "unreleased source checkout; not a deployed host integration",
   "baseline": "auto",
