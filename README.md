@@ -4,6 +4,10 @@
 
 # BidiLens
 
+This source checkout prepares npm `0.5.0`. It is not a publication notice:
+the last independently verified public npm release is `0.4.0`, and Android
+remains separately published at `0.1.2`.
+
 **Render Persian, Arabic, Hebrew, and English together—without reversing your text.**
 
 [![CI](https://github.com/CodeinScrubs/BidiLens/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeinScrubs/BidiLens/actions/workflows/ci.yml)

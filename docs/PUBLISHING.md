@@ -6,6 +6,11 @@ checklist records the completed web/npm `0.4.0` and Android/Maven `0.1.2`
 releases, preserves earlier publication evidence, and defines the controls
 required for future releases.
 
+The `0.5.0` preparation uses the same fixed group of 12 npm packages. Until
+the protected workflow publishes and independent verification succeeds,
+`0.5.0` is a source candidate only. Do not change install pins from published
+`0.4.0` based on the version bump. Android versioning and publication are separate.
+
 ## Current verified npm release — 2026-09-07
 
 All 12 npm packages are public at `0.4.0` from protected `main` commit
@@ -238,10 +243,10 @@ pnpm run verify:production
 git status --short
 ```
 
-`verify:production` expands to the quality, three-browser visual, package type,
-packed Markdown-It 13/14/15 compatibility, dependency-audit, SBOM, and
-clean-release gate set that CI and release preparation enforce as separate
-steps.
+`verify:production` runs source quality, three-browser visual checks, packed
+React hydration on React 18 and 19, package types, packed Markdown-It 13/14/15
+compatibility, dependency audit, SBOM validation, performance budgets, and the
+clean-release gate.
 
 `release:check` rejects a dirty tree, packs each public package, checks files
 and dependency protocols, installs all local tarballs into a temporary strict

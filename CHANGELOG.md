@@ -3,7 +3,22 @@
 All notable changes to this project are recorded here. The complete package set
 is published under the public `@bidilens` npm scope.
 
-## Unreleased
+## 0.5.0 — prepared, not yet published
+
+- Preserve authored CR and CRLF in streamed React server HTML and hydrated
+  DOM using the opt-in `preserveCarriageReturns` prop. Keep existing markup
+  unchanged by default. Gate publication on the packed React 18/19
+  cross-browser tests without granting the preflight publishing credentials.
+- Preserve exact streamed paragraph separators, retry failed rich Markdown
+  finalization without discarding committed state, and use pinned Unicode 17
+  compact quantity boundaries in JavaScript.
+- Keep Markdown-It inline isolation when a host rule starts a nested render
+  on the same parser, even if the nested render throws and the host recovers.
+- Add six curated Persian/English corpus cases and a tenth before/after pair.
+  Verify per-cell direction independently of physical alignment and table
+  layout. These examples are not native-reader certification or adoption proof.
+- Reject empty CLI corpora, deduplicate repeated audit files, and restore
+  DOM-owned isolates when inline isolation is turned off.
 
 - Preserve host stylesheet and inherited physical alignment in React/Vue,
   including React messages with independently directed streamed paragraphs;
@@ -54,7 +69,8 @@ is published under the public `@bidilens` npm scope.
 - Make Compose `BidiText` selection-safe by default; add `BidiSelectableText`
   for isolated read-only display with native source-offset selection/copy.
   Explicit isolated `BidiText` is display-only. See `android/README.md`.
-- Update npm security support to `0.4.x` and check it against the manifest.
+- Keep the verified npm `0.4.x` security-support line active until publication
+  and independent verification of `0.5.0`.
 - Exclude generated Playwright trace reports from source linting. See the
   [hardening verification record](docs/AUDIT_HARDENING.md) for checks and limits.
 

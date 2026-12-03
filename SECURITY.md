@@ -8,6 +8,9 @@ and superseded patches are not supported.
 The superseded npm `0.3.x` line does not receive separate backports; upgrade to
 the latest supported npm release.
 
+The public `0.5.x` npm line will become the supported line once its publication
+is verified. The source version bump alone does not end `0.4.x` support.
+
 ## Reporting a vulnerability
 
 Use [GitHub Private Vulnerability Reporting](https://github.com/CodeinScrubs/BidiLens/security/advisories/new).
