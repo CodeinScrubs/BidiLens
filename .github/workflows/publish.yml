@@ -50,6 +50,17 @@ jobs:
           pnpm run check
           pnpm run deps:audit
           pnpm run release:check
+      - name: Enforce isolated performance regression budgets
+        id: performance-regressions
+        run: pnpm exec tsx scripts/benchmark.ts --regressions-only --output benchmarks/results/regressions.json
+      - name: Retain publishing performance evidence
+        if: always() && steps.performance-regressions.outcome != 'skipped'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: isolated-performance-npm-${{ inputs.version }}
+          path: benchmarks/results/regressions.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Publish verified tarballs
         id: publish-packages
         run: pnpm run npm:release:publish -- --version "${{ inputs.version }}"

@@ -111,6 +111,7 @@ pnpm run deps:audit
 pnpm run release:check
 pnpm run sbom
 pnpm run sbom:check
+pnpm run benchmark:regressions
 ```
 
 Node.js 22.12 is the minimum supported server runtime. React 18–19, Vue 3.5+, and
