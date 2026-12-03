@@ -138,7 +138,7 @@ final class BidiLensTests: XCTestCase {
         }
         let url = try XCTUnwrap(Bundle.module.url(forResource: "cases", withExtension: "json"))
         let cases = try JSONDecoder().decode([CorpusCase].self, from: Data(contentsOf: url))
-        XCTAssertEqual(cases.count, 941)
+        XCTAssertEqual(cases.count, 947, "Canonical corpus size changed; review the Swift gate")
         for item in cases {
             let expected: BidiDirection = switch item.expected {
             case "rtl": .rightToLeft
