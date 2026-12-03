@@ -9,6 +9,248 @@ use bidilens_core::{
 use serde::Deserialize;
 
 #[test]
+fn boundary_queries_and_additive_phrases_remain_whole() {
+    for literal in [r"\bTB\b", "[[:<:]]TB[[:>:]]"] {
+        let source = format!("برای جستجوی واژه، {literal} را وارد کنید.");
+        assert_eq!(
+            find_technical_token_ranges(&source, &[])
+                .iter()
+                .filter(|range| range.kind == bidilens_core::TechnicalTokenKind::Code)
+                .map(|range| range.text.as_str())
+                .collect::<Vec<_>>(),
+            vec![literal]
+        );
+        assert_eq!(
+            plan_inline_isolation(&source, Direction::Rtl, &AnalysisOptions::default())
+                .unwrap()
+                .iter()
+                .map(|range| range.text.as_str())
+                .collect::<Vec<_>>(),
+            vec![literal]
+        );
+    }
+    for literal in [
+        r"\bTB",
+        r"\bTB\bSuffix",
+        r"prefix\bTB\b",
+        r"\\bTB\b",
+        "[[:<:]]TB",
+        "[[:<:]]TB[[:>:]]Suffix",
+    ] {
+        assert!(
+            !find_technical_token_ranges(literal, &[])
+                .iter()
+                .any(|range| range.kind == bidilens_core::TechnicalTokenKind::Code)
+        );
+    }
+    let options = AnalysisOptions::default();
+    for literal in [r"\bTB\b", "[[:<:]]TB[[:>:]]"] {
+        for word in ["é", "ش", "²", "Ⅳ", "𝒜", "𐒠"] {
+            for source in [format!("{word}{literal}"), format!("{literal}{word}")] {
+                assert!(
+                    !find_technical_token_ranges(&source, &[])
+                        .iter()
+                        .any(|range| range.kind == bidilens_core::TechnicalTokenKind::Code),
+                    "{source}"
+                );
+            }
+        }
+    }
+    assert_eq!(
+        plan_inline_isolation("دفاع IgM + complement مهم است.", Direction::Rtl, &options)
+            .unwrap()
+            .iter()
+            .map(|range| range.text.as_str())
+            .collect::<Vec<_>>(),
+        vec!["IgM + complement"]
+    );
+    for separator in [": ", ", ", " → ", "\n+ ", "\u{2029}+ "] {
+        let source = format!("دفاع IgM{separator}complement مهم است.");
+        assert!(
+            !plan_inline_isolation(&source, Direction::Rtl, &options)
+                .unwrap()
+                .iter()
+                .any(|range| range.text.contains(separator))
+        );
+    }
+    assert!(
+        plan_inline_isolation(r"Use \bTB\b + complement", Direction::Ltr, &options)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn compact_numbers_and_percentages_remain_units() {
+    for token in [
+        "1,000,000",
+        "۱٬۰۰۰٬۰۰۰",
+        "۱۲۳٫۴۵",
+        "50%",
+        "۵۰٪",
+        "%50",
+        "٪۵۰",
+    ] {
+        let source = format!("👋 مقدار {token} است.");
+        let ranges =
+            plan_inline_isolation(&source, Direction::Rtl, &AnalysisOptions::default()).unwrap();
+        assert_eq!(
+            ranges
+                .iter()
+                .map(|range| range.text.as_str())
+                .collect::<Vec<_>>(),
+            vec![token]
+        );
+        for range in ranges {
+            assert_eq!(&source[range.source_range.bytes], token);
+        }
+    }
+    assert_eq!(
+        find_technical_token_ranges("1,000,000x", &[])
+            .iter()
+            .map(|range| range.text.as_str())
+            .collect::<Vec<_>>(),
+        vec!["1,000"]
+    );
+    assert!(find_technical_token_ranges("123x", &[]).is_empty());
+}
+
+#[test]
+fn display_math_preserves_paragraph_safe_isolation() {
+    for math in [
+        "$$\nx = y\n$$",
+        "$$\r\nx = y\r\n$$",
+        "\\[\nx = y\n\\]",
+        "\\[x = y\\]",
+    ] {
+        let source = format!("سلام {math} تمام");
+        assert_eq!(
+            find_technical_token_ranges(&source, &[])
+                .iter()
+                .filter(|range| range.kind == bidilens_core::TechnicalTokenKind::Math)
+                .map(|range| range.text.as_str())
+                .collect::<Vec<_>>(),
+            vec![math]
+        );
+        for range in
+            plan_inline_isolation(&source, Direction::Rtl, &AnalysisOptions::default()).unwrap()
+        {
+            assert!(!range.text.contains(['\r', '\n']));
+            assert_eq!(&source[range.source_range.bytes], range.text);
+        }
+    }
+    for source in ["$x\ny$", "\\(x\ny\\)", "\\\\[x\\]", "\\[x", "$$\nx"] {
+        assert!(
+            !find_technical_token_ranges(source, &[])
+                .iter()
+                .any(|range| range.kind == bidilens_core::TechnicalTokenKind::Math)
+        );
+    }
+}
+
+#[test]
+fn explicit_exclusion_is_honored_in_first_strong_modes() {
+    for strategy in [
+        DetectionStrategy::FirstStrong,
+        DetectionStrategy::StrictUax9,
+    ] {
+        let automatic = AnalysisOptions {
+            strategy,
+            ..AnalysisOptions::default()
+        };
+        assert_eq!(
+            detect_direction("React فارسی", &automatic),
+            Ok(Direction::Ltr)
+        );
+        assert_eq!(
+            detect_direction(
+                "React فارسی",
+                &automatic.clone().with_technical_token_exclusion(true)
+            ),
+            Ok(Direction::Rtl)
+        );
+        assert_eq!(
+            detect_direction(
+                "React فارسی",
+                &automatic.with_technical_token_exclusion(false)
+            ),
+            Ok(Direction::Ltr)
+        );
+    }
+}
+
+#[test]
+fn commands_are_conservative_and_urls_trim_mixed_closers() {
+    for source in [
+        "go is a verb that means رفتن.",
+        "python is a language for humans زبان.",
+        "git is a great tool ابزار.",
+    ] {
+        assert!(
+            !find_technical_token_ranges(source, &[])
+                .iter()
+                .any(|r| r.kind == bidilens_core::TechnicalTokenKind::Command)
+        );
+    }
+    for source in [
+        "npm install",
+        "pnpm run test",
+        "git status",
+        "go run main.go",
+        "python -m pip",
+        "node script.js",
+    ] {
+        assert!(
+            find_technical_token_ranges(source, &[])
+                .iter()
+                .any(|r| r.kind == bidilens_core::TechnicalTokenKind::Command)
+        );
+    }
+    for (source, expected) in [
+        ("برو https://example.com/foo)]!", "https://example.com/foo"),
+        (
+            "برو https://example.com/foo(bar))].",
+            "https://example.com/foo(bar)",
+        ),
+    ] {
+        assert_eq!(
+            find_technical_token_ranges(source, &[])
+                .iter()
+                .find(|r| r.kind == bidilens_core::TechnicalTokenKind::Url)
+                .unwrap()
+                .text,
+            expected
+        );
+    }
+}
+
+#[test]
+fn strict_uax9_skips_isolates_and_resets_at_paragraph_boundaries() {
+    let options = AnalysisOptions {
+        strategy: DetectionStrategy::StrictUax9,
+        ..AnalysisOptions::default()
+    };
+    for text in [
+        "\u{2067}עברית\u{2069} ordinary",
+        "\u{2067}א\u{2066}ABC\u{2069}ב\u{2069} ordinary",
+    ] {
+        assert_eq!(detect_direction(text, &options), Ok(Direction::Ltr));
+    }
+    assert_eq!(
+        detect_direction("\u{2067}עברית ordinary", &options),
+        Ok(Direction::Neutral)
+    );
+    for separator in [
+        "\n", "\r\n", "\r", "\u{85}", "\u{1c}", "\u{1d}", "\u{1e}", "\u{2029}",
+    ] {
+        assert_eq!(
+            detect_direction(&format!("\u{2067}עברית{separator}ordinary"), &options),
+            Ok(Direction::Ltr)
+        );
+    }
+}
+
+#[test]
 fn amount_range_path_and_math_boundaries() {
     for token in [
         "$10",
@@ -161,7 +403,7 @@ fn shared_corpus_direction_contract() {
     let fixtures = corpus();
     assert_eq!(
         fixtures.len(),
-        932,
+        947,
         "corpus size changed; review the Rust gate"
     );
     let options = AnalysisOptions::default();

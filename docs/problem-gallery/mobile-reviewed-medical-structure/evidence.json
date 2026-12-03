@@ -1,0 +1,172 @@
+{
+  "id": "mobile-reviewed-medical-structure",
+  "title": "Reviewed mixed-language quotes, lists and centered table cells",
+  "capturedAt": "2026-12-03T14:35:23.823Z",
+  "renderer": "Chromium 153.0.8010.12",
+  "artifactStatus": "unreleased source checkout; not a deployed host integration",
+  "baseline": "ltr",
+  "alignment": "left",
+  "explanation": "Curated review cases, not recovered ChatGPT source or clinical guidance. Persian-majority blocks use RTL, English summaries remain LTR, and Markdown-authored left/center cell alignment is preserved.",
+  "viewport": {
+    "width": 390,
+    "height": 1000
+  },
+  "sourceSha256": "75e49575b28ac8fc233c1f1ba350d27970bc28134157aba0acaaf41144aa4865",
+  "observations": {
+    "before": {
+      "text": "🧠 تصویر ذهنی\n\nMarginal-zone B cells اینها به polysaccharide capsule خیلی سریع پاسخ میدهند و عمدتاً IgM تولید میکنند.\n\n\nMarginal-zone B cells اینها به polysaccharide capsule خیلی سریع پاسخ میدهند و عمدتاً IgM تولید میکنند.\nUnexplained chronic nonimmune hemolytic anemia سلام\n\n\n\n\nDiagnosis\nتوضیح\n\n\n\n\nUnexplained chronic nonimmune hemolytic anemia\nMarginal-zone B cells اینها به polysaccharide capsule خیلی سریع پاسخ میدهند و عمدتاً IgM تولید میکنند.\n\n\n\n",
+      "paragraphs": [
+        {
+          "text": "Marginal-zone B cells اینها به polysaccharide capsule خیلی سریع پاسخ میدهند و عمدتاً IgM تولید میکنند.",
+          "direction": "ltr",
+          "alignment": "left"
+        }
+      ],
+      "headingDirection": "ltr",
+      "blockquoteDirection": "ltr",
+      "cellDirections": [
+        "ltr",
+        "ltr",
+        "ltr",
+        "ltr"
+      ],
+      "blockAlignments": [
+        {
+          "tag": "H2",
+          "alignment": "left"
+        },
+        {
+          "tag": "BLOCKQUOTE",
+          "alignment": "left"
+        },
+        {
+          "tag": "P",
+          "alignment": "left"
+        },
+        {
+          "tag": "LI",
+          "alignment": "left"
+        },
+        {
+          "tag": "LI",
+          "alignment": "left"
+        },
+        {
+          "tag": "TH",
+          "alignment": "left"
+        },
+        {
+          "tag": "TH",
+          "alignment": "center"
+        },
+        {
+          "tag": "TD",
+          "alignment": "left"
+        },
+        {
+          "tag": "TD",
+          "alignment": "center"
+        }
+      ],
+      "isolations": []
+    },
+    "after": {
+      "text": "🧠 تصویر ذهنی\n\nMarginal-zone B cells اینها به polysaccharide capsule خیلی سریع پاسخ میدهند و عمدتاً IgM تولید میکنند.\n\n\nMarginal-zone B cells اینها به polysaccharide capsule خیلی سریع پاسخ میدهند و عمدتاً IgM تولید میکنند.\nUnexplained chronic nonimmune hemolytic anemia سلام\n\n\n\n\nDiagnosis\nتوضیح\n\n\n\n\nUnexplained chronic nonimmune hemolytic anemia\nMarginal-zone B cells اینها به polysaccharide capsule خیلی سریع پاسخ میدهند و عمدتاً IgM تولید میکنند.\n\n\n\n",
+      "paragraphs": [
+        {
+          "text": "Marginal-zone B cells اینها به polysaccharide capsule خیلی سریع پاسخ میدهند و عمدتاً IgM تولید میکنند.",
+          "direction": "rtl",
+          "alignment": "left"
+        }
+      ],
+      "headingDirection": "rtl",
+      "blockquoteDirection": "rtl",
+      "cellDirections": [
+        "ltr",
+        "rtl",
+        "ltr",
+        "rtl"
+      ],
+      "blockAlignments": [
+        {
+          "tag": "H2",
+          "alignment": "left"
+        },
+        {
+          "tag": "BLOCKQUOTE",
+          "alignment": "left"
+        },
+        {
+          "tag": "P",
+          "alignment": "left"
+        },
+        {
+          "tag": "LI",
+          "alignment": "left"
+        },
+        {
+          "tag": "LI",
+          "alignment": "left"
+        },
+        {
+          "tag": "TH",
+          "alignment": "left"
+        },
+        {
+          "tag": "TH",
+          "alignment": "center"
+        },
+        {
+          "tag": "TD",
+          "alignment": "left"
+        },
+        {
+          "tag": "TD",
+          "alignment": "center"
+        }
+      ],
+      "isolations": [
+        {
+          "text": "Marginal-zone B cells",
+          "direction": "ltr"
+        },
+        {
+          "text": "polysaccharide capsule",
+          "direction": "ltr"
+        },
+        {
+          "text": "IgM",
+          "direction": "ltr"
+        },
+        {
+          "text": "Marginal-zone B cells",
+          "direction": "ltr"
+        },
+        {
+          "text": "polysaccharide capsule",
+          "direction": "ltr"
+        },
+        {
+          "text": "IgM",
+          "direction": "ltr"
+        },
+        {
+          "text": "سلام",
+          "direction": "rtl"
+        },
+        {
+          "text": "Marginal-zone B cells",
+          "direction": "ltr"
+        },
+        {
+          "text": "polysaccharide capsule",
+          "direction": "ltr"
+        },
+        {
+          "text": "IgM",
+          "direction": "ltr"
+        }
+      ]
+    }
+  }
+}

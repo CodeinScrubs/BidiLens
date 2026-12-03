@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expectBidiBlock } from '../../packages/playwright/src/index.js';
@@ -31,4 +31,21 @@ test('loads the standalone web component without a bundler or import map', async
     tagName: 'bidi-message',
     isolations: [{ text: 'React', direction: 'ltr', kind: 'identifier', tagName: 'bdi' }]
   });
+
+  const sameNodes = await message.evaluate((element, source) => {
+    const message = element as HTMLElement & { text: string };
+    const parent = message.parentElement!;
+    message.style.textAlign = 'left';
+    message.text = 'Plain English update.';
+    const noOp = message.textContent === message.text && !message.hasAttribute('dir') &&
+      !message.hasAttribute('data-bidilens-block') && message.querySelector('bdi') === null;
+    message.remove();
+    message.text = source;
+    parent.append(message);
+    return noOp && message === parent.querySelector('bidi-message') && message.text === source;
+  }, FLAGSHIP);
+  expect(sameNodes).toBe(true);
+  expect(await message.textContent()).toBe(FLAGSHIP);
+  await expect(message).toHaveCSS('direction', 'rtl');
+  await expect(message).toHaveCSS('text-align', 'left');
 });

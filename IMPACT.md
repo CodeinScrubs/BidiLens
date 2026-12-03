@@ -4,6 +4,16 @@
 
 Evidence snapshot: 2026-09-02, web `0.3.3` and Android `0.1.2` release source.
 
+Later source-only update (2026-09-27): the unpublished audit branch expands
+the canonical corpus to 941 cases. See the
+[repair ledger](docs/audit-repair-status.md) for current evidence; the release
+snapshot below is preserved rather than presented as a new publication.
+
+The December integration candidate expands the corpus to 947 cases, including
+six curated regressions inspired by reported Persian/English rendering failures.
+See the [release review](docs/release-review-2026-12-03.md) for the distinction
+between candidate, publication, and downstream evidence.
+
 - 12 public JavaScript packages with implementations, declarations, README,
   license, runnable example, and package-local assertion coverage;
 - 932 schema-validated direction fixtures with numbered logical words;

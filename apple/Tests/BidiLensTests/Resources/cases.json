@@ -41,6 +41,188 @@
     ]
   },
   {
+    "id": "medical-review-marginal-zone-phrase",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "Marginal-zone B cells اینها به polysaccharide capsule خیلی سریع پاسخ میدهند و عمدتاً IgM تولید میکنند.",
+    "words": [
+      "Marginal-zone",
+      "B",
+      "cells",
+      "اینها",
+      "به",
+      "polysaccharide",
+      "capsule",
+      "خیلی",
+      "سریع",
+      "پاسخ",
+      "میدهند",
+      "و",
+      "عمدتاً",
+      "IgM",
+      "تولید",
+      "میکنند",
+      "."
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
+    "id": "medical-review-medical-summary",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "Unexplained chronic nonimmune hemolytic anemia",
+    "words": [
+      "Unexplained",
+      "chronic",
+      "nonimmune",
+      "hemolytic",
+      "anemia"
+    ],
+    "expected": "ltr",
+    "expectedVisualOrderLeftToRight": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
+    "id": "medical-review-persian-emoji-heading",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "🧠 تصویر ذهنی",
+    "words": [
+      "🧠",
+      "تصویر",
+      "ذهنی"
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
+    "id": "medical-review-ordinary-arrow-prose",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "source → target سلام",
+    "words": [
+      "source",
+      "→",
+      "target",
+      "سلام"
+    ],
+    "expected": "ltr",
+    "expectedVisualOrderLeftToRight": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
+    "id": "medical-review-ordinary-medical-english",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "negative positive chronic infection سلام",
+    "words": [
+      "negative",
+      "positive",
+      "chronic",
+      "infection",
+      "سلام"
+    ],
+    "expected": "ltr",
+    "expectedVisualOrderLeftToRight": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
+    "id": "medical-review-medical-summary-mirror",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "Unexplained chronic nonimmune hemolytic anemia سلام",
+    "words": [
+      "Unexplained",
+      "chronic",
+      "nonimmune",
+      "hemolytic",
+      "anemia",
+      "سلام"
+    ],
+    "expected": "ltr",
+    "expectedVisualOrderLeftToRight": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
     "id": "en-hyphenated-compounds-001",
     "description": "Ordinary hyphenated English compounds remain LTR evidence in a mixed paragraph.",
     "text": "The well-known state-of-the-art open-source کتابخانه",
@@ -436,6 +618,202 @@
         "text": "src/.config/file",
         "direction": "ltr",
         "kind": "path"
+      }
+    ]
+  },
+  {
+    "id": "compact-numeric-unit-1",
+    "description": "Grouped numbers and percentage signs remain one semantic numeric unit.",
+    "text": "مقدار 1,000,000 است.",
+    "words": [
+      "مقدار",
+      "1,000,000",
+      "است",
+      "."
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "tags": [
+      "fa",
+      "mixed",
+      "rtl-adjacent-technical",
+      "number"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false,
+    "expectedIsolations": [
+      {
+        "text": "1,000,000",
+        "direction": "ltr",
+        "kind": "number"
+      }
+    ]
+  },
+  {
+    "id": "compact-numeric-unit-2",
+    "description": "Grouped numbers and percentage signs remain one semantic numeric unit.",
+    "text": "مقدار ۱٬۰۰۰٬۰۰۰ است.",
+    "words": [
+      "مقدار",
+      "۱٬۰۰۰٬۰۰۰",
+      "است",
+      "."
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "tags": [
+      "fa",
+      "mixed",
+      "rtl-adjacent-technical",
+      "number"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false,
+    "expectedIsolations": [
+      {
+        "text": "۱٬۰۰۰٬۰۰۰",
+        "direction": "ltr",
+        "kind": "number"
+      }
+    ]
+  },
+  {
+    "id": "compact-numeric-unit-3",
+    "description": "Grouped numbers and percentage signs remain one semantic numeric unit.",
+    "text": "مقدار ١٬٠٠٠٬٠٠٠ است.",
+    "words": [
+      "مقدار",
+      "١٬٠٠٠٬٠٠٠",
+      "است",
+      "."
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "tags": [
+      "fa",
+      "mixed",
+      "rtl-adjacent-technical",
+      "number"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false,
+    "expectedIsolations": [
+      {
+        "text": "١٬٠٠٠٬٠٠٠",
+        "direction": "ltr",
+        "kind": "number"
+      }
+    ]
+  },
+  {
+    "id": "compact-numeric-unit-4",
+    "description": "Grouped numbers and percentage signs remain one semantic numeric unit.",
+    "text": "مقدار 50% است.",
+    "words": [
+      "مقدار",
+      "50%",
+      "است",
+      "."
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "tags": [
+      "fa",
+      "mixed",
+      "rtl-adjacent-technical",
+      "number"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false,
+    "expectedIsolations": [
+      {
+        "text": "50%",
+        "direction": "ltr",
+        "kind": "number"
+      }
+    ]
+  },
+  {
+    "id": "compact-numeric-unit-5",
+    "description": "Grouped numbers and percentage signs remain one semantic numeric unit.",
+    "text": "مقدار ۵۰٪ است.",
+    "words": [
+      "مقدار",
+      "۵۰٪",
+      "است",
+      "."
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "tags": [
+      "fa",
+      "mixed",
+      "rtl-adjacent-technical",
+      "number"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false,
+    "expectedIsolations": [
+      {
+        "text": "۵۰٪",
+        "direction": "ltr",
+        "kind": "number"
+      }
+    ]
+  },
+  {
+    "id": "bracket-display-math-inline",
+    "description": "Closed bracketed display math remains one LTR technical atom.",
+    "text": "سلام \\[x = y\\] تمام",
+    "words": [
+      "سلام",
+      "\\[x = y\\]",
+      "تمام"
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3
+    ],
+    "tags": [
+      "fa",
+      "mixed",
+      "rtl-adjacent-technical",
+      "math"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false,
+    "expectedIsolations": [
+      {
+        "text": "\\[x = y\\]",
+        "direction": "ltr",
+        "kind": "math"
       }
     ]
   },
@@ -27651,9 +28029,7 @@
     "text": "نسخه ۲٫۱ در تاریخ ۱۴۰۵/۰۴/۲۷ آماده شد.",
     "words": [
       "نسخه",
-      "۲",
-      "٫",
-      "۱",
+      "۲٫۱",
       "در",
       "تاریخ",
       "۱۴۰۵",
@@ -27678,9 +28054,7 @@
       9,
       10,
       11,
-      12,
-      13,
-      14
+      12
     ],
     "tags": [
       "fa",
@@ -27712,6 +28086,76 @@
     "tags": [
       "ar",
       "arabic-indic-digits"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
+    "id": "display-math-dollar-lf",
+    "description": "Curated fa, math, multiline regression case.",
+    "text": "سلام $$\nx = y\n$$ تمام",
+    "words": [
+      "سلام",
+      "$$\nx = y\n$$",
+      "تمام"
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3
+    ],
+    "tags": [
+      "fa",
+      "math",
+      "multiline"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
+    "id": "display-math-dollar-crlf",
+    "description": "Curated fa, math, multiline, crlf regression case.",
+    "text": "سلام $$\r\nx = y\r\n$$ تمام",
+    "words": [
+      "سلام",
+      "$$\r\nx = y\r\n$$",
+      "تمام"
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3
+    ],
+    "tags": [
+      "fa",
+      "math",
+      "multiline",
+      "crlf"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
+    "id": "display-math-bracket-lf",
+    "description": "Curated fa, math, multiline regression case.",
+    "text": "سلام \\[\nx = y\n\\] تمام",
+    "words": [
+      "سلام",
+      "\\[\nx = y\n\\]",
+      "تمام"
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3
+    ],
+    "tags": [
+      "fa",
+      "math",
+      "multiline"
     ],
     "curation": "authored-template-matrix",
     "nativeSpeakerReviewed": false
@@ -29940,15 +30384,13 @@
     "words": [
       "نسبة",
       "الإكمال",
-      "٧٥",
-      "٪"
+      "٧٥٪"
     ],
     "expected": "rtl",
     "expectedVisualOrderRightToLeft": [
       1,
       2,
-      3,
-      4
+      3
     ],
     "tags": [
       "ar",
@@ -29959,7 +30401,7 @@
     "nativeSpeakerReviewed": false,
     "expectedIsolations": [
       {
-        "text": "٧٥",
+        "text": "٧٥٪",
         "direction": "ltr",
         "kind": "number"
       }
@@ -33374,7 +33816,8 @@
       "برای",
       "نصب",
       "از",
-      "npm package",
+      "npm",
+      "package",
       "با",
       "آدرس",
       "https://npmjs.com/package/foo",
@@ -33393,7 +33836,8 @@
       7,
       8,
       9,
-      10
+      10,
+      11
     ],
     "tags": [
       "fa",
@@ -33407,7 +33851,7 @@
       {
         "text": "npm package",
         "direction": "ltr",
-        "kind": "command"
+        "kind": "opposite-direction-run"
       },
       {
         "text": "https://npmjs.com/package/foo",
@@ -33656,11 +34100,47 @@
     "text": "تخفیف ۲۰٪ ارائه شده است.",
     "words": [
       "تخفیف",
-      "۲۰",
-      "٪",
+      "۲۰٪",
       "ارائه",
       "شده",
       "است",
+      "."
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "tags": [
+      "fa",
+      "numerals",
+      "v1.3-her-review"
+    ],
+    "curation": "imported-comparison-corpus",
+    "nativeSpeakerReviewed": false,
+    "expectedIsolations": [
+      {
+        "text": "۲۰٪",
+        "direction": "ltr",
+        "kind": "number"
+      }
+    ]
+  },
+  {
+    "id": "v13-fa-persian-numeral-004",
+    "description": "Reviewed v1.3-Her seed: Large number",
+    "text": "این محصول ۹۹٬۰۰۰ تومان قیمت دارد.",
+    "words": [
+      "این",
+      "محصول",
+      "۹۹٬۰۰۰",
+      "تومان",
+      "قیمت",
+      "دارد",
       "."
     ],
     "expected": "rtl",
@@ -33682,54 +34162,7 @@
     "nativeSpeakerReviewed": false,
     "expectedIsolations": [
       {
-        "text": "۲۰",
-        "direction": "ltr",
-        "kind": "number"
-      }
-    ]
-  },
-  {
-    "id": "v13-fa-persian-numeral-004",
-    "description": "Reviewed v1.3-Her seed: Large number",
-    "text": "این محصول ۹۹٬۰۰۰ تومان قیمت دارد.",
-    "words": [
-      "این",
-      "محصول",
-      "۹۹",
-      "٬",
-      "۰۰۰",
-      "تومان",
-      "قیمت",
-      "دارد",
-      "."
-    ],
-    "expected": "rtl",
-    "expectedVisualOrderRightToLeft": [
-      1,
-      2,
-      3,
-      4,
-      5,
-      6,
-      7,
-      8,
-      9
-    ],
-    "tags": [
-      "fa",
-      "numerals",
-      "v1.3-her-review"
-    ],
-    "curation": "imported-comparison-corpus",
-    "nativeSpeakerReviewed": false,
-    "expectedIsolations": [
-      {
-        "text": "۹۹",
-        "direction": "ltr",
-        "kind": "number"
-      },
-      {
-        "text": "۰۰۰",
+        "text": "۹۹٬۰۰۰",
         "direction": "ltr",
         "kind": "number"
       }

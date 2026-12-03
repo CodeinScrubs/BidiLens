@@ -103,6 +103,11 @@ replacement produced by a revision. `finish()` performs one exact full parse,
 sets `pendingSourceRange` to `null`, and is invariant to tested chunk splits,
 including surrogate halves, combining marks, fences, links, and URLs.
 
+If a host parser or renderer throws, the stream keeps its last committed document.
+A failed final render can be retried or followed by more input. A failed reset
+preserves the previous session. The host can read `getUpdate()` during a render.
+Mutating that same stream during its synchronous render throws.
+
 `stableThrough` advances only across conservatively self-contained blocks that
 already carry stable intervention metadata. Reference-style links, lists,
 tables, fences, HTML, and other future-sensitive structures remain dirty until

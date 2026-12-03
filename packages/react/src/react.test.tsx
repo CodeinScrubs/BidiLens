@@ -49,7 +49,7 @@ describe('React adapter', () => {
     expect(inherited).toContain('data-bidilens-block');
     expect(inheritedNeutral).toContain('dir="rtl"');
     expect(explicit).toContain('dir="ltr"');
-    expect(explicit).toContain('text-align:start');
+    expect(explicit).not.toContain('text-align:');
   });
 
   it('renders the flagship Persian-majority paragraph RTL', () => {
@@ -95,6 +95,29 @@ describe('React adapter', () => {
     expect(html).toContain('text-align:left');
     expect(html).not.toContain('text-align:start');
     expect(html).toContain('>React</bdi>');
+  });
+
+  it('inherits caller alignment across independently directed streaming paragraphs', () => {
+    const source = 'Hello world\nReact یک کتابخانه بسیار محبوب است.';
+    const html = renderToStaticMarkup(
+      <StreamingBidiMessage text={source} completed style={{ textAlign: 'left' }} />
+    );
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    expect(container.querySelector('article')?.style.textAlign).toBe('left');
+    const paragraphs = Array.from(container.querySelectorAll('article > span'));
+    expect(paragraphs.map((paragraph) => paragraph.getAttribute('dir'))).toEqual(['ltr', 'rtl']);
+    expect(paragraphs.every((paragraph) => (paragraph as HTMLElement).style.textAlign === '')).toBe(true);
+    expect(container.textContent).toBe(source);
+  });
+
+  it('leaves alignment to caller stylesheets when mixed text requires intervention', () => {
+    const html = renderToStaticMarkup(
+      <BidiMessage text="React یک کتابخانه بسیار محبوب است." className="align-left" />
+    );
+    expect(html).toContain('dir="rtl"');
+    expect(html).toContain('class="align-left"');
+    expect(html).not.toContain('text-align:');
   });
 
   it('isolates code and identifiers', () => {
@@ -250,6 +273,54 @@ describe('React adapter', () => {
   it('keeps an ordinary pure-LTR streaming message observably untouched', () => {
     expect(renderToStaticMarkup(<StreamingBidiMessage text="Hello world" />))
       .toBe('<article>Hello world</article>');
+    expect(renderToStaticMarkup(<StreamingBidiMessage text="Hello world" preserveCarriageReturns />))
+      .toBe('<article>Hello world</article>');
+  });
+
+  it('keeps structured caller children and alignment when exact CR transport is enabled', async () => {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(
+        <StreamingBidiMessage text={'English\r\nسلام'} preserveCarriageReturns style={{ textAlign: 'left' }}>
+          <strong data-custom="owned">Caller markup</strong>
+        </StreamingBidiMessage>
+      ));
+      const child = container.querySelector('strong')!;
+      expect(child.textContent).toBe('Caller markup');
+      expect(child.getAttribute('data-custom')).toBe('owned');
+      expect(container.querySelector('article')?.style.textAlign).toBe('left');
+      expect(container.querySelector('[data-bidilens-cr]')).toBeNull();
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
+  it.each([
+    ['triple LF', 'Hello world\n\n\nسلام به همه', 'Hello world', 'سلام به همه'],
+    ['soft CRLF', 'Hello world\r\ncontinued here\r\n\r\nسلام به همه', 'Hello world\r\ncontinued here', 'سلام به همه'],
+    ['outer and tabbed blank lines', '\r\n\r\nEnglish\r\n \t\r\n\r\n  سلام\r\n\r\n\t', 'English', '  سلام']
+  ])('preserves exact client text before and after finishing %s', async (_name, source, first, second) => {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    try {
+      for (let end = 1; end <= source.length; end += 1) {
+        const prefix = source.slice(0, end);
+        await act(async () => root.render(
+          <StreamingBidiMessage text={prefix} streamOptions={{ paragraphBoundary: 'markdown' }} />
+        ));
+        expect(container.textContent).toBe(prefix);
+      }
+      await act(async () => root.render(
+        <StreamingBidiMessage text={source} streamOptions={{ paragraphBoundary: 'markdown' }} completed />
+      ));
+      expect(container.textContent).toBe(source);
+      const blocks = [...container.querySelectorAll('article > span')].filter((block) => block.textContent);
+      expect(blocks.map((block) => [block.textContent, block.getAttribute('dir')]))
+        .toEqual([[first, 'ltr'], [second, 'rtl']]);
+    } finally {
+      await act(async () => root.unmount());
+    }
   });
 
   it('preserves consecutive streaming paragraph separators and empty paragraphs', () => {
