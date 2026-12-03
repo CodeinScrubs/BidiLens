@@ -51,6 +51,16 @@ date. A historical success does not replace a fresh exact-head run.
 | #196 | `539e7f1e` | 19/20 | Client paragraph repair is in the combined branch. Keep exact React SSR fidelity open. |
 | #197 | `8e32ad02` | 19/20 | Transactional Markdown finalization is in the combined branch. Both new draft stacks failed only the reported dependency gate. |
 
+### Screenshot-derived follow-up
+
+The fixture follow-up takes a curated subset of the ideas in #168/#169:
+six additions to the canonical corpus and two explicit-intent adapter
+cases. It does not exclude ordinary medical vocabulary or arrows from
+language evidence. The new gallery case is a reconstruction, not a
+retroactive edit of a chat screenshot. Browser coverage checks physical
+column order under both authored table directions, per-cell alignment,
+logical selection, and reading edges at narrow and wide viewports.
+
 ## Release blockers and evidence boundaries
 
 - **#191 — rendering quantities.** Preserve the candidate's number

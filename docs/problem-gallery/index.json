@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "capturedAt": "2026-12-03T09:45:53.035Z",
+  "capturedAt": "2026-12-03T09:58:31.444Z",
   "sourceVersion": "0.4.0",
   "artifactStatus": "unreleased source checkout",
   "textHashLineEndings": "LF",
@@ -37,8 +37,8 @@
     "packages/markdown/src/stream.ts": "5b27e64b37e04c6098e1c004aa3441117761c8bfc262fc41637f0431eee89272",
     "packages/markdown/src/types.ts": "672b704fbfe19ee40862a2ca2114e1956c204742d51d03999d8c18d653c0576d",
     "pnpm-lock.yaml": "ca99f65f9f7e8c21e547fc315348289b77a187cb0aa200358d11fa0cff305d24",
-    "scripts/fixtures/chatgpt-mobile-oct2.ts": "7b484cf8fcca4e9a8e82c603bb65e68921b86fa0190fa3b8c9c11fe051252b17",
-    "scripts/generate-problem-gallery.ts": "42324663f4b38cca5bfcd9815ddda92f35d4d96fdfd50efb6c55b693a4a91251"
+    "scripts/fixtures/chatgpt-mobile-oct2.ts": "7dab645f05f6a53650cc72d72c1f44f411f041bc7f089c14b7a44dab2729b72a",
+    "scripts/generate-problem-gallery.ts": "8fcd5fc2cdd4600038766dde3b68f0d82ccf37b19187884aa84e0e889b0aa6b3"
   },
   "cases": [
     {
@@ -51,7 +51,7 @@
         "after.html": "b727b085b31d3c23316c4118962087d82b6bf3f2e3f8cc5a858eb89337d43cb6",
         "after.png": "c8154ae26ccab94c25544d8fc69ed12a4f27067f32029fc76262469aa5f0d781",
         "source.txt": "1409bf042896764eea59811cc622fdd8a83cc72a7ff3ec57c0cde10ab4b60c9f",
-        "evidence.json": "c9f96974b72875d7bf075b73f33e1d7852e0f1a068253043565a805c62a963ba"
+        "evidence.json": "cb22231328956c2a76441fbf73360e2993adb44d8dfa0c4e6a4fef849e70cd3e"
       }
     },
     {
@@ -64,7 +64,7 @@
         "after.html": "f1ba3e932c3ad6d0346016791f137737d45b1241cadf4ffac2f93ec3be4c3720",
         "after.png": "93f917b6821e90a0bc183eb6e3d6133c18a8de4997cba0185f35752308a7568e",
         "source.txt": "1409bf042896764eea59811cc622fdd8a83cc72a7ff3ec57c0cde10ab4b60c9f",
-        "evidence.json": "5e1b96b569a4cf4b4d4b5ff719fd48fcc0bdfd43e26c98ae284232e04010c022"
+        "evidence.json": "6e28bb233d1282c086ea3e1409426487845ba5ff091fd2de9f78cbb63b350fbf"
       }
     },
     {
@@ -77,7 +77,7 @@
         "after.html": "3a3578ec2f3dfccc97bacc4a108294fe1ba3f96dcb28f748b4f314758dcc462a",
         "after.png": "adca5b8a7a17be96dcb7a24cfa18f94e62b1f2ea19302303885e4fd648fafc11",
         "source.txt": "7de94f7dbaac1d759cc57641045c61103acb09b2326fca67dd078dfe16b90839",
-        "evidence.json": "262e23602f7d7b893452a18a7460e9484b2db68d4582a4da2b24e34f2c50f91c"
+        "evidence.json": "50899ae79efca434cb61c84c4d062b778c6c4f10c256e577344b203abc1c1728"
       }
     },
     {
@@ -90,7 +90,7 @@
         "after.html": "692c79c69a8f4a34b8e0b1ea1b1a25e6f10ac671d156dd5f176eba49b2700bd3",
         "after.png": "5f7fbc942883576a4696947ecb9d1e1c39d69e12ec507885ee8b307913c260ba",
         "source.txt": "02b70c24aec197e6ccd9230ec221ea64845dd766321dfe97761be7276a5dec42",
-        "evidence.json": "a923e80eb71fe524092cc92b0fdeed2b7eec8890fb1627297256c9e2c7407b7d"
+        "evidence.json": "d52f43c27d146aced4ba0a42e7639075f8e068a57787c4c4eb76c8942b70729d"
       }
     },
     {
@@ -103,7 +103,7 @@
         "after.html": "02be9022927536d1c4bc0c5b429495075a070e88bbd523f9ba53be0bc4cdf09d",
         "after.png": "19809e01dfc74bb4ca1a699ae01627267e71f0ce300efbf4d6a121023844a5f8",
         "source.txt": "5a4fd4695c0b369fc773a670706b0141f7c2a69258460ad4a75eeddc36b51b8f",
-        "evidence.json": "d4f62335ee8d8d1f768b60f47f3395601b0efb90b62b7c93c2a5534c00a0dcec"
+        "evidence.json": "72c83a5d305dbeba16a5b39bb24811e8509404ea7217922e07d32122eaf76ab8"
       }
     },
     {
@@ -116,7 +116,7 @@
         "after.html": "9d1ab63ff2e1f0dc9c6e4b9b4101e3414a2884f48bf4280bbadc8c81d76d575f",
         "after.png": "ee015636117150bd8b134580d335b5389bcb2833d4701307edb0c97a8bea3b23",
         "source.txt": "70bbb5bf968f19566cdf9bea983d32ff317818550f031baae5323db69fb95d68",
-        "evidence.json": "de719e3082199b729a6c4be8f16551626af3211530d65d73b5e02b48246b3ce4"
+        "evidence.json": "bd1ed1ffe0b5dbd8049e88eec7293242241be44b19fde30ed0f1b45558fdcf1d"
       }
     },
     {
@@ -129,7 +129,7 @@
         "after.html": "17957d332432118e444e2520f2f3aa07ad2e8069d7aab2e0cfb902fc2576ff24",
         "after.png": "d8983ea5c3bb0de633a12f5f74272b62026fd7bd5c8400968acfeb92dfb2afea",
         "source.txt": "c9c15483c0899b58eed6d555cad9a7202b8581abe5f0365c253a13fcfc9024a7",
-        "evidence.json": "df062feafda7d22c169c4cf2b46f02b1036d4056f5660f1e54b7befe4ce31d50"
+        "evidence.json": "39399e77267567b5e080f9ef4147588dfd59721b7c53a70c4a6cd2d46db8df20"
       }
     },
     {
@@ -142,7 +142,20 @@
         "after.html": "7a28b2e1c7fe719fe55d22a7043318868fce08761a40e72c8ea2dbb4629e06ec",
         "after.png": "43bacc88faeb5bc2ab2ea92cc5a412c84b0d6f4237434b6eb8cc24f30aa1918d",
         "source.txt": "c3afa1f054dc87992fd667bb75bcd915bbdb46f856f0adea0235cdb94831d447",
-        "evidence.json": "cdac1c7add4905f26348d890af1a56d6750e99f5c5be9dfa9d7a6428cf1de8b7"
+        "evidence.json": "acca03b8d59f1555d8abdb60bee5ea4f5336b411ba319df72a384ef30a0c76a4"
+      }
+    },
+    {
+      "id": "mobile-reviewed-medical-structure",
+      "title": "Reviewed mixed-language quotes, lists and centered table cells",
+      "sourceSha256": "75e49575b28ac8fc233c1f1ba350d27970bc28134157aba0acaaf41144aa4865",
+      "artifacts": {
+        "before.html": "3862edad024da7373b4e50acc57dc32fba8cbe83cf06639371bd3d497fb1a3a8",
+        "before.png": "a8b41e3fbc9dbdd1c6fa766ce94ab568fa7bd66990f1cc10347cf8234ab42d06",
+        "after.html": "5914f00e07356b87f3074fbedf67b87b5d685989814c7cba8eb5290231fdd48a",
+        "after.png": "512a02e0bfb2fcce9f24cce2fd11482beebcbaa56d38234d64a7c40fdbd8595b",
+        "source.txt": "75e49575b28ac8fc233c1f1ba350d27970bc28134157aba0acaaf41144aa4865",
+        "evidence.json": "ba195de70a6613fa4ba214f3e8b2ba66ab0073d10f87b1421184a61c211170c9"
       }
     },
     {
@@ -155,7 +168,7 @@
         "after.html": "40d89e63ef710f7b7f3fc10c3a5c7dd895b949fcf6d76add96a8982166911e7f",
         "after.png": "4f73ab301814a86d8f46771a155a4a2f871d8feeef363039d0fc1dc667bcdd60",
         "source.txt": "bf498c2167f606e7a297528d6784d8cbf7b1da8ba442e06ac09a29a235cf0cc8",
-        "evidence.json": "a7b70790cd29bafafe0cebf743bf3cf1f15a3d679f87179d5a2ef762ee6e619f"
+        "evidence.json": "e4c174204cd91a4553aaf0601c6efbcfbf20a4b0491f1c5a5607e3b379987be4"
       }
     }
   ]

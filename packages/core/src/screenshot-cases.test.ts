@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeText, createBidiStream, findTechnicalTokenRanges, planInlineIsolation } from './index.js';
-import { MOBILE_STUDY_CASES, QUERY_LITERALS } from '../../../scripts/fixtures/chatgpt-mobile-oct2.js';
+import { MEDICAL_REVIEW_CASES, MOBILE_STUDY_CASES, QUERY_LITERALS } from '../../../scripts/fixtures/chatgpt-mobile-oct2.js';
 
 describe('October 2 mobile screenshot-inspired logical reconstructions', () => {
   it.each(MOBILE_STUDY_CASES)('preserves the declared paragraph contract: $id', (item) => {
@@ -30,8 +30,28 @@ describe('October 2 mobile screenshot-inspired logical reconstructions', () => {
     expect(analyzeText(MOBILE_STUDY_CASES.find((entry) => entry.id === 'english-mirror')!.source).direction).toBe('ltr');
   });
 
-  it('reconciles English-leading Persian prose and English formulas at each chunk boundary', () => {
-    for (const item of MOBILE_STUDY_CASES.filter((entry) => !entry.options)) {
+  it.each(MEDICAL_REVIEW_CASES.filter((item) => item.options))(
+    'uses explicit author intent rather than a blanket domain dictionary: $id', (item) => {
+      expect(analyzeText(item.source).direction).toBe('ltr');
+      expect(analyzeText(item.source, item.options).direction).toBe('rtl');
+    }
+  );
+
+  it('keeps ordinary medical words and arrow prose in natural-language evidence', () => {
+    for (const id of ['ordinary-arrow-prose', 'ordinary-medical-english', 'medical-summary-mirror']) {
+      const item = MEDICAL_REVIEW_CASES.find((entry) => entry.id === id)!;
+      expect(analyzeText(item.source).direction, id).toBe('ltr');
+      expect(findTechnicalTokenRanges(item.source), id).toEqual([]);
+      expect(planInlineIsolation(item.source, 'ltr').map((range) => range.text), id).toEqual(['سلام']);
+    }
+    const summary = MEDICAL_REVIEW_CASES.find((entry) => entry.id === 'medical-summary')!;
+    expect(planInlineIsolation(summary.source, 'ltr')).toEqual([]);
+  });
+
+  // Core streaming has a narrower strategy union than batch detection.
+  // Explicit RTL intent is covered by the rich Markdown stream's adapter.
+  it.each(MOBILE_STUDY_CASES.filter((item) => !item.options))(
+    'reconciles every chunk boundary: $id', (item) => {
       for (let split = 0; split <= item.source.length; split += 1) {
         const stream = createBidiStream();
         stream.push(item.source.slice(0, split));
@@ -41,7 +61,7 @@ describe('October 2 mobile screenshot-inspired logical reconstructions', () => {
         expect(final.direction, `${item.id} at ${split}`).toBe(item.direction);
       }
     }
-  });
+  );
 
   it.each([QUERY_LITERALS[0]!, QUERY_LITERALS[2]!])('isolates a bare boundary-query literal completely: %s', (literal) => {
     const source = `برای جستجوی واژه، ${literal} را وارد کنید.`;

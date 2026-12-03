@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { findTechnicalTokenRanges, needsBidiIntervention } from '../packages/core/src/index.js';
+import { MEDICAL_REVIEW_CASES } from './fixtures/chatgpt-mobile-oct2.js';
 
 type Direction = 'ltr' | 'rtl' | 'neutral';
 
@@ -163,6 +164,15 @@ const fixtures: Fixture[] = [
     }
   )
 ];
+
+for (const item of MEDICAL_REVIEW_CASES.filter((entry) => !entry.options)) {
+  fixtures.push(makeFixture(
+    `medical-review-${item.id}`,
+    'Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.',
+    item.source, item.direction,
+    ['medical-review', 'curated-reconstruction', 'mixed-direction-control']
+  ));
+}
 
 fixtures.push(
   makeFixture(

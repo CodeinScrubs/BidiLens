@@ -7,7 +7,7 @@ import MarkdownIt from 'markdown-it';
 import { escapeHtml, renderBidiHtml } from '../packages/html/src/index.js';
 import { markdownItBidi } from '../packages/markdown/src/index.js';
 import type { DetectionStrategy } from '../packages/core/src/types.js';
-import { MOBILE_MEDICAL_MARKDOWN, MOBILE_QUERY_MARKDOWN, MOBILE_STUDY_CASES, QUERY_LITERALS } from './fixtures/chatgpt-mobile-oct2.js';
+import { MEDICAL_REVIEW_MARKDOWN, MOBILE_MEDICAL_MARKDOWN, MOBILE_QUERY_MARKDOWN, MOBILE_STUDY_CASES, QUERY_LITERALS } from './fixtures/chatgpt-mobile-oct2.js';
 
 interface GalleryCase {
   id: string;
@@ -116,6 +116,18 @@ const cases: readonly GalleryCase[] = [
       { selector: 'code', directions: ['ltr', 'ltr', 'ltr', 'ltr'] }
     ],
     codeTexts: [...QUERY_LITERALS, `${QUERY_LITERALS.join('\n')}\n`]
+  },
+  {
+    id: 'mobile-reviewed-medical-structure', title: 'Reviewed mixed-language quotes, lists and centered table cells',
+    source: MEDICAL_REVIEW_MARKDOWN, baseline: 'ltr', directions: [], alignment: 'left',
+    explanation: 'Curated review cases, not recovered ChatGPT source or clinical guidance. Persian-majority blocks use RTL, English summaries remain LTR, and Markdown-authored left/center cell alignment is preserved.',
+    markdown: true, mobile: true,
+    markdownExpectations: [
+      { selector: 'h2', directions: ['rtl'] },
+      { selector: 'blockquote', directions: ['rtl'] },
+      { selector: 'li', directions: ['rtl', 'ltr'] },
+      { selector: 'th,td', directions: ['ltr', 'rtl', 'ltr', 'rtl'] }
+    ]
   },
   {
     id: 'mobile-explicit-intent', title: 'Known Persian intent despite Latin character majority',
@@ -227,10 +239,10 @@ try {
         ...(item.strategy ? { strategy: item.strategy } : {})
       }).html;
     }
-    assert.ok(!after.includes('text-align'), 'Renderer must leave alignment to the host.');
     const artifacts: Record<string, string> = {};
     const observations: Record<string, unknown> = {};
     let beforeVisible = '';
+    let beforeAlignments: Array<{ tag: string; alignment: string }> = [];
     for (const [phase, content] of [['before', before], ['after', after]] as const) {
       const html = documentHtml(item.title, content, item.alignment, item.baseline === 'rtl' ? 'rtl' : 'ltr', item.mobile);
       await writeFile(resolve(directory, `${phase}.html`), html);
@@ -249,11 +261,20 @@ try {
         headingDirection: element.querySelector('h2') ? getComputedStyle(element.querySelector('h2')!).direction : null,
         blockquoteDirection: element.querySelector('blockquote') ? getComputedStyle(element.querySelector('blockquote')!).direction : null,
         cellDirections: Array.from(element.querySelectorAll('th,td')).map((cell) => getComputedStyle(cell).direction),
+        blockAlignments: Array.from(element.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,blockquote,th,td,pre'))
+          .map((block) => ({ tag: block.tagName, alignment: getComputedStyle(block).textAlign })),
         isolations: Array.from(element.querySelectorAll('bdi')).map((isolate) => ({ text: isolate.textContent, direction: isolate.getAttribute('dir') }))
       }));
-      if (phase === 'before') beforeVisible = visible;
+      if (phase === 'before') {
+        beforeVisible = visible;
+        beforeAlignments = evidence.blockAlignments;
+      }
       else {
         assert.equal(visible, beforeVisible, `${item.id}: visible logical source changed.`);
+        // Markdown itself can author text-align (e.g. :---: table columns).
+        // Compare actual alignment with the baseline rather than forbidding
+        // the host's valid styles merely because they occur in rendered HTML.
+        assert.deepEqual(evidence.blockAlignments, beforeAlignments, `${item.id}: authored alignment changed.`);
         if (!markdown) {
           assert.equal(visible, item.source, `${item.id}: plain text must match exactly.`);
           assert.deepEqual(evidence.paragraphs.map((paragraph) => paragraph.direction), [...item.directions], item.id);

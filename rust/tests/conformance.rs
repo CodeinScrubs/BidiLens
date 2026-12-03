@@ -403,7 +403,7 @@ fn shared_corpus_direction_contract() {
     let fixtures = corpus();
     assert_eq!(
         fixtures.len(),
-        941,
+        947,
         "corpus size changed; review the Rust gate"
     );
     let options = AnalysisOptions::default();

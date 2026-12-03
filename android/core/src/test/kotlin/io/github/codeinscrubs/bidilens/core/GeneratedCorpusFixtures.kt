@@ -24,6 +24,42 @@ internal val generatedCorpusFixtures = listOf(
             ),
         ),
         CorpusFixture(
+            id = "medical-review-marginal-zone-phrase",
+            text = "Marginal-zone B cells اینها به polysaccharide capsule خیلی سریع پاسخ میدهند و عمدتاً IgM تولید میکنند.",
+            expected = BidiDirection.RTL,
+            isolations = null,
+        ),
+        CorpusFixture(
+            id = "medical-review-medical-summary",
+            text = "Unexplained chronic nonimmune hemolytic anemia",
+            expected = BidiDirection.LTR,
+            isolations = null,
+        ),
+        CorpusFixture(
+            id = "medical-review-persian-emoji-heading",
+            text = "🧠 تصویر ذهنی",
+            expected = BidiDirection.RTL,
+            isolations = null,
+        ),
+        CorpusFixture(
+            id = "medical-review-ordinary-arrow-prose",
+            text = "source → target سلام",
+            expected = BidiDirection.LTR,
+            isolations = null,
+        ),
+        CorpusFixture(
+            id = "medical-review-ordinary-medical-english",
+            text = "negative positive chronic infection سلام",
+            expected = BidiDirection.LTR,
+            isolations = null,
+        ),
+        CorpusFixture(
+            id = "medical-review-medical-summary-mirror",
+            text = "Unexplained chronic nonimmune hemolytic anemia سلام",
+            expected = BidiDirection.LTR,
+            isolations = null,
+        ),
+        CorpusFixture(
             id = "en-hyphenated-compounds-001",
             text = "The well-known state-of-the-art open-source کتابخانه",
             expected = BidiDirection.LTR,

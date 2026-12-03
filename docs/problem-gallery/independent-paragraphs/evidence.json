@@ -1,7 +1,7 @@
 {
   "id": "independent-paragraphs",
   "title": "Independent message paragraph directions",
-  "capturedAt": "2026-12-03T09:45:53.035Z",
+  "capturedAt": "2026-12-03T09:58:31.444Z",
   "renderer": "Chromium 153.0.8010.12",
   "artifactStatus": "unreleased source checkout; not a deployed host integration",
   "baseline": "ltr",
@@ -30,6 +30,16 @@
       "headingDirection": null,
       "blockquoteDirection": null,
       "cellDirections": [],
+      "blockAlignments": [
+        {
+          "tag": "P",
+          "alignment": "left"
+        },
+        {
+          "tag": "P",
+          "alignment": "left"
+        }
+      ],
       "isolations": []
     },
     "after": {
@@ -49,6 +59,16 @@
       "headingDirection": null,
       "blockquoteDirection": null,
       "cellDirections": [],
+      "blockAlignments": [
+        {
+          "tag": "P",
+          "alignment": "left"
+        },
+        {
+          "tag": "P",
+          "alignment": "left"
+        }
+      ],
       "isolations": [
         {
           "text": "کتاب",

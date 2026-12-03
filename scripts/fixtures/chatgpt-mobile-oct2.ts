@@ -13,6 +13,51 @@ export interface MobileStudyCase {
   options?: DetectionOptions;
 }
 
+/**
+ * Reviewed examples inspired by PR #168, plus ordinary-English controls.
+ * These remain curated reconstructions, not recovered ChatGPT source,
+ * native-speaker certification, or clinically validated teaching material.
+ */
+export const MEDICAL_REVIEW_CASES: readonly MobileStudyCase[] = [
+  {
+    id: 'marginal-zone-phrase',
+    source: 'Marginal-zone B cells اینها به polysaccharide capsule خیلی سریع پاسخ میدهند و عمدتاً IgM تولید میکنند.',
+    direction: 'rtl', firstToken: 'Marginal-zone B cells',
+    isolations: ['Marginal-zone B cells', 'polysaccharide capsule', 'IgM']
+  },
+  {
+    id: 'medical-summary', source: 'Unexplained chronic nonimmune hemolytic anemia',
+    direction: 'ltr', firstToken: 'Unexplained'
+  },
+  { id: 'persian-emoji-heading', source: '🧠 تصویر ذهنی', direction: 'rtl', firstToken: '🧠' },
+  {
+    id: 'ordinary-arrow-prose', source: 'source → target سلام',
+    direction: 'ltr', firstToken: 'source', isolations: ['سلام']
+  },
+  {
+    id: 'ordinary-medical-english', source: 'negative positive chronic infection سلام',
+    direction: 'ltr', firstToken: 'negative', isolations: ['سلام']
+  },
+  {
+    id: 'medical-summary-mirror', source: 'Unexplained chronic nonimmune hemolytic anemia سلام',
+    direction: 'ltr', firstToken: 'Unexplained', isolations: ['سلام']
+  },
+  {
+    id: 'splenic-phrase-intent',
+    source: 'Splenic macrophages خون از spleen عبور میکند و macrophageها باکتریهای opsonized را میگیرند.',
+    // Longer Latin terms outnumber Persian strong characters. The host must
+    // supply known Persian intent instead of changing ordinary-English rules.
+    direction: 'rtl', options: { strategy: 'rtl' }, firstToken: 'Splenic macrophages',
+    isolations: ['Splenic macrophages', 'spleen', 'opsonized']
+  },
+  {
+    id: 'diagnostic-cell-intent',
+    source: 'chronic DAT− hemolysis، معمولاً no spherocytes، گاهی echinocytes',
+    direction: 'rtl', options: { strategy: 'rtl' }, firstToken: 'chronic DAT',
+    isolations: ['no spherocytes', 'echinocytes']
+  }
+];
+
 export const MOBILE_STUDY_CASES: readonly MobileStudyCase[] = [
   {
     id: 'capsule',
@@ -54,7 +99,8 @@ export const MOBILE_STUDY_CASES: readonly MobileStudyCase[] = [
     direction: 'ltr', firstToken: 'The', isolations: ['طحال']
   },
   { id: 'igg-formula', source: 'IgG / IgM + C3b → phagocytosis ↑', direction: 'ltr', firstToken: 'IgG' },
-  { id: 'pyruvate-formula', source: 'PEP + ADP → Pyruvate + ATP', direction: 'ltr', firstToken: 'PEP' }
+  { id: 'pyruvate-formula', source: 'PEP + ADP → Pyruvate + ATP', direction: 'ltr', firstToken: 'PEP' },
+  ...MEDICAL_REVIEW_CASES
 ];
 
 function studySource(id: string): string {
@@ -71,6 +117,15 @@ export const MOBILE_MEDICAL_MARKDOWN = [
   '- Splenic macrophages در خون باکتری‌ها را می‌گیرند.',
   '- The Persian word طحال means spleen.', '',
   '> برای خواندن، ترتیب متن اصلی را حفظ کنید.'
+].join('\n');
+
+export const MEDICAL_REVIEW_MARKDOWN = [
+  '## 🧠 تصویر ذهنی', '',
+  `> ${studySource('marginal-zone-phrase')}`, '',
+  `1. ${studySource('marginal-zone-phrase')}`,
+  `2. ${studySource('medical-summary-mirror')}`, '',
+  '| Diagnosis | توضیح |', '| :--- | :---: |',
+  `| ${studySource('medical-summary')} | ${studySource('marginal-zone-phrase')} |`
 ].join('\n');
 
 export const QUERY_LITERALS = Object.freeze([String.raw`\bTB\b`, '%TB%', '[[:<:]]TB[[:>:]]']);

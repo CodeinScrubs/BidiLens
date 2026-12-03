@@ -1,12 +1,21 @@
-import { test, expect, type Locator } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import MarkdownIt from 'markdown-it';
 import { renderBidiHtml } from '../../packages/html/src/index.js';
 import { markdownItBidi } from '../../packages/markdown/src/index.js';
-import { MOBILE_MEDICAL_MARKDOWN, MOBILE_QUERY_MARKDOWN, MOBILE_STUDY_CASES, QUERY_LITERALS } from '../../scripts/fixtures/chatgpt-mobile-oct2.js';
+import { MEDICAL_REVIEW_MARKDOWN, MOBILE_MEDICAL_MARKDOWN, MOBILE_QUERY_MARKDOWN, MOBILE_STUDY_CASES, QUERY_LITERALS } from '../../scripts/fixtures/chatgpt-mobile-oct2.js';
 import { expectLogicalSelection, readLogicalSelection } from '../../packages/playwright/src/index.js';
 
 const STYLE = '<style>body { margin:20px; font:18px/1.8 Arial,sans-serif; background:#101014; color:#f5f5f5; } main { width:350px; text-align:left; } p { margin:0 0 20px; } bdi,code,pre { unicode-bidi:isolate; } pre { white-space:pre-wrap; } blockquote { margin-inline:0; }</style>';
 test.use({ viewport: { width: 390, height: 844 } });
+
+const runtimeErrors = new WeakMap<Page, string[]>();
+test.beforeEach(({ page }) => {
+  const errors: string[] = [];
+  runtimeErrors.set(page, errors);
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+});
+test.afterEach(({ page }) => { expect(runtimeErrors.get(page)).toEqual([]); });
 
 // Reading-order start is relative to the actual first line, not the control's
 // edge: a short RTL sentence may intentionally sit at the physical left edge.
@@ -105,3 +114,41 @@ test('mobile query literals retain backslashes, brackets, character positions an
   await expect(page.locator('main code')).toHaveText(QUERY_LITERALS[0]!);
   await expectLogicalSelection(page.locator('main p'), source);
 });
+
+for (const width of [390, 900]) {
+  test(`reviewed medical Markdown preserves authored table layout, cell alignment and selection at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const title = '<title>BidiLens medical review fixture</title>';
+    const tableStyle = '<style>table { width:100%; table-layout:fixed; border-collapse:collapse; } th,td { padding:6px; overflow-wrap:anywhere; }</style>';
+    const baseline = new MarkdownIt({ html: false }).render(MEDICAL_REVIEW_MARKDOWN);
+    await page.setContent(`${title}${STYLE}${tableStyle}<main style="width:${width - 40}px">${baseline}</main>`);
+    const expectedText = await page.locator('main').textContent();
+    const expectedSelection = await readLogicalSelection(page.locator('main'));
+    for (const direction of ['ltr', 'rtl'] as const) {
+      const parser = new MarkdownIt({ html: false });
+      parser.core.ruler.after('inline', 'authored_table_layout', (state) => {
+        for (const token of state.tokens) if (token.type === 'table_open') token.attrSet('dir', direction);
+      });
+      markdownItBidi(parser);
+      await page.setContent(`${title}${STYLE}${tableStyle}<main style="width:${width - 40}px">${parser.render(MEDICAL_REVIEW_MARKDOWN)}</main>`);
+      await expect(page).toHaveTitle('BidiLens medical review fixture');
+      expect(page.url()).toBe('about:blank');
+      await expect(page.locator('vite-error-overlay')).toHaveCount(0);
+      const main = page.locator('main');
+      await expect(main.locator('h2')).toHaveText('🧠 تصویر ذهنی');
+      expect(await main.textContent()).toBe(expectedText);
+      await expectLogicalSelection(main, expectedSelection);
+      await expect(main.locator('table')).toHaveCSS('direction', direction);
+      const cells = main.locator('th,td');
+      expect(await cells.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).direction)))
+        .toEqual(['ltr', 'rtl', 'ltr', 'rtl']);
+      expect(await cells.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).textAlign)))
+        .toEqual(['left', 'center', 'left', 'center']);
+      const headers = await main.locator('th').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().x));
+      expect(direction === 'ltr' ? headers[0]! < headers[1]! : headers[0]! > headers[1]!).toBe(true);
+      await expect(main.locator('blockquote p')).toHaveCSS('text-align', 'left');
+      await expectTokenAtReadingEdge(main.locator('blockquote p'), 'Marginal-zone B cells', 'rtl');
+      await expectTokenAtReadingEdge(main.locator('li').nth(0), 'Marginal-zone B cells', 'rtl');
+    }
+  });
+}

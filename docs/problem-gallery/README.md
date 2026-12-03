@@ -17,8 +17,20 @@ behavior; see the [production review](../PRODUCTION_READINESS.md).
 
 ## Before and after
 
+The gallery currently contains ten paired fixtures. The October 11 review
+adds a mixed quote/list/table example; centered cells stay centered regardless
+of their text direction. These remain controlled reconstructions rather than
+original ChatGPT after-fix captures.
+
+Physical text alignment is separate from direction-relative decorations.
+Native list markers and a quote's logical-start border may move when the
+host styles them relative to the reading direction. If a transcript needs
+fixed marker or border placement, keep that layout on the host container
+and apply bidi policy only to an inner text block.
+
 | Problem and intended behavior | Before | BidiLens |
 | --- | --- | --- |
+| [Reviewed medical structure](mobile-reviewed-medical-structure/source.txt): English-leading Persian quotes/lists and English summaries need independent bases; authored center alignment stays intact. | ![Before: the quote and list inherit LTR](mobile-reviewed-medical-structure/before.png) | ![After: per-block bases with original left and center alignment](mobile-reviewed-medical-structure/after.png) |
 | [Latin first word in Persian prose](persian-leading-identifier/source.txt): `dir="auto"` picks LTR; the intended paragraph base is RTL. | ![Before: React leads an automatically LTR paragraph](persian-leading-identifier/before.png) | ![After: RTL paragraph with React isolated LTR](persian-leading-identifier/after.png) |
 | [Physical left alignment](persian-aligned-left/source.txt): the paragraph stays on the left while retaining RTL reading order. | ![Before: left aligned paragraph has the wrong LTR base](persian-aligned-left/before.png) | ![After: left aligned paragraph has an RTL base](persian-aligned-left/after.png) |
 | [English inside an RTL host](english-in-rtl-host/source.txt): English prose needs an LTR base and the Persian word needs isolation. | ![Before: English sentence inherits RTL](english-in-rtl-host/before.png) | ![After: English remains LTR and the Persian word is isolated](english-in-rtl-host/after.png) |

@@ -41,6 +41,188 @@
     ]
   },
   {
+    "id": "medical-review-marginal-zone-phrase",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "Marginal-zone B cells اینها به polysaccharide capsule خیلی سریع پاسخ میدهند و عمدتاً IgM تولید میکنند.",
+    "words": [
+      "Marginal-zone",
+      "B",
+      "cells",
+      "اینها",
+      "به",
+      "polysaccharide",
+      "capsule",
+      "خیلی",
+      "سریع",
+      "پاسخ",
+      "میدهند",
+      "و",
+      "عمدتاً",
+      "IgM",
+      "تولید",
+      "میکنند",
+      "."
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
+    "id": "medical-review-medical-summary",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "Unexplained chronic nonimmune hemolytic anemia",
+    "words": [
+      "Unexplained",
+      "chronic",
+      "nonimmune",
+      "hemolytic",
+      "anemia"
+    ],
+    "expected": "ltr",
+    "expectedVisualOrderLeftToRight": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
+    "id": "medical-review-persian-emoji-heading",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "🧠 تصویر ذهنی",
+    "words": [
+      "🧠",
+      "تصویر",
+      "ذهنی"
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
+    "id": "medical-review-ordinary-arrow-prose",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "source → target سلام",
+    "words": [
+      "source",
+      "→",
+      "target",
+      "سلام"
+    ],
+    "expected": "ltr",
+    "expectedVisualOrderLeftToRight": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
+    "id": "medical-review-ordinary-medical-english",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "negative positive chronic infection سلام",
+    "words": [
+      "negative",
+      "positive",
+      "chronic",
+      "infection",
+      "سلام"
+    ],
+    "expected": "ltr",
+    "expectedVisualOrderLeftToRight": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
+    "id": "medical-review-medical-summary-mirror",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "Unexplained chronic nonimmune hemolytic anemia سلام",
+    "words": [
+      "Unexplained",
+      "chronic",
+      "nonimmune",
+      "hemolytic",
+      "anemia",
+      "سلام"
+    ],
+    "expected": "ltr",
+    "expectedVisualOrderLeftToRight": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
     "id": "en-hyphenated-compounds-001",
     "description": "Ordinary hyphenated English compounds remain LTR evidence in a mixed paragraph.",
     "text": "The well-known state-of-the-art open-source کتابخانه",

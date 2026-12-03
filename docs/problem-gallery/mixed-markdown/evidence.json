@@ -1,7 +1,7 @@
 {
   "id": "mixed-markdown",
   "title": "AI-style Markdown with lists, quotes, and code",
-  "capturedAt": "2026-12-03T09:45:53.035Z",
+  "capturedAt": "2026-12-03T09:58:31.444Z",
   "renderer": "Chromium 153.0.8010.12",
   "artifactStatus": "unreleased source checkout; not a deployed host integration",
   "baseline": "ltr",
@@ -35,6 +35,52 @@
         "ltr",
         "ltr"
       ],
+      "blockAlignments": [
+        {
+          "tag": "H2",
+          "alignment": "left"
+        },
+        {
+          "tag": "LI",
+          "alignment": "left"
+        },
+        {
+          "tag": "LI",
+          "alignment": "left"
+        },
+        {
+          "tag": "BLOCKQUOTE",
+          "alignment": "left"
+        },
+        {
+          "tag": "P",
+          "alignment": "left"
+        },
+        {
+          "tag": "TH",
+          "alignment": "left"
+        },
+        {
+          "tag": "TH",
+          "alignment": "left"
+        },
+        {
+          "tag": "TD",
+          "alignment": "left"
+        },
+        {
+          "tag": "TD",
+          "alignment": "left"
+        },
+        {
+          "tag": "P",
+          "alignment": "left"
+        },
+        {
+          "tag": "PRE",
+          "alignment": "left"
+        }
+      ],
       "isolations": []
     },
     "after": {
@@ -58,6 +104,52 @@
         "rtl",
         "ltr",
         "rtl"
+      ],
+      "blockAlignments": [
+        {
+          "tag": "H2",
+          "alignment": "left"
+        },
+        {
+          "tag": "LI",
+          "alignment": "left"
+        },
+        {
+          "tag": "LI",
+          "alignment": "left"
+        },
+        {
+          "tag": "BLOCKQUOTE",
+          "alignment": "left"
+        },
+        {
+          "tag": "P",
+          "alignment": "left"
+        },
+        {
+          "tag": "TH",
+          "alignment": "left"
+        },
+        {
+          "tag": "TH",
+          "alignment": "left"
+        },
+        {
+          "tag": "TD",
+          "alignment": "left"
+        },
+        {
+          "tag": "TD",
+          "alignment": "left"
+        },
+        {
+          "tag": "P",
+          "alignment": "left"
+        },
+        {
+          "tag": "PRE",
+          "alignment": "left"
+        }
       ],
       "isolations": [
         {
