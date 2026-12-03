@@ -1,8 +1,12 @@
 # Release review — 3 December 2026
 
-**Decision: hold the next stable release.** The published npm 0.4.0 release
+**Initial decision: hold the next stable release.** The published npm 0.4.0 release
 is immutable and distinct from these changes. The combined review branch
 is a source candidate, not a new npm or Android release.
+
+**Later decision:** the reviewed repairs were merged in #199 and aligned in
+#200. [npm `0.5.0` publication and verification](releases/npm-0.5.0.md) have
+since completed. The discussion below retains the initial review snapshot.
 
 ## What changed since the handoff
 

@@ -4,10 +4,6 @@
 
 # BidiLens
 
-This source checkout prepares npm `0.5.0`. It is not a publication notice:
-the last independently verified public npm release is `0.4.0`, and Android
-remains separately published at `0.1.2`.
-
 **Render Persian, Arabic, Hebrew, and English together—without reversing your text.**
 
 [![CI](https://github.com/CodeinScrubs/BidiLens/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeinScrubs/BidiLens/actions/workflows/ci.yml)
@@ -59,14 +55,15 @@ global stylesheet, a language model, or a replacement for your design system.
 recipes, compatibility checks, and rollback. You do not need every package
 or a project-wide RTL migration.
 
-**Available today:** JavaScript/web packages on npm (`0.4.0`) and Android on
+**Available today:** JavaScript/web packages on npm (`0.5.0`) and Android on
 Maven Central (`0.1.2`). Swift/iOS, .NET/Windows, and Rust remain source-level
 integrations with separate validation limits; they are not registry releases.
 
-The [current audit repair ledger](docs/audit-repair-status.md) separates newer
-source fixes from those published artifacts and records the remaining native
-paragraph, grapheme, and platform-validation gaps. Audit-branch source changes
-must not be assumed present in npm `0.4.0` or Maven `0.1.2`.
+The [npm verification record](docs/releases/npm-0.5.0.md) identifies the
+published web source and tarballs. The [audit repair ledger](docs/audit-repair-status.md)
+records earlier fixes and evidence, including remaining native paragraph,
+grapheme, and platform-validation gaps. Newer Android source fixes are not
+automatically present in Maven `0.1.2`.
 
 **Reviewing mixed Persian/English AI messages?** The
 [engineering packet](docs/MIXED_DIRECTION_ENGINEERING_BRIEF.md) includes
@@ -77,13 +74,11 @@ tests, integration recipes and a bounded pilot checklist.
 <summary>Release provenance and platform validation details</summary>
 
 > [!IMPORTANT]
-> The JavaScript/web `0.4.0` release is public across all 12 `@bidilens/*`
-> packages with verified registry integrity and SLSA provenance; its exact
-> tarballs, manifest, and SBOM are retained in the immutable
-> [`v0.4.0` release](https://github.com/CodeinScrubs/BidiLens/releases/tag/v0.4.0).
-> It was published from protected `main` commit
-> `46b9b21c6b58cdaa7b0b5e3473aa253ee6c07e52` after the complete release gate.
-> Version `0.4.0` adds offline integration guidance and safer DOM exclusions.
+> The JavaScript/web `0.5.0` release is public across all 12 `@bidilens/*`
+> packages. The [verification record](docs/releases/npm-0.5.0.md) links to
+> the exact protected source, tarball hashes, SLSA provenance checks, and
+> registry-only consumer results. Version `0.5.0` fixes React and Markdown
+> rendering boundaries while preserving ordinary LTR behavior.
 > Native Android core, Views, and Compose remain at signed Maven Central
 > version `0.1.2`, published separately from commit
 > `51dcd971efa5873a393b90cb6311c73f4315b8e8`. Their AARs, sample APK,
@@ -204,7 +199,7 @@ reordering and shaping; BidiLens supplies the application structure they need.
 - safe HTML, DOM, unified/remark/rehype, markdown-it, React, Vue, Svelte, and
   Web Component adapters;
 - a conservative terminal adapter and a scriptable CLI;
-- 947 schema-validated direction fixtures in this source candidate, plus property-based random chunking;
+- 947 schema-validated direction fixtures, plus property-based random chunking;
 - native Android pure-Kotlin core, non-destructive Views adapter, Compose
   display/editable components, and a runnable photographed-case sample;
 - Android JVM, Robolectric, lint, APK/AAR, and API 35/36 device gates using the
@@ -246,9 +241,9 @@ reordering and shaping; BidiLens supplies the application structure they need.
 
 All public packages are ESM-only, require maintained Node.js 22.12 or newer for
 server-side use, include declarations, a package README, license, and runnable example.
-Browser packages target current standards-based browsers. The complete `0.4.0`
+Browser packages target current standards-based browsers. The complete `0.5.0`
 package set is [published under the `@bidilens` npm scope](https://www.npmjs.com/org/bidilens);
-the prior `0.3.3`, `0.3.2`, and `0.3.1` sets remain available as historical releases.
+the prior `0.4.0`, `0.3.3`, `0.3.2`, and `0.3.1` sets remain available.
 
 ## Consumer install
 
@@ -270,7 +265,7 @@ For a no-build browser page, the published Web Component also exposes a
 standalone entry that bundles the core and needs no import map:
 
 ```html
-<script type="module" src="https://unpkg.com/@bidilens/web-component@0.4.0"></script>
+<script type="module" src="https://unpkg.com/@bidilens/web-component@0.5.0"></script>
 <bidi-message text="React یک کتابخانه جاوااسکریپت بسیار محبوب است."></bidi-message>
 ```
 

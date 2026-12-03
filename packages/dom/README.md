@@ -22,7 +22,7 @@ const watcher = observeBidi(document.querySelector('#messages')!);
 Its default `auto` gate performs no DOM mutation at all for an LTR-only scope
 in an LTR context, including code elements. RTL ancestors are detected. Set
 `intervention: 'always'` only when every block must receive stable markers.
-In the unreleased source, the optional helper stylesheet supplies isolation
+In `0.5.0`, the optional helper stylesheet supplies isolation
 and code direction without setting alignment. Authored class, inline, and
 inherited `text-align: left`, `right`, or `center` remain effective. Choose
 `text-align: start` in the host stylesheet when content-relative alignment is
