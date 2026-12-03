@@ -86,8 +86,9 @@ jobs:
           retention-days: 30
       - name: Publish verified tarballs
         id: publish-packages
-        run: pnpm run npm:release:publish -- --version "${{ inputs.version }}"
+        run: pnpm run npm:release:publish -- --version "$BIDILENS_RELEASE_VERSION"
         env:
+          BIDILENS_RELEASE_VERSION: ${{ inputs.version }}
           BIDILENS_RELEASE_CONFIRMATION: ${{ inputs.confirmation }}
           BIDILENS_RELEASE_AUTHENTICATION: trusted-publishing
       - name: Retain exact release artifacts and checksums
