@@ -1,5 +1,22 @@
 # @bidilens/vue
 
+## 0.5.0
+
+### Patch Changes
+
+- b999435: Preserve host alignment in React/Vue, including independently directed streamed
+  paragraphs, and remove alignment overrides from the optional DOM helper stylesheet.
+  Exclude currently unrendered DOM metadata from visible direction
+  evidence and isolation while retaining logical source and author nodes.
+- Updated dependencies [178cc8f]
+- Updated dependencies [7825d65]
+- Updated dependencies [967201d]
+- Updated dependencies [a78fd35]
+- Updated dependencies [c2c4784]
+- Updated dependencies [c2c4784]
+- Updated dependencies [60ec30c]
+  - @bidilens/core@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes

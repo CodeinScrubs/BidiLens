@@ -13,7 +13,7 @@ Android 0.1.2 publication evidence below remains historical; it does not include
 the unpublished audit-branch repairs. See the [latest repair ledger](audit-repair-status.md)
 and [27-claim review](EXTERNAL_REVIEW_27_CLAIMS_2026_09.md) for current gates.
 
-**December integration candidate:** 947 canonical cases, including six curated
+**Unpublished December `0.5.0` integration candidate:** 947 canonical cases, including six curated
 Persian/English regressions. This is a source-only result; see the
 [release review](release-review-2026-12-03.md) for test and publication boundaries.
 

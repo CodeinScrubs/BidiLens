@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "capturedAt": "2026-12-03T14:35:23.823Z",
-  "sourceVersion": "0.4.0",
+  "sourceVersion": "0.5.0",
   "artifactStatus": "unreleased source checkout",
   "textHashLineEndings": "LF",
   "platform": "win32",
@@ -11,7 +11,7 @@
   },
   "fontStack": "Arial, sans-serif",
   "sourceSha256": {
-    "package.json": "f97ff8592d1d2c4d079338d1bd27be81d6e61563d8c0ced4f1fdb0f3fe753735",
+    "package.json": "32019fdfdf1773918e39996d234f58e5b89a9c28ecdaa0d0bf3f8841f81baae1",
     "packages/core/src/analysis.ts": "92bbf9d436eb5020bfefc58fb224f5b8b814a8c05a6fd9777522890f400af638",
     "packages/core/src/classify.ts": "8c34aad4cfb19ec813335b31bba395e05565d8c80b936edd4933125ab20c7569",
     "packages/core/src/commands.ts": "bc28c5d1e213acf8d5becb043267fae26315baef965a10d28fb7f4e88cd9f13f",

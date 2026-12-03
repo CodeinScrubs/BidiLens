@@ -4,6 +4,10 @@
 
 # BidiLens
 
+این شاخه برای آماده‌سازی نسخهٔ npm `0.5.0` است و این نسخه هنوز منتشر نشده است.
+آخرین نسخهٔ عمومیِ تأییدشدهٔ npm، نسخهٔ `0.4.0` است؛ نسخهٔ Android جداگانه
+در `0.1.2` باقی می‌ماند.
+
 **نمایش متن ترکیبی فارسی، عربی، عبری و انگلیسی—بدون برعکس‌کردن متن اصلی.**
 
 [![CI](https://github.com/CodeinScrubs/BidiLens/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeinScrubs/BidiLens/actions/workflows/ci.yml)

@@ -9,7 +9,7 @@ authors:
 repository-code: "https://github.com/CodeinScrubs/BidiLens"
 url: "https://github.com/CodeinScrubs/BidiLens"
 license: MIT
-version: 0.4.0
+version: 0.5.0
 keywords:
   - bidirectional text
   - RTL
