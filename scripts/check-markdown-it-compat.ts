@@ -318,6 +318,67 @@ import MarkdownIt from 'markdown-it';
 import { analyzeBidiMarkdown, createBidiMarkdownStream, markdownItBidi } from '@bidilens/markdown';
 
 const fixtures = JSON.parse(await readFile(new URL('./fixtures.json', import.meta.url), 'utf8'));
+const hostSample = 'یک متن فارسی *sample* React پایان جمله است.';
+const control = new MarkdownIt();
+markdownItBidi(control);
+const expectedHostHtml = control.render(hostSample);
+assert.match(expectedHostHtml, /<bdi[^>]*dir="ltr"[^>]*><em>sample<[/]em> React<[/]bdi>/);
+
+// A host can render a footnote before inline materialization. A nested render
+// inside an emphasis rule alone happens too late to detect this state leak.
+for (const nestedMode of ['block', 'inline', 'throws']) {
+  const parser = new MarkdownIt();
+  let opened = 0;
+  let textCalls = 0;
+  parser.renderer.rules.paragraph_open = (tokens, index, options, env, renderer) => {
+    if (env?.outer) {
+      opened += 1;
+      if (nestedMode === 'throws') {
+        assert.throws(() => parser.render('This English footnote contains سلام and should fail.', { fail: true }), /temporary host failure/);
+      } else {
+        const footnote = 'Footnote \`content\`';
+        const nested = nestedMode === 'inline'
+          ? parser.renderInline(footnote)
+          : parser.render(footnote);
+        const ltr = new MarkdownIt();
+        assert.equal(nested, nestedMode === 'inline' ? ltr.renderInline(footnote) : ltr.render(footnote));
+      }
+    }
+    return renderer.renderToken(tokens, index, options);
+  };
+  parser.renderer.rules.text = (tokens, index, _options, env) => {
+    if (env?.fail) throw new Error('temporary host failure');
+    tokens[index].attrGet('class');
+    textCalls += 1;
+    return parser.utils.escapeHtml(tokens[index].content);
+  };
+  markdownItBidi(parser);
+  assert.equal(parser.render(hostSample, { outer: true }), expectedHostHtml, nestedMode + ': outer isolation changed');
+  assert.equal(opened, 1, nestedMode + ': host rule did not run');
+  assert.ok(textCalls > 0, nestedMode + ': text rule did not run');
+  const ltrSource = 'Pure English \\x60code\\x60.';
+  assert.equal(parser.render(ltrSource), new MarkdownIt().render(ltrSource), nestedMode + ': pure LTR changed');
+}
+
+const retryParser = new MarkdownIt();
+let fail = false;
+retryParser.renderer.rules.text = (tokens, index) => {
+  tokens[index].attrGet('class');
+  if (fail) throw new Error('temporary final-render failure');
+  return retryParser.utils.escapeHtml(tokens[index].content);
+};
+const retry = createBidiMarkdownStream(retryParser);
+retry.push(hostSample);
+fail = true;
+assert.throws(() => retry.finish(), /temporary final-render failure/);
+assert.throws(() => retry.finish(), /temporary final-render failure/);
+fail = false;
+const retried = retry.finish();
+assert.equal(retried.finished, true);
+assert.equal(retried.renderedThrough, hostSample.length);
+assert.equal(retried.pendingSourceRange, null);
+assert.deepEqual(retried.document, analyzeBidiMarkdown(retryParser, hostSample));
+
 const results = [];
 for (const fixture of fixtures) {
   const options = { html: false, linkify: true, typographer: true };
@@ -420,7 +481,7 @@ try {
         JSON.stringify(report, null, 2)
       );
     }
-    console.log(`Markdown-It ${target.version}: strict TypeScript consumer, ${fixtures.length} canonical fixtures, and ${structuralFixtures.length} host-structure fixtures passed.`);
+    console.log(`Markdown-It ${target.version}: strict TypeScript consumer, ${fixtures.length} canonical fixtures, ${structuralFixtures.length} host-structure fixtures, nested host state, token prototypes, and finalization retry passed.`);
   }
   const referenceTarget = supportedMarkdownIt[0];
   assert(referenceTarget, 'The Markdown-It compatibility matrix must contain a reference target.');

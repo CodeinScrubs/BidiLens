@@ -75,9 +75,12 @@ logical selection, and reading edges at narrow and wide viewports.
   is unchanged; integrations should copy their original source for exact
   clipboard bytes. No user text is sent to an HTML sink and the browser
   does not create a Trusted Types policy.
-- **#193 — Markdown retry.** Supplied tests validate same-stream retry after
-  a throwing host and independent nested renders. Preserve #197 and verify
-  the packed parser matrix on the combined commit before closing.
+- **#193 — Markdown retry and reentrancy.** In addition to #197's retry fix,
+  we reproduced a direction leak when a host block-opening rule renders a
+  footnote before the outer paragraph's inline tokens. The render now
+  restores its parent's direction on return or throw. The packed parser
+  matrix checks early nested block and inline renders, exception recovery,
+  token prototypes, and batch-equivalent finalization retry.
 - **#194 — targeted fixes.** Compact numeric boundaries use pinned Unicode
   17 categories in JS, including Sidetic and Tolong Siki neighbors. This
   does not claim all native lexical rules are host-independent. CLI rejects

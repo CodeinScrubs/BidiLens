@@ -319,7 +319,23 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
     return;
   }
   configuredMarkdownIt.set(md as object, configurationKey);
-  let activeDirection: 'ltr' | 'rtl' | null = null;
+  // Host rules may call md.render() or md.renderInline() on this same parser
+  // before the outer render reaches its inline tokens. Each render owns its
+  // own direction, even if a nested renderer throws and the host recovers.
+  let renderFrame: { direction: 'ltr' | 'rtl' | null } | undefined;
+  const originalRender = md.renderer.render;
+  md.renderer.render = function (tokens, renderOptions, env) {
+    const outerFrame = renderFrame;
+    renderFrame = { direction: null };
+    try {
+      return originalRender.call(this, tokens, renderOptions, env);
+    } finally {
+      renderFrame = outerFrame;
+    }
+  };
+  const setDirection = (direction: 'ltr' | 'rtl' | null): void => {
+    if (renderFrame) renderFrame.direction = direction;
+  };
   const blockClassName = options.blockClassName ?? 'bidilens-block';
   const codeClassName = options.codeClassName ?? 'bidilens-code';
   const interventionCache = new WeakMap<MarkdownItToken[], boolean>();
@@ -336,14 +352,14 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
   const original = md.renderer.rules.paragraph_open;
   md.renderer.rules.paragraph_open = (tokens, index, renderOptions, env, self) => {
     if (!tokensNeedIntervention(tokens)) {
-      activeDirection = null;
+      setDirection(null);
       return original
         ? original(tokens, index, renderOptions, env, self)
         : self.renderToken(tokens, index, renderOptions);
     }
     const content = proseText(tokens[index + 1]);
     const direction = detectWithOptions(content, options);
-    activeDirection = direction === 'neutral' ? null : direction;
+    setDirection(direction === 'neutral' ? null : direction);
     if (direction !== 'neutral') tokens[index]?.attrSet('dir', direction);
     else if (options.annotateNeutral) tokens[index]?.attrSet('data-bidilens-direction', 'neutral');
     tokens[index]?.attrSet('data-bidilens-block', '');
@@ -358,21 +374,21 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
     const rendered = originalParagraphClose
       ? originalParagraphClose(tokens, index, renderOptions, env, self)
       : self.renderToken(tokens, index, renderOptions);
-    activeDirection = null;
+    setDirection(null);
     return rendered;
   };
 
   const originalHeading = md.renderer.rules.heading_open;
   md.renderer.rules.heading_open = (tokens, index, renderOptions, env, self) => {
     if (!tokensNeedIntervention(tokens)) {
-      activeDirection = null;
+      setDirection(null);
       return originalHeading
         ? originalHeading(tokens, index, renderOptions, env, self)
         : self.renderToken(tokens, index, renderOptions);
     }
     const content = proseText(tokens[index + 1]);
     const direction = detectWithOptions(content, options);
-    activeDirection = direction === 'neutral' ? null : direction;
+    setDirection(direction === 'neutral' ? null : direction);
     if (direction !== 'neutral') tokens[index]?.attrSet('dir', direction);
     else if (options.annotateNeutral) tokens[index]?.attrSet('data-bidilens-direction', 'neutral');
     tokens[index]?.attrSet('data-bidilens-block', '');
@@ -387,7 +403,7 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
     const rendered = originalHeadingClose
       ? originalHeadingClose(tokens, index, renderOptions, env, self)
       : self.renderToken(tokens, index, renderOptions);
-    activeDirection = null;
+    setDirection(null);
     return rendered;
   };
 
@@ -397,14 +413,14 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
     const originalOpen = md.renderer.rules[openRule];
     md.renderer.rules[openRule] = (tokens, index, renderOptions, env, self) => {
       if (!tokensNeedIntervention(tokens)) {
-        activeDirection = null;
+        setDirection(null);
         return originalOpen
           ? originalOpen(tokens, index, renderOptions, env, self)
           : self.renderToken(tokens, index, renderOptions);
       }
       const content = proseText(tokens[index + 1]);
       const direction = detectWithOptions(content, options);
-      activeDirection = direction === 'neutral' ? null : direction;
+      setDirection(direction === 'neutral' ? null : direction);
       if (direction !== 'neutral') tokens[index]?.attrSet('dir', direction);
       else if (options.annotateNeutral) tokens[index]?.attrSet('data-bidilens-direction', 'neutral');
       tokens[index]?.attrSet('data-bidilens-block', '');
@@ -418,7 +434,7 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
       const rendered = originalClose
         ? originalClose(tokens, index, renderOptions, env, self)
         : self.renderToken(tokens, index, renderOptions);
-      activeDirection = null;
+      setDirection(null);
       return rendered;
     };
   }
@@ -447,7 +463,8 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
 
   const originalInline = md.renderer.renderInline;
   md.renderer.renderInline = function (tokens, renderOptions, env) {
-    if (!(options.isolateInline ?? true) || activeDirection === null) return originalInline.call(this, tokens, renderOptions, env);
+    const direction = renderFrame?.direction;
+    if (!(options.isolateInline ?? true) || !direction) return originalInline.call(this, tokens, renderOptions, env);
     type TokenValue = { open: MarkdownItToken; close?: MarkdownItToken };
     const root: InlineNode<TokenValue> = { children: [] };
     const stack = [root];
@@ -491,7 +508,7 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
       const open = node.text === undefined || node.text === original.open.content ? original.open : copyToken(original.open, { content: node.text });
       return [open, ...(node.children ? materialize(node.children) : []), ...(original.close ? [original.close] : [])];
     });
-    const projected = isolateForest(root.children!, activeDirection, { intervention: options.intervention, technicalIdentifiers: options.technicalIdentifiers });
+    const projected = isolateForest(root.children!, direction, { intervention: options.intervention, technicalIdentifiers: options.technicalIdentifiers });
     return originalInline.call(this, materialize(projected), renderOptions, env);
   };
 
@@ -499,7 +516,7 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
     const originalCodeRule = md.renderer.rules[ruleName];
     if (!originalCodeRule) continue;
     md.renderer.rules[ruleName] = (tokens, index, renderOptions, env, self) => {
-      if (activeDirection === null && !tokensNeedIntervention(tokens)) {
+      if (!renderFrame?.direction && !tokensNeedIntervention(tokens)) {
         return originalCodeRule(tokens, index, renderOptions, env, self);
       }
       tokens[index]?.attrSet('dir', 'ltr');
