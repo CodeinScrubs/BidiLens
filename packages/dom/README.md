@@ -85,6 +85,10 @@ not by `data-bidilens-*` attributes alone. Author-supplied markup or clones from
 another instance are not automatically adopted or unwrapped. Use the same
 adapter instance for application and restoration, and disconnect an observer
 before final cleanup so it does not reapply direction to the restored content.
+Reapplying with `isolateInline: false` removes visible, generated inline
+wrappers from the visited blocks without removing authored wrappers or
+disabling the separate code policy. Use `includeRoot: true` if the root
+itself is the code element to annotate and later restore.
 
 ## Extending selectors (unreleased)
 

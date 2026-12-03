@@ -688,6 +688,49 @@ describe('DOM adapter', () => {
     expect(candidate.dir).toBe('rtl');
   });
 
+  it('removes owned inline isolation on opt-out without changing authored nodes or selection', () => {
+    document.body.innerHTML = '<p id="message" style="text-align:left">سلام React دنیا <bdi id="authored" dir="ltr">API</bdi></p>';
+    const message = document.querySelector<HTMLElement>('#message')!;
+    const authored = document.querySelector('#authored');
+    const source = message.textContent;
+    applyBidi(message, { includeRoot: true });
+    const generated = message.querySelector('bdi[data-bidilens-isolate]')!;
+    const range = document.createRange();
+    range.selectNodeContents(generated);
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const selected = selection.toString();
+    expect(selected).toContain('React');
+    expect(applyBidi(message, { includeRoot: true, isolateInline: false }).isolated).toBe(0);
+    expect(message.querySelectorAll('bdi')).toHaveLength(1);
+    expect(message.querySelector('bdi')).toBe(authored);
+    expect(message.textContent).toBe(source);
+    expect(selection.toString()).toBe(selected);
+    expect(message.dir).toBe('rtl');
+    expect(message.style.textAlign).toBe('left');
+    selection.removeAllRanges();
+    restoreBidi(message, { includeRoot: true });
+    expect(message.hasAttribute('dir')).toBe(false);
+    expect(message.querySelector('bdi')).toBe(authored);
+  });
+
+  it('handles standalone code only when root inclusion is requested', () => {
+    document.body.innerHTML = '<code id="source" style="text-align:right">سلام npm run dev</code>';
+    const code = document.querySelector<HTMLElement>('#source')!;
+    const source = code.textContent;
+    const original = code.outerHTML;
+    applyBidi(code);
+    expect(code.outerHTML).toBe(original);
+    applyBidi(code, { includeRoot: true, blockSelector: 'code' });
+    expect(code.hasAttribute('data-bidilens-code')).toBe(true);
+    expect(code.dir).toBe('ltr');
+    expect(code.style.textAlign).toBe('right');
+    expect(code.textContent).toBe(source);
+    expect(restoreBidi(code, { includeRoot: true })).toBe(1);
+    expect(code.outerHTML).toBe(original);
+  });
+
   it('uses the caller code selector when excluding technical content from direction evidence', () => {
     document.body.innerHTML = '<p id="message">سلام دنیا <span class="machine">ThisIsAVeryLongTechnicalIdentifier</span></p>';
     const paragraph = document.querySelector<HTMLElement>('#message')!;

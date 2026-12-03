@@ -51,4 +51,10 @@ default) and `always`. Run `pnpm --filter @bidilens/cli example` after building.
 Audit mode is read-only, not an unconditional success exit. The audit command's
 `--fail-on` threshold (default `high`) can return exit code 2 for findings even
 when core audit mode's advisory `shouldBlock` flag is false. Command/file-read
-errors return 1; they are never reported as a successful safe scan.
+errors return 1; they are never reported as a successful safe scan. Repeated
+paths and overlapping directories are counted once by resolved path. A symlink
+passed as an input or encountered during traversal is skipped; filesystem
+errors for other inputs still fail the scan.
+
+`bidilens test --corpus <path>` requires at least one case. An empty array is a
+configuration error (exit 1), not a passing conformance run.

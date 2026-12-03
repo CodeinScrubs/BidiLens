@@ -71,6 +71,20 @@ describe('current-checkout verification of the external 27-defect audit', () => 
     expect(findTechnicalTokenRanges(source as string).map((range) => range.text)).toEqual(expected);
   });
 
+  it.each([
+    ['\u{10940}12', []],
+    ['12\u{10940}', []],
+    ['\u{11DE0}12', []],
+    ['12\u{11DE0}', []],
+    ['\u{10940} 12', ['12']],
+    ['\u{10940}1,200', ['200']],
+    ['12–34\u{10940}', ['12']],
+    ['\u{10940}$12', ['12']],
+    ['12%\u{10940}', ['12']]
+  ])('uses pinned Unicode 17 categories at numeric boundaries: %j', (source, expected) => {
+    expect(findTechnicalTokenRanges(source).filter(({ kind }) => kind === 'number').map(({ text }) => text)).toEqual(expected);
+  });
+
   it('keeps bracket-math live decisions consistent with batch at every prefix and chunk split', () => {
     for (const source of ['سلام \\[hello world\\] تمام', 'سلام \\[hello \\) world\\] تمام', 'سلام \\(hello \\] world\\) تمام', 'سلام \\\\[hello\\] تمام', 'سلام \\[hello $x$ world\\] تمام', 'س\\[API\\]', 'س\\[foo_bar\\]', 'س\\[hello/world\\]', 'س\\[https://example.com\\]']) {
       for (const fallback of ['ltr', 'rtl', 'neutral'] as const) {

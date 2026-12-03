@@ -49,16 +49,19 @@ cross-language contract cannot silently drift from the implementation.
 `@bidilens/core` has no DOM dependency and exposes four related levels:
 
 - `detectDirection` returns the block base direction;
-- `analyzeText` returns counts, confidence, paragraphs, and isolation ranges;
+- `analyzeText` returns direction, counts, confidence, and paragraph analysis;
 - `collectDirectionEvidence` records UTF-16 and code-point evidence ranges;
-- `analyzeBlock` combines evidence, isolation, and security findings.
+- `analyzeBlock` combines evidence, isolation, and security findings. Read
+  `analyzeBlock(text).isolations` for inline ranges, or use
+  `planInlineIsolation(text, direction)` when the host already knows the base direction.
 
 Unicode strong classes, natural-letter membership, and combining-mark
 boundaries come from generated binary-search range tables pinned to
 `DerivedBidiClass.txt` and `DerivedGeneralCategory.txt` 17.0.0. Both source
 files, SHA-256 values, the generator, and generated output are committed so
-normal builds remain offline and do not inherit the host runtime's Unicode
-version.
+normal builds remain offline. These classifications and JavaScript compact
+numeric boundaries use the pinned data; other technical-token patterns can
+still depend on the runtime's Unicode property escapes.
 
 ## Direction policy
 

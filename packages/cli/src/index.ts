@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { lstat, readFile, readdir, writeFile } from 'node:fs/promises';
+import { lstat, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { basename, extname, isAbsolute, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -76,12 +76,16 @@ function line(writer: (value: string) => void, value = ''): void {
 }
 
 async function collectFiles(inputs: string[], cwd: string): Promise<string[]> {
-  const files: string[] = [];
+  const files = new Map<string, string>();
+  const directories = new Set<string>();
   async function visitPath(input: string, explicitlyNamed: boolean): Promise<void> {
     const absolute = resolve(cwd, input);
     const info = await lstat(absolute);
     if (info.isSymbolicLink()) return;
     if (info.isDirectory()) {
+      const identity = await realpath(absolute);
+      if (directories.has(identity)) return;
+      directories.add(identity);
       const entries = await readdir(absolute, { withFileTypes: true });
       entries.sort((a, b) => a.name.localeCompare(b.name));
       for (const entry of entries) {
@@ -94,11 +98,12 @@ async function collectFiles(inputs: string[], cwd: string): Promise<string[]> {
     const name = basename(absolute).toLowerCase();
     const supportedName = SUPPORTED_BASENAMES.has(name) || name.startsWith('.env.');
     if (info.isFile() && (explicitlyNamed || supportedName || SUPPORTED_EXTENSIONS.has(extname(absolute).toLowerCase()))) {
-      files.push(absolute);
+      const identity = await realpath(absolute);
+      if (!files.has(identity)) files.set(identity, absolute);
     }
   }
   for (const input of inputs) await visitPath(input, true);
-  return files.sort((a, b) => a.localeCompare(b));
+  return [...files.values()].sort((a, b) => a.localeCompare(b));
 }
 
 function parseCorpus(source: string, location: string): CorpusCase[] {
@@ -109,6 +114,7 @@ function parseCorpus(source: string, location: string): CorpusCase[] {
     throw new Error(`${location} is not valid JSON. ${String(error)}`, { cause: error });
   }
   if (!Array.isArray(parsed)) throw new Error(`${location} must contain a JSON array.`);
+  if (parsed.length === 0) throw new Error(`${location} must contain at least one case.`);
   const ids = new Set<string>();
   return parsed.map((item: unknown, index) => {
     if (typeof item !== 'object' || item === null) {

@@ -1,8 +1,10 @@
 import { classifyBidiStrongCharacter, classifyCharacter } from './classify.js';
 import { boundedNumberOption } from './options.js';
 import { isCommandArgument } from './commands.js';
+import { CURRENCY_SYMBOL_RANGES, NATURAL_LETTER_RANGES, NUMBER_CATEGORY_RANGES } from './generated/bidi-ranges.js';
 import { isolateScope } from './isolate-scope.js';
 import { DEFAULT_PARAGRAPH_SEPARATOR_SOURCE } from './paragraph.js';
+import { unicodeClassRanges } from './unicode-ranges.js';
 import type {
   DetectionOptions,
   Direction,
@@ -41,10 +43,13 @@ export const DEFAULT_TECHNICAL_IDENTIFIERS = Object.freeze([
 ] as const);
 const KNOWN_TECHNICAL_TOKENS = new Set<string>(DEFAULT_TECHNICAL_IDENTIFIERS);
 const NUMERIC_VALUE = '[0-9\\u0660-\\u0669\\u06F0-\\u06F9]+(?:[.,\\u066B\\u066C][0-9\\u0660-\\u0669\\u06F0-\\u06F9]+)*';
-const NUMERIC_CANDIDATE = new RegExp(`(?<![\\p{L}\\p{N}_])[+-]?${NUMERIC_VALUE}`, 'gu');
-const NUMBER_RANGE_SUFFIX = new RegExp(`[-–][+-]?${NUMERIC_VALUE}(?![\\p{L}\\p{N}_])`, 'uy');
-const NUMERIC_BOUNDARY = /[\p{L}\p{N}_]/u;
-const NUMERIC_SYMBOL = /[\p{Sc}%\u066A]/u;
+// Match compact numeric boundaries against the same Unicode version as the
+// direction classifier, even when the host's property escapes use older UCD.
+const NUMERIC_ADJACENT = '[' + unicodeClassRanges(NATURAL_LETTER_RANGES) + unicodeClassRanges(NUMBER_CATEGORY_RANGES) + '_]';
+const NUMERIC_CANDIDATE = new RegExp('(?<!' + NUMERIC_ADJACENT + ')[+-]?' + NUMERIC_VALUE, 'gu');
+const NUMBER_RANGE_SUFFIX = new RegExp('[-–][+-]?' + NUMERIC_VALUE + '(?!' + NUMERIC_ADJACENT + ')', 'uy');
+const NUMERIC_BOUNDARY = new RegExp(NUMERIC_ADJACENT, 'u');
+const NUMERIC_SYMBOL = new RegExp('[' + unicodeClassRanges(CURRENCY_SYMBOL_RANGES) + '%\u066A]', 'u');
 const CUSTOM_TECHNICAL_IDENTIFIER_CACHE = new WeakMap<readonly string[], ReadonlySet<string>>();
 
 function normalizeOptions(options: DetectionOptions = {}): Required<DetectionOptions> {

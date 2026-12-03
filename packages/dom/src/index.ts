@@ -330,6 +330,14 @@ function ownedIsolates(root: ParentNode): HTMLElement[] {
     .filter((isolate) => generatedIsolates.has(isolate));
 }
 
+function removeVisibleInlineIsolates(element: HTMLElement): void {
+  const isolates = ownedIsolates(element).filter((isolate) => !isInUnrenderedSubtree(isolate));
+  if (!isolates.length) return;
+  const restoreSelection = preserveSelection(element);
+  for (const isolate of isolates) unwrapGeneratedIsolate(isolate);
+  restoreSelection();
+}
+
 function restoreOwnedSubtree(root: HTMLElement): number {
   const restoreSelection = preserveSelection(root);
   const generated = ownedIsolates(root);
@@ -361,13 +369,12 @@ export function applyBidi(root: ParentNode, options: ApplyBidiOptions = {}): App
   const codeSelector = options.codeSelector ?? DEFAULT_CODE_SELECTOR;
   const markAttribute = options.markAttribute ?? 'data-bidilens-block';
   const candidates = [...root.querySelectorAll(blockSelector)];
+  const rootElement = options.includeRoot && root.nodeType === 1 && isHTMLElement(root as Element)
+    ? root as HTMLElement : undefined;
   const isSkipped = (element: HTMLElement): boolean => Boolean(options.skipSelector
     && (element.closest(options.skipSelector) || element.querySelector(options.skipSelector)));
 
-  if (options.includeRoot && root.nodeType === 1) {
-    const element = root as Element;
-    if (isHTMLElement(element) && element.matches(blockSelector)) candidates.unshift(element);
-  }
+  if (rootElement?.matches(blockSelector)) candidates.unshift(rootElement);
 
   const result: ApplyBidiResult = { scanned: 0, annotated: 0, rtl: 0, ltr: 0, neutral: 0, isolated: 0 };
   const candidateSet = new Set(candidates);
@@ -409,6 +416,7 @@ export function applyBidi(root: ParentNode, options: ApplyBidiOptions = {}): App
 
     rememberState(candidate, ['dir', markAttribute]);
     candidate.setAttribute(markAttribute, '');
+    if (options.isolateInline === false) removeVisibleInlineIsolates(candidate);
     if (direction === 'neutral') {
       restoreOriginalAttribute(candidate, 'dir');
       // A previous application may have supplied an inline base direction.
@@ -441,12 +449,14 @@ export function applyBidi(root: ParentNode, options: ApplyBidiOptions = {}): App
     options.onAnnotated?.(candidate, direction);
   }
 
-  root.querySelectorAll(codeSelector).forEach((node) => {
+  const codeNodes = [...root.querySelectorAll(codeSelector)];
+  if (rootElement?.matches(codeSelector)) codeNodes.unshift(rootElement);
+  codeNodes.forEach((node) => {
     if (!isHTMLElement(node)) return;
     if (isSkipped(node)) return;
     if (isInUnrenderedSubtree(node)) return;
     const owner = node.closest(blockSelector);
-    if (owner && candidateSet.has(owner)) return;
+    if (owner && owner !== node && candidateSet.has(owner) && !owner.matches(codeSelector)) return;
     const hostDirection = options.inheritedDirection ?? inheritedDirection(node);
     if (needsBidiIntervention(renderedText(node), {
       intervention: options.intervention,

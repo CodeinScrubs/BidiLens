@@ -14,6 +14,19 @@ export function decodeRangeDeltas(encoded: string): ReadonlyArray<number> {
   return ranges;
 }
 
+/** Compiles flattened UCD ranges for a Unicode-mode regexp character class. */
+export function unicodeClassRanges(ranges: ReadonlyArray<number>): string {
+  const escape = (point: number) => '\\u{' + point.toString(16) + '}';
+  let result = '';
+  for (let index = 0; index < ranges.length; index += 2) {
+    const start = ranges[index]!;
+    const end = ranges[index + 1]!;
+    result += escape(start);
+    if (start !== end) result += '-' + escape(end);
+  }
+  return result;
+}
+
 /** Binary-searches the sorted, flattened Unicode range tables generated from UCD data. */
 export function containsCodePoint(ranges: ReadonlyArray<number>, codePoint: number): boolean {
   let low = 0;

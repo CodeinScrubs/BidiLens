@@ -1,7 +1,7 @@
 {
   "id": "mobile-explicit-intent",
   "title": "Known Persian intent despite Latin character majority",
-  "capturedAt": "2026-10-02T07:34:39.682Z",
+  "capturedAt": "2026-12-03T09:39:46.841Z",
   "renderer": "Chromium 153.0.8010.12",
   "artifactStatus": "unreleased source checkout; not a deployed host integration",
   "baseline": "auto",

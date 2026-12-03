@@ -215,6 +215,23 @@ describe('BidiLens CLI', () => {
     expect(report.reports[0]?.findings.map((finding) => finding.code)).toContain('BIDI_OVERRIDE_CONTROL');
   });
 
+  it('audits overlapping roots and repeated paths only once', async () => {
+    const folder = 'overlapping-roots';
+    const file = join(folder, 'message.txt');
+    await mkdir(join(cwd, folder));
+    await writeFile(join(cwd, file), `hello${BIDI_CONTROLS.RLO}world`);
+    const result = await invoke(['audit', folder, file, './' + file, join(cwd, file), folder, '--json']);
+    expect(result.code).toBe(2);
+    expect(result.stderr).toBe('');
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      scanned: 1,
+      reports: [{ findings: expect.arrayContaining([expect.objectContaining({ code: 'BIDI_OVERRIDE_CONTROL' })]) }]
+    });
+    const human = await invoke(['audit', file, file, '--mode', 'off']);
+    expect(human.code).toBe(0);
+    expect(human.stdout).toContain('No bidi security findings in 1 files.');
+  });
+
   it('runs explicit conformance corpora and returns a failing exit code on disagreement', async () => {
     const passing = [{ id: 'flagship', text: 'React یک کتابخانه است.', expected: 'rtl' }];
     await writeFile(join(cwd, 'passing.json'), JSON.stringify(passing), 'utf8');
@@ -239,6 +256,16 @@ describe('BidiLens CLI', () => {
     const result = await invoke(['test', '--corpus', 'malformed.json']);
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('duplicate case id "duplicate"');
+  });
+
+  it('rejects an empty corpus in both human and JSON modes', async () => {
+    await writeFile(join(cwd, 'empty-corpus.json'), '[]');
+    for (const options of [[], ['--json']]) {
+      const result = await invoke(['test', '--corpus', 'empty-corpus.json', ...options]);
+      expect(result.code).toBe(1);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toContain('must contain at least one case');
+    }
   });
 
   it('does not silently bypass a malformed default corpus in the working directory', async () => {
