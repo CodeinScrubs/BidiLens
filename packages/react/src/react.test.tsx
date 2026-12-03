@@ -273,6 +273,27 @@ describe('React adapter', () => {
   it('keeps an ordinary pure-LTR streaming message observably untouched', () => {
     expect(renderToStaticMarkup(<StreamingBidiMessage text="Hello world" />))
       .toBe('<article>Hello world</article>');
+    expect(renderToStaticMarkup(<StreamingBidiMessage text="Hello world" preserveCarriageReturns />))
+      .toBe('<article>Hello world</article>');
+  });
+
+  it('keeps structured caller children and alignment when exact CR transport is enabled', async () => {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(
+        <StreamingBidiMessage text={'English\r\nسلام'} preserveCarriageReturns style={{ textAlign: 'left' }}>
+          <strong data-custom="owned">Caller markup</strong>
+        </StreamingBidiMessage>
+      ));
+      const child = container.querySelector('strong')!;
+      expect(child.textContent).toBe('Caller markup');
+      expect(child.getAttribute('data-custom')).toBe('owned');
+      expect(container.querySelector('article')?.style.textAlign).toBe('left');
+      expect(container.querySelector('[data-bidilens-cr]')).toBeNull();
+    } finally {
+      await act(async () => root.unmount());
+    }
   });
 
   it.each([

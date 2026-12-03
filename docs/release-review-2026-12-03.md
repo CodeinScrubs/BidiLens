@@ -16,12 +16,12 @@ different gallery artifacts are Windows vs. Linux captures, not different
 implementations of the patches. Archive digests are integrity evidence, not
 independent execution or approval of the attached instructions.
 
-Fresh pnpm audit totals were 53 full advisories on main (two production) and
+Fresh pnpm audit totals were 53 full advisories on the previous main (two production) and
 30 full on the #197 stack, not the 51 and 28 in the older report. The
 separate [dependency repair](https://github.com/CodeinScrubs/BidiLens/pull/198)
-passed full and production scans without suppressions; the hosted audit/SBOM
-job also passed at its initial head. These numbers describe the resolved
-workspace graph, not 53 vulnerabilities in `@bidilens/core`.
+passed full and production scans without suppressions, then merged through
+the protected checks as `4eca4a1`. These numbers describe the resolved workspace
+graph, not 53 vulnerabilities in `@bidilens/core`.
 
 ## Disposition at the start of this review
 
@@ -48,7 +48,7 @@ date. A historical success does not replace a fresh exact-head run.
 | #183 | `6ac74e02` | 24/25 | Robolectric update is separable; the two Android jobs passed. Refresh audit before considering merge. |
 | #184 | `e61adf4c` | 23/25 | Reconcile with #176; no evidence that the Android library failure was caused by the Rust change. |
 | #185 | `49b940c8` | 23/25 | Reuse compatible security-related tooling updates; do not merge the whole group or infer the cause of Android failure from a job name. |
-| #196 | `539e7f1e` | 19/20 | Client paragraph repair is in the combined branch. Keep exact React SSR fidelity open. |
+| #196 | `539e7f1e` | 19/20 | Client paragraph repair is in the combined branch. The exact SSR follow-up is verified separately below. |
 | #197 | `8e32ad02` | 19/20 | Transactional Markdown finalization is in the combined branch. Both new draft stacks failed only the reported dependency gate. |
 
 ### Screenshot-derived follow-up
@@ -66,12 +66,15 @@ logical selection, and reading edges at narrow and wide viewports.
 - **#191 — rendering quantities.** Preserve the candidate's number
   isolation and browser geometry tests. A printed string alone cannot certify
   visible digits or punctuation. Keep JS and native results separate.
-- **#192 — React server HTML.** Independently reproduced normalization in
-  React 19.3.0 plus an HTML parser. An escaped HTML transcript outside the
-  React root round-tripped CRLF, lone CR, and entity-looking user text in
-  Chromium, Firefox and WebKit. React's default hydratable tree is unchanged:
-  a host must retain logical source for exact copy. No global HTML rewrite,
-  new injection sink or hydration-warning suppression is used.
+- **#192 — React server HTML.** The opt-in
+  [`preserveCarriageReturns`](../packages/react/README.md#server-rendering-and-exact-copy)
+  path uses a constant, server-only reference for each CR and ordinary
+  browser text nodes. The packed test gate covers React 18 and 19 in
+  Chromium, Firefox and WebKit, asserts text before and after hydration
+  and stream updates, and verifies node identity and layout. Default markup
+  is unchanged; integrations should copy their original source for exact
+  clipboard bytes. No user text is sent to an HTML sink and the browser
+  does not create a Trusted Types policy.
 - **#193 — Markdown retry.** Supplied tests validate same-stream retry after
   a throwing host and independent nested renders. Preserve #197 and verify
   the packed parser matrix on the combined commit before closing.
@@ -79,8 +82,9 @@ logical selection, and reading edges at narrow and wide viewports.
   17 categories in JS, including Sidetic and Tolong Siki neighbors. This
   does not claim all native lexical rules are host-independent. CLI rejects
   empty corpora and deduplicates overlapping paths. DOM reapply retires
-  generated isolates on opt-out and handles standalone code roots. Keep
-  broader Web Component, native, and renderer assertion follow-ups open.
+  generated isolates on opt-out and handles standalone code roots. The
+  Web Component documents and tests its explicit live `text` update API,
+  including reconnect. Keep broader native and renderer follow-ups open.
 - **#187–#190, #195 — quality claims.** The single-stack snapshot and local
   Rust tests cannot certify physical-device input, screen readers, or
   native grapheme parity. Generated/project-authored fixtures are regressions,

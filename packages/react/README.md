@@ -23,11 +23,26 @@ paragraph never changes the base direction of earlier paragraphs.
 
 ### Server rendering and exact copy
 
-React renders plain strings as text. The HTML parser normalizes literal CR and
-CRLF to LF before hydration, so the parsed server DOM is not a byte-for-byte
-source store. Keep the original `text` prop as the source of truth and copy it
-directly for an exact-copy button. Client rendering preserves the original
-characters in `textContent`.
+By default, React renders strings as text and the HTML parser normalizes raw
+CR/CRLF before hydration. Keep the original `text` prop as the source of truth
+for an exact-copy button.
+
+When parsed server HTML and hydrated `textContent` must also retain the
+carriage returns, opt in on both server and client:
+
+```tsx
+<StreamingBidiMessage text={text} preserveCarriageReturns completed />
+```
+
+The option also works on plain-string `BidiText` and `BidiMessage`. It does
+not touch structured children or add wrappers to strings without CR. Each
+carriage return uses a boxless span containing exactly one text character.
+The server emits a fixed numeric character reference for it, while the
+browser uses a normal React text child. No user string is inserted as HTML
+and no browser Trusted Types policy is required. Use display containers that
+accept spans (such as the default article), not form controls or raw-text
+elements. Avoid host selectors that style the plumbing span. This guarantees
+the tested DOM text transport, not particular clipboard newline conventions.
 
 For a read-only server-rendered transcript outside the React hydration root,
 use `renderBidiHtml(text).html` from `@bidilens/html` in the host's trusted

@@ -52,6 +52,12 @@ intentionally produce different linkification HTML because its upstream
 reports remain equivalent. Other parser major versions are not a supported or
 tested claim.
 
+In React, opt in to [carriage-return preservation](../packages/react/README.md#server-rendering-and-exact-copy)
+if a plain-text display container needs exact DOM text before and after
+hydration. Default React server markup follows standard HTML newline
+normalization. Browser or OS clipboard conventions are outside this contract;
+copy the original source when exact clipboard bytes matter.
+
 The core live stream is also provisional: adversarial overlaps between `$`,
 environment identifiers, escapes, and incomplete math can differ from the batch
 policy before `finish()`. Repeated ambiguity can trigger exact rescans and

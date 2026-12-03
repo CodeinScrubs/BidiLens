@@ -34,6 +34,12 @@ mutable form values. Detaching interactive children can still affect focus and
 custom-element lifecycle callbacks. Use the DOM adapter with explicit exclusions
 for existing rich or interactive content instead of treating this as an editor.
 
+For live updates, set `message.text = nextValue` or update the `text`
+attribute. Treat light-DOM children as the initial fallback, not a live
+input binding. Replacing `textContent` directly is not observed. Removing
+the `text` attribute returns to the initial fallback; disconnecting and
+reconnecting does not discard the explicit `text` value.
+
 For a no-build page, use the self-contained browser entry. It bundles core on
 purpose, contains no bare package imports, and registers `<bidi-message>`:
 

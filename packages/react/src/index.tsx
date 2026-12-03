@@ -26,6 +26,33 @@ import {
 } from 'react';
 
 const useIsomorphicLayoutEffect = typeof globalThis.window === 'undefined' ? useEffect : useLayoutEffect;
+const carriageReturnHtml = { __html: '&#13;' } as const;
+const carriageReturnStyle = { display: 'contents' } as const;
+
+function renderSourceText(text: string, preserveCarriageReturns: boolean): ReactNode {
+  if (!preserveCarriageReturns || !text.includes('\r')) return text;
+  const fragments = text.split('\r');
+  const children: ReactNode[] = [];
+  fragments.forEach((fragment, index) => {
+    if (index !== 0) {
+      // HTML input preprocessing turns literal CR into LF before React runs.
+      // Serialize only this compile-time constant on the server. The browser
+      // hydrates the identical span + text node as ordinary React children,
+      // so it never needs an HTML sink or a Trusted Types policy.
+      const content = typeof globalThis.document === 'undefined'
+        ? { dangerouslySetInnerHTML: carriageReturnHtml }
+        : { children: '\r' };
+      children.push(createElement('span', {
+        key: index,
+        style: carriageReturnStyle,
+        'data-bidilens-cr': '',
+        ...content
+      }));
+    }
+    if (fragment) children.push(fragment);
+  });
+  return children;
+}
 
 export interface UseBidiDirectionOptions extends DetectionOptions {
   fallback?: Direction;
@@ -67,14 +94,15 @@ function renderIsolatedText(
   text: string,
   direction: Exclude<Direction, 'neutral'>,
   intervention: BidiInterventionMode,
-  technicalIdentifiers: readonly string[] | undefined
+  technicalIdentifiers: readonly string[] | undefined,
+  preserveCarriageReturns: boolean
 ): ReactNode {
   const isolations = planInlineIsolation(text, direction, { intervention, technicalIdentifiers });
-  if (!isolations.length) return text;
+  if (!isolations.length) return renderSourceText(text, preserveCarriageReturns);
   const children: ReactNode[] = [];
   let cursor = 0;
   isolations.forEach((isolation, index) => {
-    if (cursor < isolation.start) children.push(text.slice(cursor, isolation.start));
+    if (cursor < isolation.start) children.push(renderSourceText(text.slice(cursor, isolation.start), preserveCarriageReturns));
     const tag = isolation.kind === 'code' ? 'code' : 'bdi';
     children.push(createElement(tag, {
       key: `${isolation.start}-${isolation.end}-${index}`,
@@ -82,10 +110,10 @@ function renderIsolatedText(
       'data-bidilens-isolate': '',
       'data-bidilens-kind': isolation.kind,
       ...(isolation.kind === 'code' ? { 'data-bidilens-code': '' } : {})
-    }, isolation.text));
+    }, renderSourceText(isolation.text, preserveCarriageReturns)));
     cursor = isolation.end;
   });
-  if (cursor < text.length) children.push(text.slice(cursor));
+  if (cursor < text.length) children.push(renderSourceText(text.slice(cursor), preserveCarriageReturns));
   return children;
 }
 
@@ -96,6 +124,8 @@ export interface BidiTextProps extends HTMLAttributes<HTMLElement>, UseBidiDirec
   isolate?: boolean;
   /** `auto` leaves ordinary LTR content observably untouched. */
   intervention?: BidiInterventionMode;
+  /** Opt in to retaining CR in server-rendered plain text, even before hydration. */
+  preserveCarriageReturns?: boolean;
 }
 
 export const BidiText = forwardRef<HTMLElement, PropsWithChildren<BidiTextProps>>(function BidiText(
@@ -113,6 +143,7 @@ export const BidiText = forwardRef<HTMLElement, PropsWithChildren<BidiTextProps>
     majorityThreshold,
     technicalIdentifiers,
     intervention = 'auto',
+    preserveCarriageReturns = false,
     style,
     ...rest
   },
@@ -133,9 +164,12 @@ export const BidiText = forwardRef<HTMLElement, PropsWithChildren<BidiTextProps>
     || isolate
     || direction === 'rtl'
     || needsBidiIntervention(content, { intervention, inheritedDirection });
-  const renderedContent = intervene && typeof (children ?? text) === 'string' && direction !== 'neutral'
-    ? renderIsolatedText(String(children ?? text), direction, intervention, technicalIdentifiers)
-    : children ?? text;
+  const contentToRender = children ?? text;
+  const renderedContent = typeof contentToRender === 'string'
+    ? intervene && direction !== 'neutral'
+      ? renderIsolatedText(contentToRender, direction, intervention, technicalIdentifiers, preserveCarriageReturns)
+      : renderSourceText(contentToRender, preserveCarriageReturns)
+    : contentToRender;
   const mergedStyle: CSSProperties | undefined = intervene
     ? {
         ...(isolate ? { unicodeBidi: 'isolate' as const } : {}),
@@ -320,7 +354,7 @@ export interface StreamingBidiMessageProps extends Omit<BidiMessageProps, 'text'
 }
 
 export const StreamingBidiMessage = forwardRef<HTMLElement, StreamingBidiMessageProps>(function StreamingBidiMessage(
-  { text, streamOptions, completed = false, children, ...props },
+  { text, streamOptions, completed = false, children, preserveCarriageReturns = false, ...props },
   ref
 ) {
   const { snapshot, paragraphStarts } = useStreamLayout(text, streamOptions, completed);
@@ -358,14 +392,16 @@ export const StreamingBidiMessage = forwardRef<HTMLElement, StreamingBidiMessage
           forceDirection={paragraph.direction}
           style={{ display: 'block', whiteSpace: 'pre-wrap' }}
           text={paragraph.text}
+          preserveCarriageReturns={preserveCarriageReturns}
         />
-        {snapshot.text.slice(
+        {renderSourceText(snapshot.text.slice(
           paragraphStarts[paragraph.index]! + paragraph.text.length,
           paragraphStarts[paragraph.index + 1]
-        )}
+        ), preserveCarriageReturns)}
       </Fragment>
     ));
-    return createElement(as, { ...outerProps, ref }, snapshot.text.slice(0, paragraphStarts[0]), blocks);
+    return createElement(as, { ...outerProps, ref },
+      renderSourceText(snapshot.text.slice(0, paragraphStarts[0]), preserveCarriageReturns), blocks);
   }
   const streamNeedsIntervention = snapshot.direction === 'rtl'
     || needsBidiIntervention(text, {
@@ -381,6 +417,7 @@ export const StreamingBidiMessage = forwardRef<HTMLElement, StreamingBidiMessage
       {...streamDirectionProps}
       ref={ref}
       text={text}
+      preserveCarriageReturns={preserveCarriageReturns}
     >
       {children ?? text}
     </BidiMessage>
