@@ -16,9 +16,9 @@ implementation or adoption claim.
   packages;
 - real typed framework/renderer integrations, SSR tests, examples, and
   package-local assertion depth;
-- 932 schema-validated fixtures in published 0.4.0; the unpublished candidate
-  contains 947, with native-review metadata, including 196
-  attributed comparison-project seeds awaiting native review;
+- 947 schema-validated fixtures in the published npm `0.5.0` corpus, with
+  native-review metadata and 196 attributed comparison-project seeds awaiting
+  native review;
 - Chromium, Firefox, and WebKit visual/geometry/selection tests, structured
   Markdown snapshots, Chromium clipboard verification, and real standalone
   Web Component loading without an import map;
@@ -29,9 +29,10 @@ implementation or adoption claim.
 - ESM type-layout analysis, aggregate size budgets, tarball inspection,
   isolated consumer install/runtime/CLI execution, audit, and validated SBOM.
 - public npm packages with SLSA provenance, registry-integrity verification,
-  an annotated source tag, and a protected human-approved release workflow.
+  and a protected human-approved release workflow. See the
+  [`0.5.0` verification record](releases/npm-0.5.0.md) and earlier GitHub releases.
 - native Android Kotlin core, Views and Compose adapters, photographed-case
-  sample, generated source corpus (947 candidate cases; published-source
+  sample, generated source corpus (947 source cases; Maven `0.1.2`
   evidence remains at 932), JVM/Robolectric tests, lint/AAR/APK gates,
   API 35 plus local API 36.1 UI tests, signed Maven Central `0.1.2`
   publication with combining-mark parity and host-state ownership fixes, and

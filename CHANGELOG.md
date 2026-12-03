@@ -3,7 +3,9 @@
 All notable changes to this project are recorded here. The complete package set
 is published under the public `@bidilens` npm scope.
 
-## 0.5.0 — prepared, not yet published
+## 0.5.0 — 2026-12-03
+
+[Verified npm publication and package hashes](docs/releases/npm-0.5.0.md).
 
 - Preserve authored CR and CRLF in streamed React server HTML and hydrated
   DOM using the opt-in `preserveCarriageReturns` prop. Keep existing markup
@@ -69,8 +71,8 @@ is published under the public `@bidilens` npm scope.
 - Make Compose `BidiText` selection-safe by default; add `BidiSelectableText`
   for isolated read-only display with native source-offset selection/copy.
   Explicit isolated `BidiText` is display-only. See `android/README.md`.
-- Keep the verified npm `0.4.x` security-support line active until publication
-  and independent verification of `0.5.0`.
+- Move security support to the npm `0.5.x` line once publication has
+  been independently verified.
 - Exclude generated Playwright trace reports from source linting. See the
   [hardening verification record](docs/AUDIT_HARDENING.md) for checks and limits.
 

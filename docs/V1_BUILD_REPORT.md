@@ -1,8 +1,8 @@
 # BidiLens current verification and release report
 
 > This report separates verified publication from broader production claims.
-> Web/package `0.4.0` and Android `0.1.2` are public, with protected publication,
-> registry-only consumer checks, and immutable release evidence. That does not
+> [Web/npm `0.5.0`](releases/npm-0.5.0.md) and Android `0.1.2` are public,
+> with protected publication and registry-only consumer checks. That does not
 > certify every language, device, accessibility path, or downstream application.
 
 **Current-tree evidence date:** 2026-09-07
@@ -13,11 +13,11 @@ Android 0.1.2 publication evidence below remains historical; it does not include
 the unpublished audit-branch repairs. See the [latest repair ledger](audit-repair-status.md)
 and [27-claim review](EXTERNAL_REVIEW_27_CLAIMS_2026_09.md) for current gates.
 
-**Unpublished December `0.5.0` integration candidate:** 947 canonical cases, including six curated
-Persian/English regressions. This is a source-only result; see the
-[release review](release-review-2026-12-03.md) for test and publication boundaries.
+**December npm `0.5.0`:** 947 canonical cases, including six curated
+Persian/English regressions. See the [verification record](releases/npm-0.5.0.md)
+and [release review](release-review-2026-12-03.md) for the evidence boundaries.
 
-## Current 0.4.0 release evidence — 2026-09-07
+## Historical 0.4.0 release evidence — 2026-09-07
 
 All 12 npm `0.4.0` packages are public from protected source commit
 `46b9b21c6b58cdaa7b0b5e3473aa253ee6c07e52`; Android stays at its separately
@@ -111,7 +111,7 @@ opposite-direction runs.
 ## Historical 0.3.3 validation snapshot — 2026-09-02
 
 These exact counts, versions, and commands preserve the earlier release's
-evidence. Current 0.4.0 validation is recorded above; historical `latest` and
+evidence. The 0.4.0 validation is recorded above; historical `latest` and
 dependency-update results are not current registry claims.
 
 | Command / gate | Observed result |
@@ -258,12 +258,11 @@ native/desktop ideas found in sibling documentation are retained in the
 
 ## Release decision
 
-The `0.4.0` web packages and Android `0.1.2` modules are published for
-**maintainer-controlled, bounded pilots**. npm and Maven publication, package
-provenance/signatures, registry-integrity verification, per-package trusted
-publishing, protected maintainer approval, the annotated `v0.4.0` and
-`android-v0.1.2` tags, and immutable releases are complete. Broad rollout still
-requires:
+The [`0.5.0` web packages](releases/npm-0.5.0.md) and Android `0.1.2` modules are published for
+**maintainer-controlled, bounded pilots**. npm and Maven publication and
+registry verification are recorded above. The historical `v0.4.0` and
+`android-v0.1.2` annotated tags and immutable releases remain unchanged.
+Broad rollout still requires:
 
 1. final name/trademark review appropriate to the adopter;
 2. native-language and accessibility review appropriate to claims;
@@ -277,6 +276,6 @@ and TalkBack validation, physical iOS/VoiceOver and Windows accessibility/IME
 labs, native registry publication beyond Android, PDF support, additional
 upstream integrations, native-speaker certification, an external security audit,
 and a real downstream pilot remain incomplete. Historical milestone tags
-between `m1` and the current `v0.4.0` release tag were not retroactively fabricated;
+between `m1` and the historical `v0.4.0` release tag were not retroactively fabricated;
 publishing the reviewed source does not reconstruct the original stepwise tag
 history.

@@ -7,6 +7,10 @@ renderer, test exact source/copy/alignment behavior in that host, and roll out
 with an explicit rollback. No comparison establishes that one toolkit is best
 for every developer, renderer, or language.
 
+**December update:** [npm `0.5.0` is published and verified](releases/npm-0.5.0.md).
+The October distribution and source statuses below are historical. Platform,
+language, accessibility, and downstream validation boundaries still apply.
+
 ## Which code was examined
 
 This review started from audit revision `74fe1ad` on draft
@@ -27,10 +31,9 @@ results without treating them as current certification.
 | Rust | Source crate and three-OS CI | Native cluster parity, editor-specific rendering integration, crates.io release decision and a downstream pilot |
 | Flutter, React Native, WinUI, Windows Forms, MAUI, PDF | No dedicated adapter | Design, implementation and platform validation; do not infer coverage from the core analyzer |
 
-Source on this branch still declares web version `0.4.0`; an actual new
-publication needs a version bump and the protected publishing workflow.
-Installing an existing registry version does not install these unpublished
-fixes. Registry integrity/provenance verifies artifact origin, not correctness
+At review time, the audit branch still declared web version `0.4.0`; installing
+that registry version did not include the then-unreleased fixes. Registry
+integrity/provenance verifies artifact origin, not correctness
 on every input or host.
 
 ## Verified defects found in this review
