@@ -52,7 +52,7 @@
     "@bidilens/core": "workspace:*"
   },
   "devDependencies": {
-    "tsup": "^8.5.1"
+    "tsup": "^9.0.0"
   },
   "engines": {
     "node": ">=22.12.0"
