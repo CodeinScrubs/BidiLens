@@ -12,15 +12,15 @@
     "@bidilens/markdown": "workspace:*",
     "@bidilens/react": "workspace:*",
     "markdown-it": "^15.0.3",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "unified": "^11.0.5"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^6.1.1",
+    "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.3.3"
   }
 }

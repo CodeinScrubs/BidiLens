@@ -26,7 +26,7 @@ internal static class TokenBoundaryTests
         foreach (var separator in new[] { ": ", ", ", " → ", "\n+ ", "\u2029+ " })
             Equal(BidiAnalyzer.Analyze($"دفاع IgM{separator}complement مهم است.").Isolations.Where(range => range.Text.Contains(separator)).Select(range => range.Text));
         Equal(BidiAnalyzer.Analyze(@"Use \bTB\b + complement").Isolations.Select(range => range.Text));
-        foreach (var token in new[] { "$10", "€12.50", "£25", "۱۰€", "10-20", "10–20", "-10--2", "۱۰-۲۰", "١٠-٢٠", "1,000,000", "۱٬۰۰۰٬۰۰۰", "۱۲۳٫۴۵", "50%", "۵۰٪", "%50", "٪۵۰" })
+        foreach (var token in new[] { "$10", "€12.50", "£25", "۱۰€", "10-20", "10–20", "-10--2", "۱۰-۲۰", "١٠-٢٠", "1,000,000", "۱٬۰۰۰٬۰۰۰", "۱۲۳٫۴۵", "۱۲٫۵", "١٢٫٥٠", "12.5", "-۱۲٫۵", "۱٬۲۳۴٫۵", "+۱۲٫۵٪", "€۱۲٫۵", "۱۲٫۵–۱۵٫۵", "50%", "۵۰٪", "%50", "٪۵۰" })
         {
             var source = $"👋 مقدار {token} است.";
             var ranges = BidiAnalyzer.Analyze(source).Isolations;

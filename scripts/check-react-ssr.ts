@@ -34,6 +34,8 @@ interface Fixture {
 const cases: Fixture[] = [
   { id: 'empty', text: '', mode: 'markdown', directions: [] },
   { id: 'ordinary-ltr', text: 'Ordinary English without newlines.', mode: 'markdown', directions: [] },
+  { id: 'double-lf', text: 'Hello world\n\nسلام به همه', mode: 'markdown', directions: ['ltr', 'rtl'] },
+  { id: 'decimal', text: 'مقدار ۱۲٫۵ است.', mode: 'markdown', directions: [] },
   { id: 'triple-lf', text: 'English first.\n\n\nسلام دنیا', mode: 'markdown', directions: ['ltr', 'rtl'] },
   {
     id: 'soft-crlf',
@@ -168,6 +170,27 @@ try {
             const readDirections = () => [...element.querySelectorAll(':scope > span[data-bidilens-block]')]
               .filter((block) => block.textContent?.length).map((block) => block.getAttribute('dir'));
             const parsedDirections = readDirections();
+            // Logical equality alone cannot distinguish 12.5 from a visible 5.12.
+            const checkDecimal = () => {
+              if (id !== 'decimal') return;
+              const isolates = host.querySelectorAll('bdi');
+              const atom = isolates[0];
+              const node = atom?.firstChild;
+              if (isolates.length !== 1 || atom?.dir !== 'ltr' || atom.textContent !== '۱۲٫۵'
+                || !(node instanceof Text) || node.data !== atom.textContent) {
+                throw new Error('Expected one intact Persian decimal in an LTR isolate');
+              }
+              const glyph = document.createRange();
+              let previous = -Infinity;
+              for (let i = 0; i < node.length; i += 1) {
+                glyph.setStart(node, i);
+                glyph.setEnd(node, i + 1);
+                const rect = glyph.getBoundingClientRect();
+                if (rect.width <= 0 || rect.left <= previous) throw new Error('Incorrect visible decimal order');
+                previous = rect.left;
+              }
+            };
+            checkDecimal();
             const props = (value: string, completed: boolean, preserveCarriageReturns = true): Components.StreamingBidiMessageProps => ({
               text: value,
               completed,
@@ -193,6 +216,7 @@ try {
             ]);
             const hydrated = element.textContent;
             const hydratedDirections = readDirections();
+            checkDecimal();
             const range = document.createRange();
             range.selectNodeContents(element);
             const logicalRange = range.toString();
@@ -242,15 +266,17 @@ try {
             }
             render(text, true);
             const completed = host.textContent;
+            checkDecimal();
+            const completedDirections = readDirections();
             const tags = host.querySelectorAll('tag').length;
             root.unmount();
             return {
-              parsed, hydrated, completed, parsedDirections, hydratedDirections, logicalRange,
+              parsed, hydrated, completed, completedDirections, parsedDirections, hydratedDirections, logicalRange,
               preservedIdentity, childrenAreText, incorrectPrefix, alignment, sameGeometry, recovery, tags
             };
           }, { id, text, mode });
           assert.deepEqual(checked, {
-            parsed: text, hydrated: text, completed: text, parsedDirections: directions,
+            parsed: text, hydrated: text, completed: text, completedDirections: directions, parsedDirections: directions,
             hydratedDirections: directions, logicalRange: text, preservedIdentity: true,
             childrenAreText: true, incorrectPrefix: null, alignment: 'left', sameGeometry: true, recovery: [], tags: 0
           }, `React ${version} / ${engine.name()} / ${id}`);

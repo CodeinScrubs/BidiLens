@@ -11,7 +11,6 @@
   },
   "fontStack": "Arial, sans-serif",
   "sourceSha256": {
-    "package.json": "32019fdfdf1773918e39996d234f58e5b89a9c28ecdaa0d0bf3f8841f81baae1",
     "packages/core/src/analysis.ts": "92bbf9d436eb5020bfefc58fb224f5b8b814a8c05a6fd9777522890f400af638",
     "packages/core/src/classify.ts": "8c34aad4cfb19ec813335b31bba395e05565d8c80b936edd4933125ab20c7569",
     "packages/core/src/commands.ts": "bc28c5d1e213acf8d5becb043267fae26315baef965a10d28fb7f4e88cd9f13f",
@@ -36,9 +35,8 @@
     "packages/markdown/src/prose.ts": "f5956f04f7d97a40681584b1484ffcad385b823ef68d8d563378478208b61a0e",
     "packages/markdown/src/stream.ts": "5b27e64b37e04c6098e1c004aa3441117761c8bfc262fc41637f0431eee89272",
     "packages/markdown/src/types.ts": "672b704fbfe19ee40862a2ca2114e1956c204742d51d03999d8c18d653c0576d",
-    "pnpm-lock.yaml": "ca99f65f9f7e8c21e547fc315348289b77a187cb0aa200358d11fa0cff305d24",
     "scripts/fixtures/chatgpt-mobile-oct2.ts": "7dab645f05f6a53650cc72d72c1f44f411f041bc7f089c14b7a44dab2729b72a",
-    "scripts/generate-problem-gallery.ts": "8fcd5fc2cdd4600038766dde3b68f0d82ccf37b19187884aa84e0e889b0aa6b3"
+    "scripts/generate-problem-gallery.ts": "f0ec0040c30fcbd11f1b358a30f254d965ff6d108e38fafb1e79458913c3e9c5"
   },
   "cases": [
     {
@@ -171,5 +169,10 @@
         "evidence.json": "d9e659525ea30612f583a78143d6e5d3d681a49b3752a4d87aec11a53556612b"
       }
     }
-  ]
+  ],
+  "captureInputs": {
+    "package.json": "32019fdfdf1773918e39996d234f58e5b89a9c28ecdaa0d0bf3f8841f81baae1",
+    "pnpm-lock.yaml": "ca99f65f9f7e8c21e547fc315348289b77a187cb0aa200358d11fa0cff305d24",
+    "scripts/generate-problem-gallery.ts": "8fcd5fc2cdd4600038766dde3b68f0d82ccf37b19187884aa84e0e889b0aa6b3"
+  }
 }

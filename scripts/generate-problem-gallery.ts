@@ -161,6 +161,28 @@ function documentHtml(title: string, content: string, alignment: string, directi
     + `<main id="sample" dir="${direction}" style="text-align:${alignment}">${content}</main></html>`;
 }
 
+function renderPages(item: GalleryCase) {
+  const markdown = item.markdown;
+  let before: string;
+  let after: string;
+  if (markdown) {
+    before = new MarkdownIt({ html: false }).render(item.source);
+    const parser = new MarkdownIt({ html: false });
+    markdownItBidi(parser);
+    after = parser.render(item.source);
+  } else {
+    before = item.source.split('\n').map((text) => `<p${item.baseline === 'auto' ? ' dir="auto"' : ''}>${escapeHtml(text)}</p>`).join('\n');
+    after = renderBidiHtml(item.source, {
+      inheritedDirection: item.baseline === 'rtl' ? 'rtl' : 'ltr',
+      ...(item.identifiers ? { technicalIdentifiers: item.identifiers } : {}),
+      ...(item.strategy ? { strategy: item.strategy } : {})
+    }).html;
+  }
+  const wrap = (content: string) =>
+    documentHtml(item.title, content, item.alignment, item.baseline === 'rtl' ? 'rtl' : 'ltr', item.mobile);
+  return { before: wrap(before), after: wrap(after) };
+}
+
 async function implementationFiles(directory: string): Promise<string[]> {
   const files: string[] = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -170,7 +192,7 @@ async function implementationFiles(directory: string): Promise<string[]> {
   }
   return files;
 }
-const sourceFiles = ['scripts/generate-problem-gallery.ts', 'scripts/fixtures/chatgpt-mobile-oct2.ts', 'package.json', 'pnpm-lock.yaml',
+const sourceFiles = ['scripts/generate-problem-gallery.ts', 'scripts/fixtures/chatgpt-mobile-oct2.ts',
   ...await implementationFiles('packages/core/src'),
   ...await implementationFiles('packages/html/src'),
   ...await implementationFiles('packages/markdown/src')].sort();
@@ -196,6 +218,12 @@ if (process.argv.includes('--check')) {
     assert.deepEqual(Object.keys(recorded.artifacts).sort(),
       ['after.html', 'after.png', 'before.html', 'before.png', 'evidence.json', 'source.txt'],
       `Incomplete artifact manifest: ${item.id}`);
+    // Replay the current dependency graph against the actual capture inputs.
+    const pages = renderPages(item);
+    for (const phase of ['before', 'after'] as const) {
+      assert.equal(textSha256(pages[phase]), recorded.artifacts[`${phase}.html`],
+        `Changed rendered HTML: ${item.id}/${phase}.html`);
+    }
     for (const [file, hash] of Object.entries(recorded.artifacts)) {
       const bytes = await readFile(resolve(root, item.id, file));
       assert.equal(file.endsWith('.png') ? sha256(bytes) : textSha256(bytes.toString('utf8')), hash, `Changed artifact: ${item.id}/${file}`);
@@ -224,27 +252,13 @@ try {
     await mkdir(directory, { recursive: true });
     const markdown = item.markdown;
     await page.setViewportSize({ width: item.mobile ? 390 : 800, height: 1000 });
-    let before: string;
-    let after: string;
-    if (markdown) {
-      before = new MarkdownIt({ html: false }).render(item.source);
-      const parser = new MarkdownIt({ html: false });
-      markdownItBidi(parser);
-      after = parser.render(item.source);
-    } else {
-      before = item.source.split('\n').map((text) => `<p${item.baseline === 'auto' ? ' dir="auto"' : ''}>${escapeHtml(text)}</p>`).join('\n');
-      after = renderBidiHtml(item.source, {
-        inheritedDirection: item.baseline === 'rtl' ? 'rtl' : 'ltr',
-        ...(item.identifiers ? { technicalIdentifiers: item.identifiers } : {}),
-        ...(item.strategy ? { strategy: item.strategy } : {})
-      }).html;
-    }
+    const pages = renderPages(item);
     const artifacts: Record<string, string> = {};
     const observations: Record<string, unknown> = {};
     let beforeVisible = '';
     let beforeAlignments: Array<{ tag: string; alignment: string }> = [];
-    for (const [phase, content] of [['before', before], ['after', after]] as const) {
-      const html = documentHtml(item.title, content, item.alignment, item.baseline === 'rtl' ? 'rtl' : 'ltr', item.mobile);
+    for (const phase of ['before', 'after'] as const) {
+      const html = pages[phase];
       await writeFile(resolve(directory, `${phase}.html`), html);
       artifacts[`${phase}.html`] = sha256(html);
       await page.setContent(html);
@@ -340,6 +354,11 @@ try {
 }
 await writeFile(resolve(root, 'index.json'), JSON.stringify({
   schemaVersion: 1, capturedAt, sourceVersion: manifest.version,
+  captureInputs: {
+    'package.json': textSha256(await readFile('package.json', 'utf8')),
+    'pnpm-lock.yaml': textSha256(await readFile('pnpm-lock.yaml', 'utf8')),
+    'scripts/generate-problem-gallery.ts': inputHashes['scripts/generate-problem-gallery.ts']
+  },
   artifactStatus: 'unreleased source checkout',
   textHashLineEndings: 'LF',
   platform: process.platform, viewport: { width: 800, height: 1000 },

@@ -395,8 +395,12 @@ async function verifyConsumer(tarballs: Map<string, string>, consumer: string): 
       jsx: 'react-jsx',
       types: ['node']
     },
-    include: ['index.ts']
+    include: ['index.ts', 'architecture.ts']
   }, null, 2));
+  const architecture = await readFile(resolve(root, 'docs/ARCHITECTURE.md'), 'utf8');
+  const example = /<!-- packed-core-example -->\r?\n```ts\r?\n([\s\S]+?)\r?\n```/u.exec(architecture)?.[1];
+  if (!example) throw new Error('Missing packed core example in docs/ARCHITECTURE.md');
+  await writeFile(resolve(consumer, 'architecture.ts'), example);
   await writeFile(resolve(consumer, 'index.ts'), `
 import { analyzeBlock, createBidiStream } from '@bidilens/core';
 import { applyBidi } from '@bidilens/dom';
