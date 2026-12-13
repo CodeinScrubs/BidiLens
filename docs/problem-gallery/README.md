@@ -7,12 +7,17 @@ show what BidiLens supplies: paragraph policy and inline isolation, with the
 source string and the developer's alignment preserved.
 
 The paired images below are **real Chromium captures of reproducible fixtures**
-rendered by the current, unreleased source checkout. They are not edited
+from the dated build recorded in the index. They are not edited
 screenshots or proof of deployment inside ChatGPT or another application.
 Every pair uses the same source, font, width, and styling. Each folder includes
 the source, both rendered HTML files, and machine-readable observations and
 SHA-256 hashes. [index.json](index.json) records the capture environment and
-source hashes. Published versions and native platforms can have different
+source hashes. `captureInputs` preserves the original manifest, lockfile and generator hashes.
+The check pins the renderer and fixture sources and regenerates both HTML files
+for every case using installed dependencies. It compares those bytes and all
+recorded artifacts against the index. A dependency change that produces identical
+HTML does not require new screenshots. Pixel comparisons run separately on Windows.
+Published versions and native platforms can have different
 behavior; see the [production review](../PRODUCTION_READINESS.md).
 
 ## Before and after

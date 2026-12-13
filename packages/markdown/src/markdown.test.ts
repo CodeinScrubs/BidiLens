@@ -33,6 +33,29 @@ function cpuMillisecondsSince(started: NodeJS.CpuUsage): number {
 }
 
 describe('Markdown plugins', () => {
+  it.each(['rtl', 'ltr'] as const)('keeps the host table %s while assigning independent cell bases', (host) => {
+    const parser = new MarkdownIt();
+    parser.renderer.rules.table_open = (tokens, index, options, _env, renderer) => {
+      tokens[index]!.attrSet('dir', host);
+      return renderer.renderToken(tokens, index, options);
+    };
+    markdownItBidi(parser);
+    const html = parser.render('| عنوان | Quantity |\n| --- | --- |\n| Hello | سلام |');
+    expect(html).toContain(`<table dir="${host}">`);
+    expect(html.match(/<t[hd] dir="(ltr|rtl)"/gu)).toEqual([
+      '<th dir="rtl"', '<th dir="ltr"', '<td dir="ltr"', '<td dir="rtl"'
+    ]);
+  });
+
+  it('does not infer table column order from predominantly Persian headers', () => {
+    const parser = new MarkdownIt();
+    markdownItBidi(parser);
+    const source = '| نام | تعداد | Price |\n| --- | --- | --- |\n| کتاب | ۲ | USD |';
+    expect(parser.render(source)).toContain('<table>');
+    const english = '| Name | Quantity |\n| --- | --- |\n| Book | 2 |';
+    expect(parser.render(english)).toBe(new MarkdownIt().render(english));
+  });
+
   it.each([
     ['unicode-bidi: normal', true],
     [' Unicode-Bidi: NORMAL !important', true],

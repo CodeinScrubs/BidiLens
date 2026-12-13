@@ -55,6 +55,19 @@ cross-language contract cannot silently drift from the implementation.
   `analyzeBlock(text).isolations` for inline ranges, or use
   `planInlineIsolation(text, direction)` when the host already knows the base direction.
 
+The packed consumer check compiles this example against the public types.
+
+<!-- packed-core-example -->
+```ts
+import { analyzeText, analyzeBlock, planInlineIsolation } from '@bidilens/core';
+
+const message = 'مقدار ۱۲٫۵ است.';
+const summary = analyzeText(message);
+const ranges = analyzeBlock(message).isolations;
+const explicit = planInlineIsolation(message, 'rtl');
+console.log(summary.direction, ranges.map(range => range.text), explicit.length);
+```
+
 Unicode strong classes, natural-letter membership, and combining-mark
 boundaries come from generated binary-search range tables pinned to
 `DerivedBidiClass.txt` and `DerivedGeneralCategory.txt` 17.0.0. Both source

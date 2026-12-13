@@ -38,7 +38,7 @@ final class TokenBoundaryTests: XCTestCase {
     }
 
     func testAmountsRangesAndQuotesStayIntact() {
-        for token in ["$10", "€12.50", "£25", "۱۰€", "10-20", "10–20", "-10--2", "۱۰-۲۰", "١٠-٢٠", "1,000,000", "۱٬۰۰۰٬۰۰۰", "۱۲۳٫۴۵", "50%", "۵۰٪", "%50", "٪۵۰"] {
+        for token in ["$10", "€12.50", "£25", "۱۰€", "10-20", "10–20", "-10--2", "۱۰-۲۰", "١٠-٢٠", "1,000,000", "۱٬۰۰۰٬۰۰۰", "۱۲۳٫۴۵", "۱۲٫۵", "١٢٫٥٠", "12.5", "-۱۲٫۵", "۱٬۲۳۴٫۵", "+۱۲٫۵٪", "€۱۲٫۵", "۱۲٫۵–۱۵٫۵", "50%", "۵۰٪", "%50", "٪۵۰"] {
             let source = "👋 مقدار \(token) است."
             let ranges = BidiAnalyzer.analyze(source).isolations
             XCTAssertEqual(ranges.map(\.text), [token], token)

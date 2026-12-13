@@ -6,6 +6,16 @@ motivated BidiLens.
 
 ## What the numbers mean
 
+Run `pnpm run corpus:check` to see case counts, expected neutrals, native review
+counts and direction errors by first tag. Some tags name a test category.
+Only fixtures with explicit isolation or security expectations contribute
+to those columns. Empty lists assert that there are no matching ranges or
+findings. Isolation errors count fixtures with a different ordered plan.
+Security errors count fixtures with missing or extra distinct finding codes.
+The distinct string count uses exact string equality. These are regression
+counts on known inputs. They cannot estimate accuracy on unseen prose.
+
+
 Every non-neutral fixture stores `words` in logical source order. The matching
 visual-order field contains the complete `1..N` sequence on the paragraph's
 reading axis:

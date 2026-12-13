@@ -21,16 +21,32 @@ enum class BidiIntervention {
     ALWAYS,
 }
 
+private fun excludesTechnicalTokensByDefault(strategy: BidiDetectionStrategy): Boolean =
+    strategy == BidiDetectionStrategy.CONTENT_MAJORITY
+
 data class BidiOptions(
     val strategy: BidiDetectionStrategy = BidiDetectionStrategy.CONTENT_MAJORITY,
     val fallback: BidiDirection = BidiDirection.NEUTRAL,
     val inheritedDirection: BidiDirection = BidiDirection.LTR,
     val minimumStrongCharacters: Int = 1,
     val majorityThreshold: Double = 0.5,
-    val excludeTechnicalTokens: Boolean = strategy == BidiDetectionStrategy.CONTENT_MAJORITY,
+    val excludeTechnicalTokens: Boolean = excludesTechnicalTokensByDefault(strategy),
     val technicalIdentifiers: Set<String> = emptySet(),
     val intervention: BidiIntervention = BidiIntervention.AUTO,
 ) {
+    /**
+     * Select a strategy and use its constructor default for token exclusion.
+     * Supply true or false to override that default for this transition.
+     * Ordinary copy() continues to preserve the previous resolved Boolean.
+     */
+    fun withStrategy(
+        strategy: BidiDetectionStrategy,
+        excludeTechnicalTokens: Boolean? = null,
+    ): BidiOptions = copy(
+        strategy = strategy,
+        excludeTechnicalTokens = excludeTechnicalTokens ?: excludesTechnicalTokensByDefault(strategy),
+    )
+
     init {
         require(inheritedDirection != BidiDirection.NEUTRAL) {
             "inheritedDirection must resolve to LTR or RTL"

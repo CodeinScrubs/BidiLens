@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { deepStrictEqual } from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -15,7 +17,11 @@ interface PackageManifest {
   bugs?: string | { url?: string };
   files?: string[];
   bin?: Record<string, string>;
-  exports?: unknown;
+  exports?: Record<string, string | Record<string, string>>;
+  type?: string;
+  types?: string;
+  peerDependencies?: Record<string, string>;
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
   scripts?: Record<string, string>;
   dependencies?: Record<string, string>;
   engines?: { node?: string };
@@ -204,6 +210,27 @@ async function inspectTarball(tarball: string, manifest: PackageManifest): Promi
   }
   assert(entries.includes('package/examples/basic.mjs'), `${manifest.name}: tarball is missing examples/basic.mjs.`);
   const packedManifest = JSON.parse(await command('tar', ['-xOf', tarball, 'package/package.json'])) as PackageManifest;
+  // A workspace import can succeed even when packing drops a subpath or a
+  // peer contract. Inspect the manifest and files actually sent to consumers.
+  for (const key of ['name', 'version', 'type', 'types', 'exports', 'sideEffects', 'peerDependencies', 'peerDependenciesMeta'] as const) {
+    deepStrictEqual(packedManifest[key], manifest[key], `${manifest.name}: packing changed ${key}`);
+  }
+  const entry = packedManifest.exports?.['.'];
+  assert(packedManifest.type === 'module' && typeof entry === 'object' && entry !== null
+    && entry.import === './dist/index.js' && entry.types === './dist/index.d.ts'
+    && entry.types === packedManifest.types, `${manifest.name}: invalid ESM or declaration entry`);
+  if (manifest.name !== '@bidilens/web-component') {
+    assert(packedManifest.sideEffects === false, `${manifest.name}: expected side-effect-free entry points`);
+  }
+  const files = new Set(entries);
+  for (const [subpath, target] of Object.entries(packedManifest.exports ?? {})) {
+    const paths = typeof target === 'string' ? [target] : Object.values(target);
+    assert(paths.length > 0, `${manifest.name}: empty export ${subpath}`);
+    for (const path of paths) {
+      assert(path.startsWith('./') && files.has('package/' + path.slice(2)),
+        `${manifest.name}: exported path ${subpath} points to missing ${path}`);
+    }
+  }
   const workspaceDependency = Object.entries(packedManifest.dependencies ?? {}).find(([, version]) => version.startsWith('workspace:'));
   assert(!workspaceDependency, `${manifest.name}: packed dependency ${workspaceDependency?.[0]} still uses workspace protocol.`);
 }
@@ -395,8 +422,12 @@ async function verifyConsumer(tarballs: Map<string, string>, consumer: string): 
       jsx: 'react-jsx',
       types: ['node']
     },
-    include: ['index.ts']
+    include: ['index.ts', 'architecture.ts']
   }, null, 2));
+  const architecture = await readFile(resolve(root, 'docs/ARCHITECTURE.md'), 'utf8');
+  const example = /<!-- packed-core-example -->\r?\n```ts\r?\n([\s\S]+?)\r?\n```/u.exec(architecture)?.[1];
+  if (!example) throw new Error('Missing packed core example in docs/ARCHITECTURE.md');
+  await writeFile(resolve(consumer, 'architecture.ts'), example);
   await writeFile(resolve(consumer, 'index.ts'), `
 import { analyzeBlock, createBidiStream } from '@bidilens/core';
 import { applyBidi } from '@bidilens/dom';
@@ -588,7 +619,8 @@ async function main(): Promise<void> {
       const tarball = resolve(packDirectory, created);
       await inspectTarball(tarball, manifest);
       tarballs.set(manifest.name, tarball);
-      console.log(`Verified ${manifest.name}: ${basename(tarball)}`);
+      const digest = createHash('sha256').update(await readFile(tarball)).digest('hex');
+      console.log(`Verified ${manifest.name}: ${basename(tarball)} sha256=${digest}`);
     }
     await verifyConsumer(tarballs, consumer);
   } finally {

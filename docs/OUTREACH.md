@@ -21,18 +21,21 @@ small renderer pilot
 Hello [team or maintainer],
 
 I maintain [BidiLens](https://github.com/CodeinScrubs/BidiLens), an MIT-licensed
-TypeScript and Android toolkit with SwiftUI/UIKit and .NET/WPF source adapters
-for mixed RTL/LTR AI messages. It fixes a common failure in which a technically
-named sentence such as `React یک کتابخانه … است.` receives the wrong paragraph
-direction, while leaving ordinary LTR content free of BidiLens attributes,
-wrappers, styles, or source changes.
+TypeScript and Android toolkit with source-only SwiftUI/UIKit and .NET/WPF
+adapters for mixed RTL/LTR AI messages. It offers a configurable paragraph
+direction policy for technical-name-first prose such as
+`React یک کتابخانه … است.`, where first-strong direction can differ from author
+intent. By default, ordinary LTR content in an LTR scope receives no BidiLens
+attributes, wrappers, styles, or source changes; LTR text in an RTL ancestor
+still needs protection. Inference is not universally correct, and explicit
+author/user direction should take priority.
 
 The repository includes Unicode 17-derived classification, per-block direction,
 semantic isolation, streaming reconciliation, bidi-control auditing, adapters
 for major web renderers, native Kotlin/Views/Compose modules, compiler-tested
 SwiftUI/UIKit and .NET/WPF adapters, 947 direction fixtures, three-browser
 tests, and Android/iOS simulator tests. Twelve public npm packages include provenance;
-three signed Maven Central modules, source-only Apple/Windows distribution, and
+three signed Maven Central modules, source-only Apple/Windows/Rust distribution, and
 missing external validation are documented explicitly.
 
 The [mobile rendering packet](MIXED_DIRECTION_ENGINEERING_BRIEF.md) and
@@ -83,7 +86,14 @@ surfaces, physical Apple/Windows validation, adoption, or company endorsement.
 Registry availability is verifiable, but adoption is not. Browser/OS layout
 engines still perform
 Unicode reordering and shaping; BidiLens supplies the application structure and
-policy they need.
+policy they need. Web npm packages declare Node `>=22.12.0`; check the host's
+build/runtime floor before proposing a dependency. There is no Python or Dart
+package and no published NuGet or Swift registry artifact. A shared-corpus or
+host-native contribution may be preferable to installing BidiLens.
+
+The September messages describe the 932 fixtures in web `0.4.0`.
+For current web claims, use the [verified npm 0.5.0 report](releases/npm-0.5.0.md).
+Check Android evidence against its own release before citing a web repair.
 
 ## Pilot scope
 

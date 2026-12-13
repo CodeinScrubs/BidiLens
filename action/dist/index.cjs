@@ -38,7 +38,7 @@ var import_node_path2 = require("node:path");
 var import_node_process2 = __toESM(require("node:process"), 1);
 var import_node_url = require("node:url");
 
-// node_modules/.pnpm/commander@15.0.0/node_modules/commander/lib/error.js
+// node_modules/.pnpm/commander@15.1.0/node_modules/commander/lib/error.js
 var CommanderError = class extends Error {
   /**
    * Constructs the CommanderError class
@@ -67,7 +67,7 @@ var InvalidArgumentError = class extends CommanderError {
   }
 };
 
-// node_modules/.pnpm/commander@15.0.0/node_modules/commander/lib/argument.js
+// node_modules/.pnpm/commander@15.1.0/node_modules/commander/lib/argument.js
 var Argument = class {
   /**
    * Initialize a new command argument with the given name and description.
@@ -188,7 +188,7 @@ function humanReadableArgName(arg) {
   return arg.required ? "<" + nameOutput + ">" : "[" + nameOutput + "]";
 }
 
-// node_modules/.pnpm/commander@15.0.0/node_modules/commander/lib/command.js
+// node_modules/.pnpm/commander@15.1.0/node_modules/commander/lib/command.js
 var import_node_events = require("node:events");
 var import_node_child_process = __toESM(require("node:child_process"), 1);
 var import_node_path = __toESM(require("node:path"), 1);
@@ -196,7 +196,7 @@ var import_node_fs = __toESM(require("node:fs"), 1);
 var import_node_process = __toESM(require("node:process"), 1);
 var import_node_util2 = require("node:util");
 
-// node_modules/.pnpm/commander@15.0.0/node_modules/commander/lib/help.js
+// node_modules/.pnpm/commander@15.1.0/node_modules/commander/lib/help.js
 var import_node_util = require("node:util");
 var Help = class {
   constructor() {
@@ -265,11 +265,11 @@ var Help = class {
         visibleOptions.push(helpOption);
       } else if (helpOption.long && !removeLong) {
         visibleOptions.push(
-          cmd.createOption(helpOption.long, helpOption.description)
+          cmd.createOption(helpOption.long, helpOption.description).helpGroup(helpOption.helpGroupHeading)
         );
       } else if (helpOption.short && !removeShort) {
         visibleOptions.push(
-          cmd.createOption(helpOption.short, helpOption.description)
+          cmd.createOption(helpOption.short, helpOption.description).helpGroup(helpOption.helpGroupHeading)
         );
       }
     }
@@ -788,7 +788,7 @@ ${itemIndentStr}`);
   }
 };
 
-// node_modules/.pnpm/commander@15.0.0/node_modules/commander/lib/option.js
+// node_modules/.pnpm/commander@15.1.0/node_modules/commander/lib/option.js
 var Option = class {
   /**
    * Initialize a new `Option` with the given `flags` and `description`.
@@ -801,7 +801,7 @@ var Option = class {
     this.description = description || "";
     this.required = flags.includes("<");
     this.optional = flags.includes("[");
-    this.variadic = /\w\.\.\.[>\]]$/.test(flags);
+    this.variadic = new RegExp("\\p{ID_Continue}\\.\\.\\.[>\\]]$", "u").test(flags);
     this.mandatory = false;
     const optionFlags = splitOptionFlags(flags);
     this.short = optionFlags.shortFlag;
@@ -1094,7 +1094,7 @@ function splitOptionFlags(flags) {
   return { shortFlag, longFlag };
 }
 
-// node_modules/.pnpm/commander@15.0.0/node_modules/commander/lib/suggestSimilar.js
+// node_modules/.pnpm/commander@15.1.0/node_modules/commander/lib/suggestSimilar.js
 var maxDistance = 3;
 function editDistance(a, b) {
   if (Math.abs(a.length - b.length) > maxDistance)
@@ -1169,7 +1169,7 @@ function suggestSimilar(word, candidates) {
   return "";
 }
 
-// node_modules/.pnpm/commander@15.0.0/node_modules/commander/lib/command.js
+// node_modules/.pnpm/commander@15.1.0/node_modules/commander/lib/command.js
 var Command = class _Command extends import_node_events.EventEmitter {
   /**
    * Initialize a new `Command`.
@@ -1984,7 +1984,7 @@ Expecting one of '${allowedValues.join("', '")}'`);
   getOptionValueSourceWithGlobals(key) {
     let source;
     this._getCommandAndAncestors().forEach((cmd) => {
-      if (cmd.getOptionValueSource(key) !== void 0) {
+      if (Object.hasOwn(cmd._optionValueSources, key)) {
         source = cmd.getOptionValueSource(key);
       }
     });
@@ -2627,7 +2627,7 @@ Expecting one of '${allowedValues.join("', '")}'`);
       return arg.length > 1 && arg[0] === "-";
     }
     const negativeNumberArg = (arg) => {
-      if (!/^-(\d+|\d*\.\d+)(e[+-]?\d+)?$/.test(arg)) return false;
+      if (!/^-(\d+|\d*\.\d+)([eE][+-]?\d+)?$/.test(arg)) return false;
       return !this._getCommandAndAncestors().some(
         (cmd) => cmd.options.map((opt) => opt.short).some((short) => /^-\d$/.test(short))
       );
@@ -3075,7 +3075,7 @@ Expecting one of '${allowedValues.join("', '")}'`);
    * (This does not override a group set directly on the subcommand using .helpGroup().)
    *
    * @example
-   * program.commandsGroup('Development Commands:);
+   * program.commandsGroup('Development Commands:');
    * program.command('watch')...
    * program.command('lint')...
    * ...
@@ -3246,7 +3246,7 @@ Expecting one of '${allowedValues.join("', '")}'`);
    * Pass in false to disable the built-in help option.
    *
    * @example
-   * program.helpOption('-?, --help' 'show help'); // customise
+   * program.helpOption('-?, --help', 'show help'); // customise
    * program.helpOption(false); // disable
    *
    * @param {(string | boolean)} flags
@@ -3375,16 +3375,20 @@ function incrementNodeInspectorPort(args) {
     let debugHost = "127.0.0.1";
     let debugPort = "9229";
     let match;
-    if ((match = arg.match(/^(--inspect(-brk)?)$/)) !== null) {
+    if ((match = arg.match(/^(--inspect(-brk|-wait)?)$/)) !== null) {
       debugOption = match[1];
-    } else if ((match = arg.match(/^(--inspect(-brk|-port)?)=([^:]+)$/)) !== null) {
+    } else if ((match = arg.match(
+      /^(--inspect(-brk|-port|-wait)?)=(\[[^\]]+\]|[^:]+)$/
+    )) !== null) {
       debugOption = match[1];
       if (/^\d+$/.test(match[3])) {
         debugPort = match[3];
       } else {
         debugHost = match[3];
       }
-    } else if ((match = arg.match(/^(--inspect(-brk|-port)?)=([^:]+):(\d+)$/)) !== null) {
+    } else if ((match = arg.match(
+      /^(--inspect(-brk|-port|-wait)?)=(\[[^\]]+\]|[^:]+):(\d+)$/
+    )) !== null) {
       debugOption = match[1];
       debugHost = match[3];
       debugPort = match[4];
@@ -3403,7 +3407,7 @@ function useColor() {
   return void 0;
 }
 
-// node_modules/.pnpm/commander@15.0.0/node_modules/commander/index.js
+// node_modules/.pnpm/commander@15.1.0/node_modules/commander/index.js
 var program = new Command();
 
 // packages/core/src/unicode-ranges.ts
@@ -5017,10 +5021,10 @@ var package_default = {
   dependencies: {
     "@bidilens/core": "workspace:*",
     "@bidilens/html": "workspace:*",
-    commander: "^15.0.0"
+    commander: "^15.1.0"
   },
   devDependencies: {
-    tsup: "^8.5.1"
+    tsup: "^9.0.0"
   },
   engines: {
     node: ">=22.12.0"
