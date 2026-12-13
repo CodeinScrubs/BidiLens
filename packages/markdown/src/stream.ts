@@ -23,7 +23,7 @@ import type {
   MarkdownItRuntime,
   MarkdownItToken
 } from './types.js';
-import { proseText } from './prose.js';
+import { proseText, tokenDirection } from './prose.js';
 
 const OPEN_BLOCKS = new Map<string, { close: string; kind: 'prose' | 'code' }>([
   ['paragraph_open', { close: 'paragraph_close', kind: 'prose' }],
@@ -140,10 +140,14 @@ function collectBlocks(
     if (!open && !standaloneCode) continue;
     const kind = standaloneCode ? 'code' : open!.kind;
     const text = standaloneCode ? token.content : textForBlock(tokens, tokenIndex, open!.close);
-    let analysis = analyses.get(text);
+    const authored = tokenDirection(token);
+    const fixed = authored === 'ltr' || authored === 'rtl' ? authored : undefined;
+    // An identical source may occur under two different authored directions.
+    const key = (fixed ?? '') + ':' + text;
+    let analysis = analyses.get(key);
     if (!analysis) {
-      analysis = analyzeBlock(text, blockAnalysisOptions(options));
-      analyses.set(text, analysis);
+      analysis = analyzeBlock(text, fixed ? { ...options, strategy: fixed } : blockAnalysisOptions(options));
+      analyses.set(key, analysis);
     } else analysis = structuredClone(analysis);
     const sourceMap = sourceMapForToken(tokens, tokenIndex);
     blocks.push({
@@ -154,7 +158,7 @@ function collectBlocks(
       text,
       sourceRange: rangeForSourceMap(sourceMap, offsets, source.length),
       ...(sourceMap ? { lineRange: sourceMap } : {}),
-      direction: kind === 'code' ? 'ltr' : resolvedDirection(analysis.direction, options),
+      direction: fixed ?? (kind === 'code' ? 'ltr' : resolvedDirection(analysis.direction, options)),
       intervention: false,
       analysis
     });
@@ -166,7 +170,7 @@ function collectBlocks(
     options
   ));
   if (documentIntervention) {
-    for (const block of blocks) block.intervention = true;
+    for (const block of blocks) block.intervention = tokenDirection(tokens[block.tokenIndex]) !== 'auto';
   }
   return blocks;
 }

@@ -8,7 +8,7 @@ import {
   type Direction
 } from '@bidilens/core';
 import { visit } from 'unist-util-visit';
-import { proseText } from './prose.js';
+import { proseText, tokenDirection } from './prose.js';
 import { isolateForest, type InlineNode } from './inline-forest.js';
 import {
   BidiMarkdownStream,
@@ -136,29 +136,13 @@ export function remarkBidi(options: MarkdownBidiOptions = {}) {
     if (!documentNeedsIntervention) return;
     visit(tree, (visitedNode) => {
       const node = visitedNode as ExtendedMdastBidiNode;
-      if (node.type === 'math' || node.type === 'inlineMath') {
+      if (node.data?.hProperties?.dir != null) return;
+      const math = node.type === 'math' || node.type === 'inlineMath';
+      if (math || node.type === 'code' || node.type === 'inlineCode') {
         node.data ??= {};
         node.data.hProperties ??= {};
         node.data.hProperties.dir = 'ltr';
-        node.data.hProperties['data-bidilens-math'] = '';
-        appendClassName(node.data.hProperties, codeClassName);
-        return;
-      }
-
-      if (node.type === 'code') {
-        node.data ??= {};
-        node.data.hProperties ??= {};
-        node.data.hProperties.dir = 'ltr';
-        node.data.hProperties['data-bidilens-code'] = '';
-        appendClassName(node.data.hProperties, codeClassName);
-        return;
-      }
-
-      if (node.type === 'inlineCode') {
-        node.data ??= {};
-        node.data.hProperties ??= {};
-        node.data.hProperties.dir = 'ltr';
-        node.data.hProperties['data-bidilens-code'] = '';
+        node.data.hProperties[math ? 'data-bidilens-math' : 'data-bidilens-code'] = '';
         appendClassName(node.data.hProperties, codeClassName);
         return;
       }
@@ -228,6 +212,7 @@ export function rehypeBidi(options: MarkdownBidiOptions = {}) {
       node.properties ??= {};
 
       if (HAST_CODE_TAGS.has(node.tagName)) {
+        if (node.properties.dir != null) return;
         node.properties.dir = 'ltr';
         node.properties['data-bidilens-code'] = '';
         appendClassName(node.properties, codeClassName);
@@ -235,12 +220,17 @@ export function rehypeBidi(options: MarkdownBidiOptions = {}) {
       }
 
       if (!HAST_BLOCK_TAGS.has(node.tagName)) return;
-      const direction = detectWithOptions(hastText(node), options);
-      node.properties['data-bidilens-block'] = '';
-      appendClassName(node.properties, blockClassName);
-      if (direction !== 'neutral') node.properties.dir = direction;
-      else if (options.annotateNeutral) node.properties['data-bidilens-direction'] = 'neutral';
-      if ((options.isolateInline ?? true) && direction !== 'neutral') {
+      const authored = node.properties.dir;
+      const direction = authored == null ? detectWithOptions(hastText(node), options) : String(authored).toLowerCase();
+      // The browser resolves dir=auto. Do not plan against a guessed base.
+      if (authored != null && direction !== 'ltr' && direction !== 'rtl') return;
+      if (authored == null) {
+        node.properties['data-bidilens-block'] = '';
+        appendClassName(node.properties, blockClassName);
+        if (direction !== 'neutral') node.properties.dir = direction;
+        else if (options.annotateNeutral) node.properties['data-bidilens-direction'] = 'neutral';
+      }
+      if ((options.isolateInline ?? true) && (direction === 'ltr' || direction === 'rtl')) {
         isolateHastChildren(node, direction, options.intervention, options.technicalIdentifiers);
       }
     });
@@ -279,6 +269,8 @@ function markdownItConfigurationKey(options: MarkdownBidiOptions): string {
 
 function markdownItClass(token: MarkdownItToken | undefined, className: string): void {
   if (!token) return;
+  const current = token.attrs?.find(([key]) => key === 'class')?.[1];
+  if (current != null && String(current).split(/\s+/u).includes(className)) return;
   if (token.attrJoin) token.attrJoin('class', className);
   else token.attrSet('class', className);
 }
@@ -349,65 +341,7 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
     interventionCache.set(tokens, required);
     return required;
   };
-  const original = md.renderer.rules.paragraph_open;
-  md.renderer.rules.paragraph_open = (tokens, index, renderOptions, env, self) => {
-    if (!tokensNeedIntervention(tokens)) {
-      setDirection(null);
-      return original
-        ? original(tokens, index, renderOptions, env, self)
-        : self.renderToken(tokens, index, renderOptions);
-    }
-    const content = proseText(tokens[index + 1]);
-    const direction = detectWithOptions(content, options);
-    setDirection(direction === 'neutral' ? null : direction);
-    if (direction !== 'neutral') tokens[index]?.attrSet('dir', direction);
-    else if (options.annotateNeutral) tokens[index]?.attrSet('data-bidilens-direction', 'neutral');
-    tokens[index]?.attrSet('data-bidilens-block', '');
-    markdownItClass(tokens[index], blockClassName);
-    return original
-      ? original(tokens, index, renderOptions, env, self)
-      : self.renderToken(tokens, index, renderOptions);
-  };
-
-  const originalParagraphClose = md.renderer.rules.paragraph_close;
-  md.renderer.rules.paragraph_close = (tokens, index, renderOptions, env, self) => {
-    const rendered = originalParagraphClose
-      ? originalParagraphClose(tokens, index, renderOptions, env, self)
-      : self.renderToken(tokens, index, renderOptions);
-    setDirection(null);
-    return rendered;
-  };
-
-  const originalHeading = md.renderer.rules.heading_open;
-  md.renderer.rules.heading_open = (tokens, index, renderOptions, env, self) => {
-    if (!tokensNeedIntervention(tokens)) {
-      setDirection(null);
-      return originalHeading
-        ? originalHeading(tokens, index, renderOptions, env, self)
-        : self.renderToken(tokens, index, renderOptions);
-    }
-    const content = proseText(tokens[index + 1]);
-    const direction = detectWithOptions(content, options);
-    setDirection(direction === 'neutral' ? null : direction);
-    if (direction !== 'neutral') tokens[index]?.attrSet('dir', direction);
-    else if (options.annotateNeutral) tokens[index]?.attrSet('data-bidilens-direction', 'neutral');
-    tokens[index]?.attrSet('data-bidilens-block', '');
-    markdownItClass(tokens[index], blockClassName);
-    return originalHeading
-      ? originalHeading(tokens, index, renderOptions, env, self)
-      : self.renderToken(tokens, index, renderOptions);
-  };
-
-  const originalHeadingClose = md.renderer.rules.heading_close;
-  md.renderer.rules.heading_close = (tokens, index, renderOptions, env, self) => {
-    const rendered = originalHeadingClose
-      ? originalHeadingClose(tokens, index, renderOptions, env, self)
-      : self.renderToken(tokens, index, renderOptions);
-    setDirection(null);
-    return rendered;
-  };
-
-  for (const tag of ['td', 'th']) {
+  for (const tag of ['paragraph', 'heading', 'td', 'th']) {
     const openRule = `${tag}_open`;
     const closeRule = `${tag}_close`;
     const originalOpen = md.renderer.rules[openRule];
@@ -418,13 +352,16 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
           ? originalOpen(tokens, index, renderOptions, env, self)
           : self.renderToken(tokens, index, renderOptions);
       }
-      const content = proseText(tokens[index + 1]);
-      const direction = detectWithOptions(content, options);
-      setDirection(direction === 'neutral' ? null : direction);
-      if (direction !== 'neutral') tokens[index]?.attrSet('dir', direction);
-      else if (options.annotateNeutral) tokens[index]?.attrSet('data-bidilens-direction', 'neutral');
-      tokens[index]?.attrSet('data-bidilens-block', '');
-      markdownItClass(tokens[index], blockClassName);
+      const token = tokens[index];
+      const authored = tokenDirection(token);
+      const direction = authored ?? detectWithOptions(proseText(tokens[index + 1]), options);
+      setDirection(direction === 'ltr' || direction === 'rtl' ? direction : null);
+      if (!authored) {
+        if (direction !== 'neutral') token?.attrSet('dir', direction);
+        else if (options.annotateNeutral) token?.attrSet('data-bidilens-direction', 'neutral');
+        token?.attrSet('data-bidilens-block', '');
+        markdownItClass(token, blockClassName);
+      }
       return originalOpen
         ? originalOpen(tokens, index, renderOptions, env, self)
         : self.renderToken(tokens, index, renderOptions);
@@ -445,7 +382,7 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
   ] as const) {
     const originalOpen = md.renderer.rules[openRule];
     md.renderer.rules[openRule] = (tokens, index, renderOptions, env, self) => {
-      if (!tokensNeedIntervention(tokens)) {
+      if (tokenDirection(tokens[index]) || !tokensNeedIntervention(tokens)) {
         return originalOpen
           ? originalOpen(tokens, index, renderOptions, env, self)
           : self.renderToken(tokens, index, renderOptions);
@@ -516,7 +453,7 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
     const originalCodeRule = md.renderer.rules[ruleName];
     if (!originalCodeRule) continue;
     md.renderer.rules[ruleName] = (tokens, index, renderOptions, env, self) => {
-      if (!renderFrame?.direction && !tokensNeedIntervention(tokens)) {
+      if (tokenDirection(tokens[index]) || (!renderFrame?.direction && !tokensNeedIntervention(tokens))) {
         return originalCodeRule(tokens, index, renderOptions, env, self);
       }
       tokens[index]?.attrSet('dir', 'ltr');

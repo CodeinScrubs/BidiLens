@@ -13,6 +13,9 @@ Every pair uses the same source, font, width, and styling. Each folder includes
 the source, both rendered HTML files, and machine-readable observations and
 SHA-256 hashes. [index.json](index.json) records the capture environment and
 source hashes. `captureInputs` preserves the original manifest, lockfile and generator hashes.
+For the Markdown host-direction update, `captureInputs` also records the prior
+hashes for the three changed implementation files. The current source hashes
+track the HTML replay. The original capture date, images and HTML are unchanged.
 The check pins the renderer and fixture sources and regenerates both HTML files
 for every case using installed dependencies. It compares those bytes and all
 recorded artifacts against the index. A dependency change that produces identical
