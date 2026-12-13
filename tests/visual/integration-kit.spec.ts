@@ -57,3 +57,17 @@ test('the native structured-field recipe keeps host labels and signs intact', as
     })).toBe(true);
   }
 });
+
+test('the probe rejects invisible messages and hidden text inside visible paragraphs', async ({ page }) => {
+  const entry = fixtures.find(row => row.id === 'persian-leading-latin')!;
+  const result = renderBidiHtml(entry.source, { inheritedDirection: 'ltr' });
+  await page.setContent(`<main dir="ltr">${result.html}</main>`);
+  const root = page.locator('main > p');
+  for (const css of ['main { opacity:0 }', 'bdi { display:none }', 'bdi { visibility:hidden }',
+    'bdi { opacity:0 }', 'bdi { font-size:0 }']) {
+    const style = await page.addStyleTag({ content: css });
+    expect(await root.evaluate(inspectMessage, entry), css).toContain('hidden');
+    await style.evaluate(node => { node.parentNode?.removeChild(node); });
+  }
+  expect(await root.evaluate(inspectMessage, entry)).toEqual([]);
+});

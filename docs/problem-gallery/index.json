@@ -30,10 +30,10 @@
     "packages/core/src/types.ts": "f0350b53d142c51e5a2383a57efe525eca8f4a141979a727673aca2908d05910",
     "packages/core/src/unicode-ranges.ts": "dd434b058deac98b0c01d897dfefac50a8582ba716f797fdb11c97d94482118d",
     "packages/html/src/index.ts": "73de0b4e69b04f350d8ff8829ca355ef38a748339da69aafb7e57995a0c3dcbc",
-    "packages/markdown/src/index.ts": "6ebea99df9fb9c1210bc8fa1567effbb6b1eda83cc3181e28df312428c320ad6",
+    "packages/markdown/src/index.ts": "e02158c65c1026598d2b18365d3eea4ad483af1104ebb95c09f57988389ae182",
     "packages/markdown/src/inline-forest.ts": "f5d6d52d24e423a39794daf509e4b229485a53a62498e8d459e68f5b6abd91e7",
-    "packages/markdown/src/prose.ts": "bb366ddc835ea5f2c8338cb799bd467d2ff0c656d61d41e76ed689940e5de87e",
-    "packages/markdown/src/stream.ts": "82b83a7b607144bdb98192acdc4654791b8114c6c50f11da64348956ebcf181d",
+    "packages/markdown/src/prose.ts": "eba78ff71b672f9c43671e26c129d3eb16a28bd7653550589716f6bec53b2c4a",
+    "packages/markdown/src/stream.ts": "a9b24824a07c5a189b9f19b9eba1be0141f22f71dd4b9ba57051e7ad51d9377a",
     "packages/markdown/src/types.ts": "672b704fbfe19ee40862a2ca2114e1956c204742d51d03999d8c18d653c0576d",
     "scripts/fixtures/chatgpt-mobile-oct2.ts": "7dab645f05f6a53650cc72d72c1f44f411f041bc7f089c14b7a44dab2729b72a",
     "scripts/generate-problem-gallery.ts": "f0ec0040c30fcbd11f1b358a30f254d965ff6d108e38fafb1e79458913c3e9c5"

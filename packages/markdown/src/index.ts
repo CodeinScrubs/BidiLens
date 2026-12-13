@@ -7,8 +7,8 @@ import {
   type DetectionOptions,
   type Direction
 } from '@bidilens/core';
-import { visit } from 'unist-util-visit';
-import { proseText, tokenDirection } from './prose.js';
+import { SKIP, visit } from 'unist-util-visit';
+import { blockDirection, proseText, tightItem, tokenDirection } from './prose.js';
 import { isolateForest, type InlineNode } from './inline-forest.js';
 import {
   BidiMarkdownStream,
@@ -73,11 +73,23 @@ type MdastMathNode = {
 
 type ExtendedMdastBidiNode = MdastBidiNode | MdastMathNode;
 
+const NON_PROSE_TAGS = new Set(['script', 'style', 'template', 'textarea']);
+
+function excluded(tag: string | undefined, hidden: unknown): boolean {
+  return (hidden != null && hidden !== false) || (tag !== undefined && NON_PROSE_TAGS.has(tag));
+}
+
+function excludedMdast(node: ExtendedMdastBidiNode): boolean {
+  return excluded(node.data?.hName, node.data?.hProperties?.hidden);
+}
+
 function mdastText(node: ExtendedMdastBidiNode): string {
+  if (excludedMdast(node)) return '';
   if (node.type === 'code' || node.type === 'inlineCode' || node.type === 'math' || node.type === 'inlineMath' || node.type === 'html') return '';
   if ('value' in node && typeof node.value === 'string') return node.value;
   if ('children' in node && Array.isArray(node.children)) {
-    return node.children.map((child) => mdastText(child as ExtendedMdastBidiNode)).join('');
+    return node.children.map((child) => node.type === 'listItem' && child.type === 'list'
+      ? '' : mdastText(child as ExtendedMdastBidiNode)).join('');
   }
   if (node.type === 'image') return node.alt ?? '';
   return '';
@@ -124,6 +136,7 @@ export function remarkBidi(options: MarkdownBidiOptions = {}) {
     let documentNeedsIntervention = false;
     visit(tree, (visitedNode) => {
       const node = visitedNode as ExtendedMdastBidiNode;
+      if (excludedMdast(node)) return SKIP;
       if (MDAST_BLOCK_TYPES.has(node.type) && shouldIntervene(mdastText(node), options)) {
         documentNeedsIntervention = true;
       } else if ((node.type === 'code' || node.type === 'inlineCode'
@@ -136,6 +149,7 @@ export function remarkBidi(options: MarkdownBidiOptions = {}) {
     if (!documentNeedsIntervention) return;
     visit(tree, (visitedNode) => {
       const node = visitedNode as ExtendedMdastBidiNode;
+      if (excludedMdast(node)) return SKIP;
       if (node.data?.hProperties?.dir != null) return;
       const math = node.type === 'math' || node.type === 'inlineMath';
       if (math || node.type === 'code' || node.type === 'inlineCode') {
@@ -161,9 +175,13 @@ export function remarkBidi(options: MarkdownBidiOptions = {}) {
 
 function hastText(node: Element | HastText | HastRoot): string {
   if (node.type === 'text') return node.value;
+  if (node.type === 'element' && excluded(node.tagName, node.properties?.hidden)) return '';
   return node.children.map((child) => {
     if (child.type === 'text') return child.value;
-    if (child.type === 'element') return HAST_CODE_TAGS.has(child.tagName) ? '' : hastText(child);
+    if (child.type === 'element') {
+      if (node.type === 'element' && node.tagName === 'li' && ['ul', 'ol'].includes(child.tagName)) return '';
+      return HAST_CODE_TAGS.has(child.tagName) ? '' : hastText(child);
+    }
     return '';
   }).join('');
 }
@@ -177,7 +195,7 @@ function isolateHastChildren(
   const project = (node: ElementContent): InlineNode<ElementContent> => {
     if (node.type === 'text') return { value: node, text: node.value };
     if (node.type !== 'element' || HAST_BLOCK_TAGS.has(node.tagName) || HAST_CODE_TAGS.has(node.tagName)
-      || ['bdi', 'br', 'script', 'style', 'textarea'].includes(node.tagName)
+      || excluded(node.tagName, node.properties?.hidden) || ['bdi', 'br', 'ul', 'ol'].includes(node.tagName)
       || node.properties.dir !== undefined || node.properties['data-bidilens-isolate'] !== undefined
       || AUTHORED_BIDI_STYLE.test(String(node.properties.style ?? ''))) return { value: node, opaque: true };
     return { value: node, children: node.children.map(project) };
@@ -201,6 +219,7 @@ export function rehypeBidi(options: MarkdownBidiOptions = {}) {
   return (tree: HastRoot): void => {
     let documentNeedsIntervention = false;
     visit(tree, 'element', (node: Element) => {
+      if (excluded(node.tagName, node.properties?.hidden)) return SKIP;
       if (HAST_BLOCK_TAGS.has(node.tagName) && shouldIntervene(hastText(node), options)) {
         documentNeedsIntervention = true;
       } else if (HAST_CODE_TAGS.has(node.tagName) && shouldIntervene(hastText(node), options)) {
@@ -209,6 +228,7 @@ export function rehypeBidi(options: MarkdownBidiOptions = {}) {
     });
     if (!documentNeedsIntervention) return;
     visit(tree, 'element', (node: Element) => {
+      if (excluded(node.tagName, node.properties?.hidden)) return SKIP;
       node.properties ??= {};
 
       if (HAST_CODE_TAGS.has(node.tagName)) {
@@ -353,7 +373,7 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
           : self.renderToken(tokens, index, renderOptions);
       }
       const token = tokens[index];
-      const authored = tokenDirection(token);
+      const authored = blockDirection(tokens, index);
       const direction = authored ?? detectWithOptions(proseText(tokens[index + 1]), options);
       setDirection(direction === 'ltr' || direction === 'rtl' ? direction : null);
       if (!authored) {
@@ -382,12 +402,17 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
   ] as const) {
     const originalOpen = md.renderer.rules[openRule];
     md.renderer.rules[openRule] = (tokens, index, renderOptions, env, self) => {
-      if (tokenDirection(tokens[index]) || !tokensNeedIntervention(tokens)) {
+      const authored = blockDirection(tokens, index);
+      if (authored && !tokenDirection(tokens[index])) tokens[index]?.attrSet('dir', authored);
+      if (authored || !tokensNeedIntervention(tokens)) {
         return originalOpen
           ? originalOpen(tokens, index, renderOptions, env, self)
           : self.renderToken(tokens, index, renderOptions);
       }
-      const direction = detectWithOptions(markdownItBlockContent(tokens, index, closeType), options);
+      const content = tightItem(tokens, index)
+        ? proseText(tokens[index + 2])
+        : markdownItBlockContent(tokens, index, closeType);
+      const direction = detectWithOptions(content, options);
       if (direction !== 'neutral') tokens[index]?.attrSet('dir', direction);
       else if (options.annotateNeutral) tokens[index]?.attrSet('data-bidilens-direction', 'neutral');
       tokens[index]?.attrSet('data-bidilens-block', '');

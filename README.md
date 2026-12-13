@@ -33,6 +33,8 @@ For a known field, native HTML may be enough. For an AI chat product,
 start with one answer behind a flag. The optional planner and browser
 checks add **no production dependency** and require no model or service.
 The examples cover plain React streams and already-parsed Markdown separately.
+The [Markdown source fixes](packages/markdown/README.md#host-direction-in-this-checkout)
+for authored directions, hidden content and nested lists postdate npm 0.5.0.
 
 ## Try it on one message
 
@@ -215,11 +217,12 @@ reordering and shaping; BidiLens supplies the application structure they need.
 - safe HTML, DOM, unified/remark/rehype, markdown-it, React, Vue, Svelte, and
   Web Component adapters;
 - a conservative terminal adapter and a scriptable CLI;
-- 947 schema-validated direction fixtures, plus property-based random chunking;
+- 947 schema-validated direction fixtures and property-based random chunking.
+  The corpus records no native-speaker reviews. Browser tests cover a subset of cases;
 - native Android pure-Kotlin core, non-destructive Views adapter, Compose
   display/editable components, and a runnable photographed-case sample;
-- Android JVM, Robolectric, lint, APK/AAR, and API 35/36 device gates using the
-  same generated corpus;
+- Android JVM, Robolectric, lint, APK/AAR and an API 35 emulator gate in CI.
+  The [Android test record](android/README.md) lists separate API 36.1 emulator results;
 - a Swift Package with UIKit `UILabel`, `UITextView`, and `UITextField`
   adapters, a UIKit-backed SwiftUI `BidiText` view, and a .NET 8 core with WPF
   `TextBlock`/`TextBox` adapters;

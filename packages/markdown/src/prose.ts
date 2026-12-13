@@ -23,3 +23,17 @@ export function tokenDirection(token: MarkdownItToken | undefined): 'ltr' | 'rtl
   // Unknown values are owned by the host too. Avoid imposing an inferred base.
   return value === 'rtl' || value === 'ltr' ? value : 'auto';
 }
+
+/** A tight list emits the paragraph's content directly inside the li. */
+export function tightItem(tokens: readonly MarkdownItToken[], index: number): boolean {
+  return tokens[index]?.type === 'list_item_open'
+    && tokens[index + 1]?.type === 'paragraph_open'
+    && tokens[index + 1]?.hidden === true;
+}
+
+export function blockDirection(tokens: readonly MarkdownItToken[], index: number): ReturnType<typeof tokenDirection> {
+  const item = tightItem(tokens, index) ? index : tightItem(tokens, index - 1) ? index - 1 : undefined;
+  if (item === undefined) return tokenDirection(tokens[index]);
+  // The rendered li wins if plugins assign conflicting attributes.
+  return tokenDirection(tokens[item]) ?? tokenDirection(tokens[item + 1]);
+}

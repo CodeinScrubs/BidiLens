@@ -35,7 +35,15 @@ wrappers for that block. The analysis still reports a content estimate.
 Nested blocks are separate boundaries. Arbitrary stylesheet rules and
 late changes made in a custom renderer cannot be inferred from tokens.
 
-This change is newer than npm 0.5.0. On that release, keep host-directed
+In tight Markdown-It lists the visible item owns the base. An explicit
+direction on the item takes priority over a direction on its unrendered
+paragraph. The first direct paragraph supplies the direction evidence for
+that item, so a longer nested list does not outvote it. The remark and
+rehype plugins also exclude nested lists from their parent item's evidence.
+They leave subtrees marked with the HTML hidden attribute, scripts, styles,
+templates and textareas alone. They cannot evaluate the CSS cascade.
+
+These changes are newer than npm 0.5.0. On that release, keep host-directed
 blocks outside the automatic transform or handle them in a dedicated host
 renderer. Check the actual rendered direction and isolation in either case.
 
