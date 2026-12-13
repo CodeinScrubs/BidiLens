@@ -1,0 +1,13 @@
+[
+  {"id":"english","host":"ltr","source":"Download report 12.5 (PDF).","direction":"ltr","plain":true},
+  {"id":"english-in-rtl","host":"rtl","source":"Download report 12.5 (PDF).","direction":"ltr"},
+  {"id":"persian-leading-latin","host":"ltr","source":"React یک کتابخانه جاوااسکریپت بسیار محبوب است.","direction":"rtl","isolate":"React","inline":"ltr"},
+  {"id":"persian-in-english","host":"ltr","source":"The Persian word کتاب means book.","direction":"ltr","isolate":"کتاب","inline":"rtl"},
+  {"id":"persian-decimal","host":"ltr","source":"مقدار ۱۲٫۵ است.","direction":"rtl","isolate":"۱۲٫۵","inline":"ltr","geometry":true},
+  {"id":"arabic-decimal","host":"rtl","source":"النتيجة ١٢٫٥٠ اليوم.","direction":"rtl","isolate":"١٢٫٥٠","inline":"ltr","geometry":true},
+  {"id":"hebrew-decimal","host":"ltr","source":"מחיר המוצר 12.50 היום.","direction":"rtl","isolate":"12.50","inline":"ltr","geometry":true},
+  {"id":"urdu-identifier","host":"ltr","source":"یہ ایک مثال ہے جس میں React شامل ہے۔","direction":"rtl","isolate":"React","inline":"ltr"},
+  {"id":"query","host":"ltr","source":"برای بررسی https://example.org/a?q=1&v=2 را ببینید.","direction":"rtl","isolate":"https://example.org/a?q=1&v=2","inline":"ltr"},
+  {"id":"literal-markup","host":"ltr","source":"مثال <em>React</em> در متن فارسی است.","direction":"rtl","literal":true},
+  {"id":"emoji-joiner","host":"ltr","source":"👩🏽‍💻 امروز می‌نویسم.","direction":"rtl"}
+]

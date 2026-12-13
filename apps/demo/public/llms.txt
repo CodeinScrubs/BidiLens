@@ -12,6 +12,11 @@ JavaScript/web and Android have registry releases. Swift/iOS, .NET/Windows, and 
 
 ## Start
 
+- [Agent instructions](https://github.com/CodeinScrubs/BidiLens/blob/main/AGENTS.md) for fixing a downstream app.
+- [Integration kit](https://github.com/CodeinScrubs/BidiLens/blob/main/integrations/README.md) with React streaming, react-markdown and native fields.
+- [Read-only route planner](https://github.com/CodeinScrubs/BidiLens/blob/main/integrations/plan.mjs) for a local application manifest.
+- [Portable fixtures](https://github.com/CodeinScrubs/BidiLens/blob/main/integrations/cases.json) and [browser assertions](https://github.com/CodeinScrubs/BidiLens/blob/main/integrations/browser.mjs) for host tests.
+
 - [Project overview and release status](https://github.com/CodeinScrubs/BidiLens/blob/main/README.md): Current package and platform availability.
 - [One-message integration guide](https://github.com/CodeinScrubs/BidiLens/blob/main/docs/GETTING_STARTED.md): Choose one adapter, use supported APIs, and retain rollback.
 - [Native HTML or BidiLens?](https://github.com/CodeinScrubs/BidiLens/blob/main/docs/NATIVE_OR_BIDILENS.md): When native markup is enough and how to compose with a UI library.

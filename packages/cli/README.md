@@ -9,7 +9,7 @@ For adding BidiLens to an application, start with the
 ## Offline integration guidance (0.4.0+)
 
 Version `0.4.0` adds `bidilens guide [target]`; `0.3.3` does not include this
-command. With CLI `0.4.0` installed, try:
+command. With CLI `0.5.0` installed, try:
 
 ```bash
 bidilens guide

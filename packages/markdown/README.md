@@ -25,6 +25,20 @@ const html = await unified()
   .process(markdown);
 ```
 
+### Host direction in this checkout
+
+The source adapter respects an existing `dir` on Markdown-It block tokens,
+remark `data.hProperties` and rehype block properties. Set this before
+BidiLens runs. A fixed base controls inline isolation. For `dir="auto"`,
+browser layout decides the base and the adapter skips inferred inline
+wrappers for that block. The analysis still reports a content estimate.
+Nested blocks are separate boundaries. Arbitrary stylesheet rules and
+late changes made in a custom renderer cannot be inferred from tokens.
+
+This change is newer than npm 0.5.0. On that release, keep host-directed
+blocks outside the automatic transform or handle them in a dedicated host
+renderer. Check the actual rendered direction and isolation in either case.
+
 For Markdown-It, install the optional peer and call the typed plugin once:
 
 BidiLens builds its adapter against Markdown-It 15 and verifies representative

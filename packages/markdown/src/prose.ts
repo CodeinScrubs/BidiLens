@@ -14,3 +14,12 @@ export function proseText(token: MarkdownItToken | undefined, includeCode = fals
   // Structural opener/closer metadata must not become prose evidence.
   return token.nesting === 0 ? token.content : '';
 }
+
+/** A parser plugin may have chosen a base before BidiLens sees the block. */
+export function tokenDirection(token: MarkdownItToken | undefined): 'ltr' | 'rtl' | 'auto' | undefined {
+  const dir = token?.attrs?.find(([name]) => name.toLowerCase() === 'dir');
+  if (!dir) return undefined;
+  const value = String(dir[1]).toLowerCase();
+  // Unknown values are owned by the host too. Avoid imposing an inferred base.
+  return value === 'rtl' || value === 'ltr' ? value : 'auto';
+}

@@ -32,7 +32,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
-    "check": "pnpm run unicode:check && pnpm run commands:check && pnpm run typecheck && pnpm run lint && pnpm run packages:depth && pnpm run test:coverage && pnpm run corpus:check && pnpm run docs:check && pnpm run gallery:check && pnpm run build && pnpm run action:check",
+    "check": "node --test integrations/plan.test.mjs && pnpm run unicode:check && pnpm run commands:check && pnpm run typecheck && pnpm run lint && pnpm run packages:depth && pnpm run test:coverage && pnpm run corpus:check && pnpm run docs:check && pnpm run gallery:check && pnpm run build && pnpm run action:check",
     "action:build": "esbuild action/src/main.ts --bundle --platform=node --target=node24 --format=cjs --outfile=action/dist/index.cjs --sourcemap --legal-comments=external --log-override:empty-import-meta=silent",
     "action:check": "node --import tsx scripts/check-action.ts",
     "demo": "pnpm --filter @bidilens/demo run dev",

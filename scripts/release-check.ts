@@ -276,6 +276,13 @@ async function verifyIntegrationGuides(consumer: string): Promise<void> {
     assert(example.filename?.endsWith(target === 'react' ? '.tsx' : '.ts'), `Unexpected guide extension for ${target}.`);
     await writeFile(resolve(consumer, `guide-${target}.${target === 'react' ? 'tsx' : 'ts'}`), example.code, 'utf8');
   }
+  const kit = await readFile(resolve(root, 'integrations/README.md'), 'utf8');
+  const stream = /<!-- packed-stream -->\s*```tsx\r?\n([\s\S]*?)\r?\n```/u.exec(kit)?.[1];
+  const rich = /<!-- packed-react-markdown -->\s*```tsx\r?\n([\s\S]*?)\r?\n```/u.exec(kit)?.[1];
+  assert(stream && rich, 'Missing AI chat recipes in integrations/README.md');
+  await writeFile(resolve(consumer, 'guide-stream.tsx'), stream);
+  await writeFile(resolve(consumer, 'guide-rich.tsx'), rich);
+  await writeFile(resolve(consumer, 'cases.json'), await readFile(resolve(root, 'integrations/cases.json')));
   await writeFile(resolve(consumer, 'tsconfig.guides.json'), JSON.stringify({
     extends: './tsconfig.json',
     compilerOptions: { noEmit: false, outDir: './compiled-guides' },
@@ -289,9 +296,40 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import MarkdownIt from 'markdown-it';
 import { Message } from './compiled-guides/guide-react.js';
+import { PlainAnswer } from './compiled-guides/guide-stream.js';
+import { RichAnswer } from './compiled-guides/guide-rich.js';
+import cases from './cases.json' with { type: 'json' };
 import { mountBidi } from './compiled-guides/guide-dom.js';
 import { renderMessage } from './compiled-guides/guide-html.js';
 import { createMessageParser } from './compiled-guides/guide-markdown-it.js';
+
+const renderReact = (component, props) => renderToStaticMarkup(createElement(component, props));
+for (const entry of cases) {
+  const {source, host, direction, isolate, inline, id} = entry;
+  for (const output of [
+    renderReact(PlainAnswer, {text: source, done: true, host}),
+    renderMessage(source, host),
+    createMessageParser(host).render(source),
+    renderReact(RichAnswer, {source, host})
+  ]) {
+    const doc = new JSDOM('<main dir="' + host + '">' + output + '</main>');
+    const block = doc.window.document.querySelector('main').firstElementChild;
+    assert.equal(block.textContent, source, id);
+    assert.equal(block.dir || host, direction, id);
+    if (isolate) assert.ok([...block.querySelectorAll('bdi')].some(node =>
+      node.dir === inline && node.textContent === isolate), id);
+    if (entry.plain) assert.equal(block.querySelector('bdi'), null, id);
+    doc.window.close();
+  }
+}
+const separated = 'Hello\\r\\ncontinued\\r\\n\\r\\nسلام دنیا';
+const streamed = new JSDOM(renderReact(PlainAnswer, {text: separated, done: true, host: 'ltr'}));
+assert.equal(streamed.window.document.body.textContent, separated);
+streamed.window.close();
+const formatted = new JSDOM(renderReact(RichAnswer, {source: '**React** یک کتابخانه بسیار محبوب است.', host: 'ltr'}));
+assert.equal(formatted.window.document.querySelector('p').dir, 'rtl');
+assert.equal(formatted.window.document.querySelector('strong').textContent, 'React');
+formatted.window.close();
 
 const rtl = 'React یک کتابخانه جاوااسکریپت بسیار محبوب است.';
 const mixedLtr = 'The Persian word کتاب means book.';
@@ -375,7 +413,7 @@ for (const editor of [
   assert.equal(dom.window.document.body.innerHTML, before);
   dom.window.close();
 }
-console.log('Packed integration guides: 4 compiled; mixed direction, LTR, inherited RTL, escaping, alignment, editing exclusion, updates, and rollback passed.');
+console.log('Packed integration guides: 6 compiled; portable fixtures verified; mixed direction, LTR, inherited RTL, escaping, alignment, editing exclusion, updates, and rollback passed.');
 `);
   console.log((await command('node', ['verify-guides.mjs'], consumer)).trim());
 }
@@ -392,6 +430,7 @@ async function verifyConsumer(tarballs: Map<string, string>, consumer: string): 
     'markdown-it': '15.0.1',
     react: '19.2.8',
     'react-dom': '19.2.8',
+    'react-markdown': '10.1.0',
     vue: '3.5.40',
     svelte: '^5.0.0'
   });

@@ -18,12 +18,28 @@
 [Contributing](CONTRIBUTING.md) ·
 [Project status](docs/V1_BUILD_REPORT.md)
 
+## Give this to your coding agent
+
+> Use https://github.com/CodeinScrubs/BidiLens and read its AGENTS.md.
+> Reproduce the mixed RTL/LTR bug in my app. Find the renderer that owns
+> the text, apply the smallest compatible fix, and add a regression test.
+> Verify visible decimal order, streaming, exact copy and unchanged English
+> layout. Keep my existing stack and report what you could not verify.
+
+[Agent instructions](AGENTS.md) · [Developer integration kit](integrations/README.md) ·
+[Portable fixtures](integrations/cases.json) · [Browser checks](integrations/browser.mjs)
+
+For a known field, native HTML may be enough. For an AI chat product,
+start with one answer behind a flag. The optional planner and browser
+checks add **no production dependency** and require no model or service.
+The examples cover plain React streams and already-parsed Markdown separately.
+
 ## Try it on one message
 
 [Open the live playground](https://codeinscrubs.github.io/BidiLens/) ·
 [See the before/after example](#visual-proof) ·
 [Do I need a library or just native HTML?](docs/NATIVE_OR_BIDILENS.md) ·
-[Documentation index for AI tools](apps/demo/public/llms.txt)
+[Documentation index for AI tools](llms.txt)
 
 For a React message, install one package:
 
