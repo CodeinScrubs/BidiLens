@@ -1,5 +1,55 @@
 # @bidilens/core
 
+## 0.5.0
+
+### Minor Changes
+
+- c2c4784: Expose the six deprecated formatting-control constants already recognized by
+  security scanning and add opt-in offset-preserving control replacement for
+  diagnostic copies. Export DOM selector strings so applications can extend a
+  display scope without copying the defaults. Existing default behavior remains
+  unchanged.
+- 60ec30c: Expose raw stream paragraph offsets and preserve exact mixed-paragraph delimiters in React.
+
+### Patch Changes
+
+- 178cc8f: Repair strict first-strong isolate handling, conservative command detection and
+  streaming parity; protect isolation boundaries with pinned Unicode 17 extended
+  grapheme rules. Keep technical recognition bounded on adversarial email/path
+  inputs and repeatedly trim unmatched mixed URL delimiters.
+
+  Isolate complete phrases across supported rich-formatting nodes while retaining
+  original formatting elements, caller alignment, selection, authored boundaries
+  and current host CSS direction. Unsupported partial cross-element boundaries
+  remain unchanged rather than cloning or expanding over unrelated text.
+  Keep identical Markdown block analyses independently mutable despite internal
+  caching, and respect case-insensitive authored attributes and CSS bidi boundaries
+  without treating `unicode-bidi: normal` as a special isolation boundary.
+
+  Preserve CR/CRLF HTML source, enforce required Playwright isolates, avoid
+  injecting controls into incomplete ANSI sequences, and harden SARIF output
+  paths, atomic writes, source positions and failure preservation.
+- 7825d65: Keep compact grouped numbers, Persian/Arabic numeric separators, and percentage
+  signs in one technical unit. Avoid repeatedly searching numeric suffixes at
+  every group separator. Recognize closed multiline display math and bracketed
+  math without crossing generated paragraph controls. Reconcile unfinished
+  bracketed math at observable stream boundaries, preserve URL lexical context,
+  and avoid caching incomplete URL schemes as stable paths.
+
+  Make Svelte source updates transactional: a rejected append after finish must
+  not change cached source or publish a new snapshot.
+- 967201d: Preserve complete ASCII word-boundary query literals and additive LTR phrases
+  inside mixed-direction prose. Add curated mobile-width regression material
+  without forcing every message RTL or changing logical source or host alignment.
+  Equivalent native-core changes require their own platform release gates.
+- a78fd35: Use the pinned Unicode 17 letter, number and currency symbol categories for
+  compact numeric boundaries instead of inheriting the host's Unicode version.
+- c2c4784: Keep inline isolation inside paragraph boundaries; improve currency, quoted
+  path and dollar-math token boundaries; reconcile ambiguous streaming tokens;
+  and avoid repeated security-stack scans. Preserve host-owned DOM direction,
+  styles and nodes when reapplying or restoring, and use decoded visible Markdown
+  prose for block-direction evidence. These fixes originate in the reviewed PR89.
+
 ## 0.4.0
 
 Release-group alignment with the integration-guide release; no core inference

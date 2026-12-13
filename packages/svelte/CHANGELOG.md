@@ -1,5 +1,27 @@
 # @bidilens/svelte
 
+## 0.5.0
+
+### Patch Changes
+
+- 7825d65: Keep compact grouped numbers, Persian/Arabic numeric separators, and percentage
+  signs in one technical unit. Avoid repeatedly searching numeric suffixes at
+  every group separator. Recognize closed multiline display math and bracketed
+  math without crossing generated paragraph controls. Reconcile unfinished
+  bracketed math at observable stream boundaries, preserve URL lexical context,
+  and avoid caching incomplete URL schemes as stable paths.
+
+  Make Svelte source updates transactional: a rejected append after finish must
+  not change cached source or publish a new snapshot.
+- Updated dependencies [178cc8f]
+- Updated dependencies [7825d65]
+- Updated dependencies [967201d]
+- Updated dependencies [a78fd35]
+- Updated dependencies [c2c4784]
+- Updated dependencies [c2c4784]
+- Updated dependencies [60ec30c]
+  - @bidilens/core@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes

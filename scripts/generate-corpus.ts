@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { findTechnicalTokenRanges, needsBidiIntervention } from '../packages/core/src/index.js';
+import { MEDICAL_REVIEW_CASES } from './fixtures/chatgpt-mobile-oct2.js';
 
 type Direction = 'ltr' | 'rtl' | 'neutral';
 
@@ -164,6 +165,15 @@ const fixtures: Fixture[] = [
   )
 ];
 
+for (const item of MEDICAL_REVIEW_CASES.filter((entry) => !entry.options)) {
+  fixtures.push(makeFixture(
+    `medical-review-${item.id}`,
+    'Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.',
+    item.source, item.direction,
+    ['medical-review', 'curated-reconstruction', 'mixed-direction-control']
+  ));
+}
+
 fixtures.push(
   makeFixture(
     'en-hyphenated-compounds-001',
@@ -272,6 +282,20 @@ const rtlAdjacentTechnicalCases = [
     text: 'مسیر src/.config/file',
     token: 'src/.config/file',
     kind: 'path'
+  },
+  ...['1,000,000', '۱٬۰۰۰٬۰۰۰', '١٬٠٠٠٬٠٠٠', '50%', '۵۰٪'].map((token, index) => ({
+    id: `compact-numeric-unit-${index + 1}`,
+    description: 'Grouped numbers and percentage signs remain one semantic numeric unit.',
+    text: `مقدار ${token} است.`,
+    token,
+    kind: 'number'
+  })),
+  {
+    id: 'bracket-display-math-inline',
+    description: 'Closed bracketed display math remains one LTR technical atom.',
+    text: 'سلام \\[x = y\\] تمام',
+    token: '\\[x = y\\]',
+    kind: 'math'
   }
 ] as const;
 
@@ -359,6 +383,9 @@ const structuredCases = [
   ['quotes-he', 'ההודעה “מוכנה” לפרסום.', 'rtl', ['he', 'quotes']],
   ['digits-persian', 'نسخه ۲٫۱ در تاریخ ۱۴۰۵/۰۴/۲۷ آماده شد.', 'rtl', ['fa', 'persian-digits', 'date']],
   ['digits-arabic', 'الإصدار ٢٫١ جاهز الآن.', 'rtl', ['ar', 'arabic-indic-digits']],
+  ['display-math-dollar-lf', 'سلام $$\nx = y\n$$ تمام', 'rtl', ['fa', 'math', 'multiline']],
+  ['display-math-dollar-crlf', 'سلام $$\r\nx = y\r\n$$ تمام', 'rtl', ['fa', 'math', 'multiline', 'crlf']],
+  ['display-math-bracket-lf', 'سلام \\[\nx = y\n\\] تمام', 'rtl', ['fa', 'math', 'multiline']],
   ['digits-latin-en', 'Version 2.1 is ready on 2026-07-18.', 'ltr', ['en', 'latin-digits', 'date']],
   ['emoji-fa', '✅ عملیات با موفقیت انجام شد.', 'rtl', ['fa', 'emoji']],
   ['combining-he', 'שָׁלוֹם וברוכים הבאים.', 'rtl', ['he', 'combining-marks']],
@@ -395,6 +422,25 @@ for (const [id, text, expected, tags] of structuredCases) {
 
 const siblingSeedDirectory = resolve('corpus', 'v1.3-her-seeds');
 const importedPolicyOverrides = new Map<string, Pick<ReviewedSiblingSeed, 'expected' | 'expectedIsolations'>>([
+  // The imported expectations described older fragmented numeric isolates.
+  // Review compact numeric units explicitly; keep the original sibling seeds.
+  ['v13-ar-arabic-numeral-003', {
+    expected: 'rtl', expectedIsolations: [{ text: '٧٥٪', direction: 'ltr', kind: 'number' }]
+  }],
+  ['v13-fa-persian-numeral-003', {
+    expected: 'rtl', expectedIsolations: [{ text: '۲۰٪', direction: 'ltr', kind: 'number' }]
+  }],
+  ['v13-fa-persian-numeral-004', {
+    expected: 'rtl', expectedIsolations: [{ text: '۹۹٬۰۰۰', direction: 'ltr', kind: 'number' }]
+  }],
+  // "npm package" is a descriptive LTR phrase, not a recognizable command.
+  ['v13-fa-mixed-en-fa-005', {
+    expected: 'rtl',
+    expectedIsolations: [
+      { text: 'npm package', direction: 'ltr', kind: 'opposite-direction-run' },
+      { text: 'https://npmjs.com/package/foo', direction: 'ltr', kind: 'url' }
+    ]
+  }],
   // Whitespace-joined LTR words and version numbers are one semantic phrase.
   // Keeping them in separate isolates reverses their visual order in RTL.
   ['v13-ar-mixed-en-ar-002', {

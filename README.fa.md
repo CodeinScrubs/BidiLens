@@ -14,6 +14,13 @@
 [English README](README.md) · [شروع سریع و انتخاب ابزار مناسب (انگلیسی)](docs/GETTING_STARTED.md) · [امنیت](SECURITY.md) ·
 [مشارکت](CONTRIBUTING.md) · [وضعیت پروژه](docs/V1_BUILD_REPORT.md)
 
+[گالری مشکل‌ها و تصاویر واقعی قبل/بعد](docs/problem-gallery/README.md) ·
+[ارزیابی آمادگی تولید و محدودیت‌های باقی‌مانده](docs/PRODUCTION_READINESS.md)
+
+تصاویر جفت‌شده با اجرای واقعی کتابخانه در مرورگر ساخته شده‌اند؛ این تصاویر
+به معنی نصب یا تأیید کتابخانه در ChatGPT نیستند. جهت خواندن و تراز فیزیکی متن
+مستقل‌اند. نسخهٔ منتشرشده لزوماً شامل اصلاحات منتشرنشدهٔ این شاخه نیست.
+
 ## روی یک پیام امتحان کنید
 
 [آزمایش زنده در مرورگر](https://codeinscrubs.github.io/BidiLens/) ·
@@ -42,7 +49,7 @@ import { BidiMessage } from '@bidilens/react';
 برای متن کاملاً انگلیسی در محیط LTR، سیاست پیش‌فرض نشانه‌گذاری جهت و ایزوله‌سازی
 اضافه نمی‌کند. نیازی به تغییر جهت کل برنامه یا نصب همهٔ بسته‌ها نیست.
 
-**وضعیت انتشار:** بسته‌های وب و JavaScript با نسخهٔ `0.4.0` در npm و Android
+**وضعیت انتشار:** بسته‌های وب و JavaScript با نسخهٔ `0.5.0` در npm و Android
 با نسخهٔ `0.1.2` در Maven Central منتشر شده‌اند. پیاده‌سازی‌های Swift/iOS،
 .NET/Windows و Rust فعلاً در سطح سورس هستند و انتشار رجیستری محسوب نمی‌شوند.
 
@@ -50,13 +57,11 @@ import { BidiMessage } from '@bidilens/react';
 <summary>جزئیات انتشار و شواهد اعتبارسنجی</summary>
 
 > [!IMPORTANT]
-> نسخهٔ `0.4.0` بخش وب و JavaScript برای هر ۱۲ بستهٔ `@bidilens/*` در npm
-> عمومی است و یکپارچگی رجیستری و SLSA provenance آن‌ها تأیید شده است؛ tarballها،
-> manifest و SBOM دقیق آن در
-> [انتشار تغییرناپذیر `v0.4.0`](https://github.com/CodeinScrubs/BidiLens/releases/tag/v0.4.0)
-> نگه‌داری می‌شود. این نسخه پس از عبور از گیت کامل انتشار، از commit محافظت‌شدهٔ
-> `46b9b21c6b58cdaa7b0b5e3473aa253ee6c07e52` منتشر شده است. راهنمای ادغام آفلاین
-> و محافظت بهتر از نواحی مستثناشدهٔ DOM در نسخهٔ `0.4.0` اضافه شده‌اند.
+> نسخهٔ `0.5.0` بخش وب و JavaScript برای هر ۱۲ بستهٔ `@bidilens/*` در npm
+> عمومی است. [گزارش اعتبارسنجی](docs/releases/npm-0.5.0.md) سورس محافظت‌شده،
+> هش بسته‌ها، بررسی رمزنگاری منشأ انتشار (SLSA) و نتیجهٔ نصب مستقیم از رجیستری
+> را ثبت می‌کند. این نسخه مشکلات نمایش React و Markdown را اصلاح می‌کند و
+> رفتار متن معمولی چپ‌به‌راست را تغییر نمی‌دهد.
 > هستهٔ Kotlin و ماژول‌های Android Views و Jetpack Compose همچنان در نسخهٔ
 > `0.1.2` باقی می‌مانند؛ انتشار جداگانهٔ آن‌ها از commit
 > `51dcd971efa5873a393b90cb6311c73f4315b8e8`، امضاشده و در Maven Central عمومی
@@ -131,9 +136,9 @@ The Persian word کتاب means “book”.
 Compose و Views در [راهنمای Android](android/README.md) قرار دارد.
 
 تمام بسته‌های عمومی ESM-only هستند و برای استفادهٔ سمت سرور به Node.js 22.12 یا
-جدیدتر نیاز دارند. مجموعهٔ کامل `0.4.0` در
+جدیدتر نیاز دارند. مجموعهٔ کامل `0.5.0` در
 [سازمان `@bidilens` در npm](https://www.npmjs.com/org/bidilens) منتشر شده است؛
-مجموعه‌های `0.3.3`، `0.3.2` و `0.3.1` نیز به‌عنوان نسخه‌های تاریخی تغییرناپذیر باقی مانده‌اند.
+مجموعه‌های `0.4.0`، `0.3.3`، `0.3.2` و `0.3.1` نیز در دسترس‌اند.
 
 پروژه با [مجوز MIT](LICENSE) متن‌باز است. شرایط داده‌های Unicode و بخش
 Apache-2.0 پیکره در [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) حفظ شده
@@ -147,7 +152,7 @@ Apache-2.0 پیکره در [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) حف
 استفاده است:
 
 ```html
-<script type="module" src="https://unpkg.com/@bidilens/web-component@0.4.0"></script>
+<script type="module" src="https://unpkg.com/@bidilens/web-component@0.5.0"></script>
 <bidi-message text="React یک کتابخانه جاوااسکریپت بسیار محبوب است."></bidi-message>
 ```
 

@@ -1,6 +1,7 @@
 import { DEFAULT_TECHNICAL_IDENTIFIERS, countStrongCharacters, detectDirection } from './detect.js';
 import { classifyBidiStrongCharacter, classifyCharacter } from './classify.js';
 import { boundedNumberOption } from './options.js';
+import { isCommandArgument } from './commands.js';
 import {
   DEFAULT_PARAGRAPH_SEPARATOR_SOURCE,
   isDefaultParagraphBoundaryCharacter
@@ -94,6 +95,7 @@ export class BidiStream {
   #text = '';
   #currentText = '';
   #completedParagraphs: StreamParagraph[] = [];
+  #paragraphStarts = [0];
   #direction: Direction;
   #locked = false;
   #lastChanged = false;
@@ -175,6 +177,7 @@ export class BidiStream {
   #policyDormantBacktickDirection: Direction = 'ltr';
   #policyBacktickAmbiguousDelimiter = 0;
   #policyPreviousWasSlash = false;
+  #policyMathCloser: ')' | ']' = ')';
   #policyCommandQuote: "'" | '"' | null = null;
   #quotedCommandDefaultTrieNode: IdentifierTrieNode | null = DEFAULT_TECHNICAL_TRIE;
   #quotedCommandCustomTrieNode: IdentifierTrieNode | null;
@@ -192,6 +195,7 @@ export class BidiStream {
   #quotedCommandNestedCommand = false;
   #quotedCommandNestedArgumentPrefix = '';
   #quotedCommandNestedArgumentUrl = false;
+  #quotedCommandNestedArgumentHasSyntax = false;
   #policyCommandInUnquotedArgument = false;
   #policyCommandAfterQuotedArgument = false;
   #policyCommandArgumentIsFlag = false;
@@ -201,6 +205,10 @@ export class BidiStream {
   #policyCommandTechnical = false;
   #policyCommandStarterLtr = 0;
   #policyCommandStarterRtl = 0;
+  #policyCommandExecutable = '';
+  #policyCommandPendingArgument = false;
+  #policyCommandPreventLock = false;
+  #policyCommandPriorFirstStrong: Direction = 'neutral';
   #requiresExactLiveAnalysis = false;
   #exactLiveAnalysisDue = false;
   #policyTechnicalContinuation: 'command-url' | null = null;
@@ -296,6 +304,7 @@ export class BidiStream {
     this.#text = '';
     this.#currentText = '';
     this.#completedParagraphs = [];
+    this.#paragraphStarts = [0];
     this.#direction = this.#fallback;
     this.#locked = false;
     this.#lastChanged = false;
@@ -356,6 +365,11 @@ export class BidiStream {
     this.#lastChanged = previous !== this.#direction;
     this.#finished = true;
     return this.snapshot();
+  }
+
+  /** UTF-16 source starts, in the same order as the current raw stream's paragraphs. */
+  getParagraphSourceStarts(): number[] {
+    return [...this.#paragraphStarts];
   }
 
   snapshot(): BidiStreamSnapshot {
@@ -429,6 +443,17 @@ export class BidiStream {
       }
       return;
     }
+    if (this.#excludeTechnicalTokens === false) {
+      const actual = classifyCharacter(character);
+      if (actual !== 'neutral') {
+        this.#strongCharacters += 1;
+        if (actual === 'ltr') this.#policyLtr += 1;
+        else this.#policyRtl += 1;
+        if (this.#policyFirstStrong === 'neutral') this.#policyFirstStrong = actual;
+      }
+      this.#refreshPolicyDirection();
+      return;
+    }
     this.#policyCharacterEscaped = this.#policyEscapeNext;
     this.#policyEscapeNext = character === '\\' && !this.#policyEscapeNext;
     if (this.#policyDollarRollback !== null) {
@@ -469,7 +494,8 @@ export class BidiStream {
     this.#updateLiveDirection();
   }
 
-  #completeCurrentParagraph(): void {
+  #completeCurrentParagraph(nextStart: number): void {
+    this.#paragraphStarts.push(nextStart);
     this.#flushPendingHighSurrogate();
     this.#completedParagraphs.push({
       text: this.#currentText,
@@ -532,7 +558,7 @@ export class BidiStream {
         break;
       }
       this.#appendCurrent(combined.slice(start, match.index));
-      this.#completeCurrentParagraph();
+      this.#completeCurrentParagraph(this.#text.length - combined.length + end);
       start = end;
     }
     this.#appendCurrent(combined.slice(start));
@@ -560,13 +586,16 @@ export class BidiStream {
       }
 
       if (newline) {
+        const nextStart = this.#text.length - combined.length + index + 1;
         if (this.#markdownBoundaryOpen) {
+          this.#paragraphStarts[this.#paragraphStarts.length - 1] = nextStart;
           this.#pendingMarkdownSeparator = '';
           continue;
         }
         if (this.#pendingMarkdownSeparator) {
           this.#pendingMarkdownSeparator = '';
-          if (this.#currentText) this.#completeCurrentParagraph();
+          if (this.#currentText) this.#completeCurrentParagraph(nextStart);
+          else this.#paragraphStarts[this.#paragraphStarts.length - 1] = nextStart;
           this.#markdownBoundaryOpen = true;
         } else {
           this.#pendingMarkdownSeparator = newline;
@@ -630,8 +659,8 @@ export class BidiStream {
     let match: RegExpExecArray | null;
     while ((match = separator.exec(combined)) !== null) {
       this.#appendCurrent(combined.slice(start, match.index));
-      this.#completeCurrentParagraph();
       start = match.index + match[0].length;
+      this.#completeCurrentParagraph(start);
       if (match[0].length === 0) {
         const codePoint = combined.codePointAt(separator.lastIndex);
         const unicodeSets = (separator as RegExp & { readonly unicodeSets?: boolean }).unicodeSets === true;
@@ -761,7 +790,8 @@ export class BidiStream {
   #reconcilePolicyToken(): { ltr: number; rtl: number; firstStrong: Direction } | null {
     if (!this.#policyToken) return null;
     let counts: { ltr: number; rtl: number; firstStrong: Direction };
-    if (this.#policyTokenLtr + this.#policyTokenRtl === 0) {
+    if ((this.#policyMode === 'command' && this.#policyCommandPendingArgument && this.#policyCommandTechnical)
+      || this.#policyTokenLtr + this.#policyTokenRtl === 0) {
       counts = { ltr: 0, rtl: 0, firstStrong: 'neutral' };
     } else if (this.#policyTokenIdentifierShape) {
       const technical = this.#policyTokenTrailingSeparator
@@ -812,8 +842,12 @@ export class BidiStream {
             || range.kind === 'path'
             || (range.kind === 'identifier' && range.text.includes('/'))));
         const stableKind = stableRange?.kind;
+        // The slashes of an incomplete URL can look like a path. Its cached
+        // prose counts are not stable: the first domain character turns the
+        // complete scheme into excluded URL evidence.
+        const pendingUrl = stableKind === 'path' && /\b(?:https?|ftp):\/\/$/iu.test(this.#policyToken);
         if (stableKind === 'url' || stableKind === 'email'
-          || stableKind === 'path' || stableKind === 'identifier') {
+          || (stableKind === 'path' && !pendingUrl) || stableKind === 'identifier') {
           this.#policyTokenStableTechnical = stableKind;
           this.#policyTokenStableLtr = exact.ltr;
           this.#policyTokenStableRtl = exact.rtl;
@@ -936,7 +970,7 @@ export class BidiStream {
       this.#direction = hasMinimumEvidence ? candidate : this.#fallback;
       // Only committed lexical evidence is irreversible. A partial ASCII word
       // can still become a recognized identifier as more characters arrive.
-      this.#locked = hasMinimumEvidence && this.#policyFirstStrong !== 'neutral';
+      this.#locked = hasMinimumEvidence && this.#policyFirstStrong !== 'neutral' && !this.#policyCommandPreventLock;
       return;
     }
     if (this.#strategy === 'majority') {
@@ -1022,7 +1056,9 @@ export class BidiStream {
       this.#resetPolicyStructure();
       if (COMMAND_STARTERS.has(trailingTechnicalWord)) {
         this.#policyMode = 'command';
-        this.#policyCommandTechnical = true;
+        this.#policyCommandExecutable = trailingTechnicalWord;
+        this.#policyCommandPendingArgument = true;
+        this.#policyCommandPriorFirstStrong = this.#policyFirstStrong;
       }
       this.#processPolicyCharacter(character);
       return;
@@ -1052,10 +1088,16 @@ export class BidiStream {
       if (this.#policyDormantBacktickDelimiter > 0) {
         this.#policyDormantBacktickClosingRun = 0;
       }
-      if (/^[()]$/u.test(character) && this.#policyCharacterEscaped && this.#policyToken.endsWith('\\')) {
+      const bracketInsideUrl = (character === '[' || character === ']') && /\b(?:https?|ftp):\/\//iu.test(this.#policyToken);
+      if (/^[()[\]]$/u.test(character) && !bracketInsideUrl
+        && this.#policyCharacterEscaped && this.#policyToken.endsWith('\\')) {
         this.#completePolicyToken();
         this.#resetPolicyStructure();
-        if (character === '(') this.#policyMode = 'paren';
+        if (character === '(' || character === '[') {
+          this.#policyMathCloser = character === '(' ? ')' : ']';
+          this.#policyMode = 'paren';
+          if (character === '[') this.#exactLiveAnalysisDue = true;
+        }
         return;
       }
       if (/^[()[\]{},;!?"'“”‘’«»،؛؟。।۔]$/u.test(character)) {
@@ -1070,15 +1112,22 @@ export class BidiStream {
       }
       if (/\s/u.test(character)) {
         const commandMatch = /[A-Za-z]+$/u.exec(this.#policyToken);
-        const commandStarter = commandMatch?.[0].toLowerCase();
+        const commandStarter = commandMatch?.[0];
         const commandStart = commandMatch?.index ?? -1;
         const command = commandStarter !== undefined
           && COMMAND_STARTERS.has(commandStarter)
           && (commandStart === 0 || !/[A-Za-z0-9_]/u.test(this.#policyToken[commandStart - 1]!));
+        const priorFirstStrong = this.#policyFirstStrong;
+        const preventLock = command && !this.#locked;
+        if (preventLock) this.#policyCommandPreventLock = true;
         const counts = this.#completePolicyToken();
         if (command && counts) {
           this.#resetPolicyStructure();
           this.#policyMode = 'command';
+          this.#policyCommandExecutable = commandStarter;
+          this.#policyCommandPendingArgument = true;
+          this.#policyCommandPreventLock = preventLock;
+          this.#policyCommandPriorFirstStrong = priorFirstStrong;
           const starterCounts = countStrongCharacters(commandStarter, {
             strategy: 'content-majority',
             technicalIdentifiers: this.#technicalIdentifiers
@@ -1121,13 +1170,62 @@ export class BidiStream {
     }
 
     if (this.#policyMode === 'command') {
+      if (this.#policyCommandPendingArgument && this.#policyCommandQuote === null) {
+        if (character === '=' && this.#policyToken.startsWith('-') && this.#policyCommandTechnical) {
+          this.#resetPolicyToken();
+          this.#resetPolicyStructure();
+          this.#processPolicyCharacter(character);
+          return;
+        }
+        if (/[@./\\A-Za-z0-9_:=+-]/u.test(character)) {
+          this.#policyToken += character;
+          this.#recordPolicyCharacter(character, 'token');
+          this.#reconcilePolicyToken();
+          const recognized = isCommandArgument(this.#policyCommandExecutable, this.#policyToken);
+          if (recognized) {
+            this.#policyLtr -= this.#policyTokenContributionLtr;
+            this.#policyRtl -= this.#policyTokenContributionRtl;
+            this.#policyTokenContributionLtr = 0;
+            this.#policyTokenContributionRtl = 0;
+            this.#activatePolicyCommand();
+            this.#policyFirstStrong = this.#policyCommandPriorFirstStrong;
+          } else if (this.#policyCommandTechnical) {
+            this.#policyLtr += this.#policyCommandStarterLtr;
+            this.#policyRtl += this.#policyCommandStarterRtl;
+            this.#policyCommandTechnical = false;
+            this.#policyFirstStrong = this.#policyCommandPriorFirstStrong !== 'neutral'
+              ? this.#policyCommandPriorFirstStrong : 'ltr';
+          }
+          this.#refreshPolicyDirection(this.#policyTokenFirstStrong);
+          return;
+        }
+        if (!this.#policyToken && /[ \t]/u.test(character)) return;
+        if (!this.#policyToken && (character === "'" || character === '"')) {
+          this.#policyCommandPendingArgument = false;
+          // A quoted first argument is recognized only after its closing quote.
+        } else {
+          const recognized = this.#policyCommandTechnical;
+          if (recognized) this.#resetPolicyToken();
+          else this.#completePolicyToken();
+          this.#policyCommandPendingArgument = false;
+          this.#policyCommandPreventLock = false;
+          if (!recognized) {
+            this.#resetPolicyStructure();
+            this.#processPolicyCharacter(character);
+            this.#refreshPolicyDirection();
+            return;
+          }
+        }
+      }
       if (isDefaultParagraphBoundaryCharacter(character)) {
         this.#commitProvisionalPolicyStructure();
         return;
       }
-      if (this.#policyCommandPreviousWasBackslash && character === '(') {
+      if (this.#policyCommandPreviousWasBackslash && (character === '(' || character === '[')) {
         this.#resetPolicyStructure();
+        this.#policyMathCloser = character === '(' ? ')' : ']';
         this.#policyMode = 'paren';
+        if (character === '[') this.#exactLiveAnalysisDue = true;
         return;
       }
       this.#policyCommandPreviousWasBackslash = false;
@@ -1137,6 +1235,7 @@ export class BidiStream {
           this.#activatePolicyCommand();
           this.#policyCommandQuote = null;
           this.#policyCommandAfterQuotedArgument = true;
+          this.#policyCommandPreventLock = false;
           this.#exactLiveAnalysisDue = true;
         } else {
           const technicalWord = this.#advanceQuotedCommandClassifier(character);
@@ -1409,10 +1508,14 @@ export class BidiStream {
     }
 
     if (this.#policyMode === 'paren') {
+      // Until a display closer arrives, its contents retain independent
+      // token semantics (URLs, acronyms, paths, etc.). Reconcile at observable
+      // push boundaries rather than treating every provisional letter as prose.
+      if (this.#policyMathCloser === ']') this.#exactLiveAnalysisDue = true;
       if (character === '$' && !this.#policyCharacterEscaped && (this.#policyStructureLtr > 0 || this.#policyStructureRtl > 0)) {
         this.#exactLiveAnalysisDue = true;
       }
-      if (this.#policyPreviousWasSlash && character === ')') {
+      if (this.#policyPreviousWasSlash && character === this.#policyMathCloser) {
         this.#discardTechnicalPolicyStructure();
       } else {
         this.#recordPolicyCharacter(character, 'structure');
@@ -1443,6 +1546,7 @@ export class BidiStream {
       if (/\s/u.test(character)) {
         this.#quotedCommandNestedArgumentPrefix = '';
         this.#quotedCommandNestedArgumentUrl = false;
+        this.#quotedCommandNestedArgumentHasSyntax = false;
         return true;
       }
       if (commandArgumentCharacter) {
@@ -1454,6 +1558,16 @@ export class BidiStream {
         }
         if (this.#quotedCommandNestedArgumentPrefix.length < 12) {
           this.#quotedCommandNestedArgumentPrefix += character;
+          // A nested command is provisional until its bounded first argument
+          // becomes recognizable (e.g. `go t` is prose evidence, `go test` is not).
+          this.#exactLiveAnalysisDue = true;
+        }
+        // Recognizable syntax can appear after the bounded verb/URL prefix.
+        // Reconcile once at that transition, not at every later character of a
+        // long stable path (which would repeatedly rescan the full paragraph).
+        if (!this.#quotedCommandNestedArgumentHasSyntax && /[.@/:\\=]/u.test(character)) {
+          this.#quotedCommandNestedArgumentHasSyntax = true;
+          this.#exactLiveAnalysisDue = true;
         }
         if (/^(?:https?|ftp):\/\//iu.test(this.#quotedCommandNestedArgumentPrefix)) {
           this.#quotedCommandNestedArgumentUrl = true;
@@ -1470,6 +1584,7 @@ export class BidiStream {
         this.#quotedCommandNestedCommand = true;
         this.#quotedCommandNestedArgumentPrefix = character;
         this.#quotedCommandNestedArgumentUrl = false;
+        this.#quotedCommandNestedArgumentHasSyntax = /[.@/:\\=]/u.test(character);
         this.#hadAdoptionEvidence = true;
         this.#exactLiveAnalysisDue = true;
         return true;
@@ -1663,6 +1778,7 @@ export class BidiStream {
     this.#quotedCommandNestedCommand = false;
     this.#quotedCommandNestedArgumentPrefix = '';
     this.#quotedCommandNestedArgumentUrl = false;
+    this.#quotedCommandNestedArgumentHasSyntax = false;
     this.#policyCommandInUnquotedArgument = false;
     this.#policyCommandAfterQuotedArgument = false;
     this.#policyCommandArgumentIsFlag = false;
@@ -1672,6 +1788,10 @@ export class BidiStream {
     this.#policyCommandTechnical = false;
     this.#policyCommandStarterLtr = 0;
     this.#policyCommandStarterRtl = 0;
+    this.#policyCommandExecutable = '';
+    this.#policyCommandPendingArgument = false;
+    this.#policyCommandPreventLock = false;
+    this.#policyCommandPriorFirstStrong = 'neutral';
   }
 }
 

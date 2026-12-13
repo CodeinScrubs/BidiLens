@@ -29,12 +29,24 @@ jobs:
       - run: pnpm run check
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run test:visual
+      - run: pnpm run react:ssr:check
       - run: pnpm run packages:types
       - run: pnpm run markdown-it:compat
       - run: pnpm run deps:audit
       - run: pnpm run release:check
       - run: pnpm run sbom
       - run: pnpm run sbom:check
+      - name: Enforce isolated performance regression budgets
+        id: performance-regressions
+        run: pnpm exec tsx scripts/benchmark.ts --regressions-only --output benchmarks/results/regressions.json
+      - name: Retain release preparation performance evidence
+        if: always() && steps.performance-regressions.outcome != 'skipped'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: isolated-performance-release-preparation
+          path: benchmarks/results/regressions.json
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: bidilens-release-preparation

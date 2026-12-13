@@ -3,8 +3,44 @@
 All notable changes to this project are recorded here. The complete package set
 is published under the public `@bidilens` npm scope.
 
-## Unreleased
+## 0.5.0 — 2026-12-03
 
+[Verified npm publication and package hashes](docs/releases/npm-0.5.0.md).
+
+- Preserve authored CR and CRLF in streamed React server HTML and hydrated
+  DOM using the opt-in `preserveCarriageReturns` prop. Keep existing markup
+  unchanged by default. Gate publication on the packed React 18/19
+  cross-browser tests without granting the preflight publishing credentials.
+- Preserve exact streamed paragraph separators, retry failed rich Markdown
+  finalization without discarding committed state, and use pinned Unicode 17
+  compact quantity boundaries in JavaScript.
+- Keep Markdown-It inline isolation when a host rule starts a nested render
+  on the same parser, even if the nested render throws and the host recovers.
+- Add six curated Persian/English corpus cases and a tenth before/after pair.
+  Verify per-cell direction independently of physical alignment and table
+  layout. These examples are not native-reader certification or adoption proof.
+- Reject empty CLI corpora, deduplicate repeated audit files, and restore
+  DOM-owned isolates when inline isolation is turned off.
+
+- Preserve host stylesheet and inherited physical alignment in React/Vue,
+  including React messages with independently directed streamed paragraphs;
+  remove alignment overrides from the optional DOM helper stylesheet.
+- Exclude unrendered DOM metadata from direction and inline-isolation evidence
+  without deleting or rewriting its source; retain authored CSS visibility overrides.
+- Replace .NET email/relative-path greedy recognizers with bounded scanners and
+  retain trailing combining marks inside technical display isolates.
+- Restore current inherited/style direction and alignment on WPF TextBlock and
+  TextBox after parent changes; refresh dynamic-resource baselines on controls
+  and paragraphs while preserving local bindings and shareable resource expressions.
+- Defer UIKit editable apply/restore mutations while marked-text composition is
+  active; keep managed state for an explicit retry after composition ends.
+- Replace coverage-sensitive performance assertions with deterministic work
+  counters and separate unchanged latency budgets in isolated PR/release checks.
+- Add a reproducible [problem gallery](docs/problem-gallery/README.md) with real
+  browser before/after captures and original encountered screenshots; record
+  [production gaps and alternatives](docs/PRODUCTION_READINESS.md).
+- Patch development-toolchain advisory overrides for `fast-uri`, `undici`,
+  `brace-expansion`, and `devalue`; keep published artifact status separate from source fixes.
 - Keep compact currency amounts and hyphen/en-dash numeric ranges together,
   exclude surrounding quotes from paths, and distinguish dollar math from
   prices/escaped delimiters in TypeScript, Kotlin, Swift, C#, and Rust.
@@ -35,7 +71,8 @@ is published under the public `@bidilens` npm scope.
 - Make Compose `BidiText` selection-safe by default; add `BidiSelectableText`
   for isolated read-only display with native source-offset selection/copy.
   Explicit isolated `BidiText` is display-only. See `android/README.md`.
-- Update npm security support to `0.4.x` and check it against the manifest.
+- Move security support to the npm `0.5.x` line once publication has
+  been independently verified.
 - Exclude generated Playwright trace reports from source linting. See the
   [hardening verification record](docs/AUDIT_HARDENING.md) for checks and limits.
 

@@ -67,11 +67,15 @@ function assignRange(classes: Uint8Array, range: string, bidiClass: string): voi
 
 interface GeneralCategoryData {
   letters: Uint8Array;
+  numbers: Uint8Array;
+  currencySymbols: Uint8Array;
   combiningMarks: Uint8Array;
 }
 
 function parseDerivedGeneralCategory(source: string): GeneralCategoryData {
   const letters = new Uint8Array(0x110000);
+  const numbers = new Uint8Array(0x110000);
+  const currencySymbols = new Uint8Array(0x110000);
   const combiningMarks = new Uint8Array(0x110000);
   for (const line of source.split(/\r?\n/u)) {
     const data = line.split('#', 1)[0]?.trim();
@@ -82,11 +86,15 @@ function parseDerivedGeneralCategory(source: string): GeneralCategoryData {
     const category = match[2];
     if (category?.startsWith('L')) {
       letters.fill(1, start, end + 1);
+    } else if (category?.startsWith('N')) {
+      numbers.fill(1, start, end + 1);
+    } else if (category === 'Sc') {
+      currencySymbols.fill(1, start, end + 1);
     } else if (category === 'Mn' || category === 'Mc' || category === 'Me') {
       combiningMarks.fill(1, start, end + 1);
     }
   }
-  return { letters, combiningMarks };
+  return { letters, numbers, currencySymbols, combiningMarks };
 }
 
 function parseDerivedBidiClass(source: string): Uint8Array {
@@ -160,6 +168,8 @@ interface GeneratedRanges {
   rtl: Array<readonly [number, number]>;
   nonStrong: Array<readonly [number, number]>;
   naturalLetters: Array<readonly [number, number]>;
+  numbers: Array<readonly [number, number]>;
+  currencySymbols: Array<readonly [number, number]>;
   combiningMarks: Array<readonly [number, number]>;
 }
 
@@ -170,6 +180,8 @@ function collectGeneratedRanges(bidiSource: string, generalCategorySource: strin
     rtl: collectRanges(classes, (value) => value === CLASS.R || value === CLASS.AL),
     nonStrong: collectRanges(classes, (value) => value === CLASS.OTHER),
     naturalLetters: collectRanges(generalCategory.letters, (value) => value === 1),
+    numbers: collectRanges(generalCategory.numbers, (value) => value === 1),
+    currencySymbols: collectRanges(generalCategory.currencySymbols, (value) => value === 1),
     combiningMarks: collectRanges(generalCategory.combiningMarks, (value) => value === 1)
   };
 }
@@ -192,6 +204,10 @@ ${renderRanges('RTL_BIDI_RANGES', ranges.rtl)}
 ${renderRanges('NON_STRONG_BIDI_RANGES', ranges.nonStrong)}
 
 ${renderRanges('NATURAL_LETTER_RANGES', ranges.naturalLetters)}
+
+${renderRanges('NUMBER_CATEGORY_RANGES', ranges.numbers)}
+
+${renderRanges('CURRENCY_SYMBOL_RANGES', ranges.currencySymbols)}
 
 ${renderRanges('COMBINING_MARK_RANGES', ranges.combiningMarks)}
 `;
@@ -346,6 +362,8 @@ async function main(): Promise<void> {
   assertRangeDeltaRoundTrip('RTL bidi', ranges.rtl);
   assertRangeDeltaRoundTrip('non-strong bidi', ranges.nonStrong);
   assertRangeDeltaRoundTrip('natural-letter', ranges.naturalLetters);
+  assertRangeDeltaRoundTrip('number', ranges.numbers);
+  assertRangeDeltaRoundTrip('currency-symbol', ranges.currencySymbols);
   assertRangeDeltaRoundTrip('combining-mark', ranges.combiningMarks);
   const generated = generateTypeScript(ranges);
   const androidGenerated = generateKotlin(ranges);

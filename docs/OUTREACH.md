@@ -1,6 +1,6 @@
 # Maintainer outreach kit
 
-BidiLens web `0.4.0` and signed Android `0.1.2` are published for source review
+BidiLens web `0.5.0` and signed Android `0.1.2` are published for source review
 and bounded pilots. Android has emulator and public-consumer evidence;
 physical-device/OEM/IME/TalkBack and production validation remain pending.
 Neither availability is evidence of adoption. Contact maintainers with one
@@ -33,10 +33,15 @@ author/user direction should take priority.
 The repository includes Unicode 17-derived classification, per-block direction,
 semantic isolation, streaming reconciliation, bidi-control auditing, adapters
 for major web renderers, native Kotlin/Views/Compose modules, compiler-tested
-SwiftUI/UIKit and .NET/WPF adapters, 932 direction fixtures, three-browser
+SwiftUI/UIKit and .NET/WPF adapters, 947 direction fixtures, three-browser
 tests, and Android/iOS simulator tests. Twelve public npm packages include provenance;
 three signed Maven Central modules, source-only Apple/Windows/Rust distribution, and
 missing external validation are documented explicitly.
+
+The [mobile rendering packet](MIXED_DIRECTION_ENGINEERING_BRIEF.md) and
+[problem gallery](problem-gallery/README.md) illustrate cases for a bounded
+pilot. The [npm report](releases/npm-0.5.0.md) identifies the shipped web
+source separately from native and downstream validation.
 
 Would you be open to reviewing a small, reversible pilot in [specific renderer
 or component]? I can provide a focused integration patch and host-specific
@@ -49,7 +54,7 @@ Thank you,
 
 - Problem and quick start: [README](../README.md)
 - Published packages: [`@bidilens` on npm](https://www.npmjs.com/org/bidilens)
-- Versioned web release: [`v0.4.0` on GitHub](https://github.com/CodeinScrubs/BidiLens/releases/tag/v0.4.0)
+- Versioned web release: [verified npm `0.5.0`](releases/npm-0.5.0.md)
 - Versioned Android release: [`android-v0.1.2` on GitHub](https://github.com/CodeinScrubs/BidiLens/releases/tag/android-v0.1.2)
 - Native Android integration: [Android guide](../android/README.md)
 - Apple integration: [SwiftUI/UIKit guide](../apple/README.md)
@@ -72,7 +77,7 @@ pnpm run test:visual
 pnpm run release:check
 ```
 
-For an initial web review, install `@bidilens/core@0.4.0`; for Android, use one
+For an initial web review, install `@bidilens/core@0.5.0`; for Android, use one
 exact `io.github.codeinscrubs.bidilens:*:0.1.2` coordinate. Ask for confirmation
 of the host bug, feedback on the API boundary, or permission to prepare a small
 draft pull request. Do not claim universal rendering, zero defects,
@@ -86,10 +91,9 @@ build/runtime floor before proposing a dependency. There is no Python or Dart
 package and no published NuGet or Swift registry artifact. A shared-corpus or
 host-native contribution may be preferable to installing BidiLens.
 
-The immutable `v0.4.0` release includes 932 direction fixtures. Later audit-branch
-repairs and its expanded corpus are not part of npm `0.4.0` or Android `0.1.2`.
-Link versioned source when making release claims; do not advertise unreleased
-fixes as available in the registries.
+The September messages describe the 932 fixtures in web `0.4.0`.
+For current web claims, use the [verified npm 0.5.0 report](releases/npm-0.5.0.md).
+Check Android evidence against its own release before citing a web repair.
 
 ## Pilot scope
 

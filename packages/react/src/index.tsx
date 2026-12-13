@@ -1,6 +1,5 @@
 import {
   createBidiStream,
-  DEFAULT_PARAGRAPH_SEPARATOR_SOURCE,
   detectDirection,
   needsBidiIntervention,
   planInlineIsolation,
@@ -27,6 +26,33 @@ import {
 } from 'react';
 
 const useIsomorphicLayoutEffect = typeof globalThis.window === 'undefined' ? useEffect : useLayoutEffect;
+const carriageReturnHtml = { __html: '&#13;' } as const;
+const carriageReturnStyle = { display: 'contents' } as const;
+
+function renderSourceText(text: string, preserveCarriageReturns: boolean): ReactNode {
+  if (!preserveCarriageReturns || !text.includes('\r')) return text;
+  const fragments = text.split('\r');
+  const children: ReactNode[] = [];
+  fragments.forEach((fragment, index) => {
+    if (index !== 0) {
+      // HTML input preprocessing turns literal CR into LF before React runs.
+      // Serialize only this compile-time constant on the server. The browser
+      // hydrates the identical span + text node as ordinary React children,
+      // so it never needs an HTML sink or a Trusted Types policy.
+      const content = typeof globalThis.document === 'undefined'
+        ? { dangerouslySetInnerHTML: carriageReturnHtml }
+        : { children: '\r' };
+      children.push(createElement('span', {
+        key: index,
+        style: carriageReturnStyle,
+        'data-bidilens-cr': '',
+        ...content
+      }));
+    }
+    if (fragment) children.push(fragment);
+  });
+  return children;
+}
 
 export interface UseBidiDirectionOptions extends DetectionOptions {
   fallback?: Direction;
@@ -68,14 +94,15 @@ function renderIsolatedText(
   text: string,
   direction: Exclude<Direction, 'neutral'>,
   intervention: BidiInterventionMode,
-  technicalIdentifiers: readonly string[] | undefined
+  technicalIdentifiers: readonly string[] | undefined,
+  preserveCarriageReturns: boolean
 ): ReactNode {
   const isolations = planInlineIsolation(text, direction, { intervention, technicalIdentifiers });
-  if (!isolations.length) return text;
+  if (!isolations.length) return renderSourceText(text, preserveCarriageReturns);
   const children: ReactNode[] = [];
   let cursor = 0;
   isolations.forEach((isolation, index) => {
-    if (cursor < isolation.start) children.push(text.slice(cursor, isolation.start));
+    if (cursor < isolation.start) children.push(renderSourceText(text.slice(cursor, isolation.start), preserveCarriageReturns));
     const tag = isolation.kind === 'code' ? 'code' : 'bdi';
     children.push(createElement(tag, {
       key: `${isolation.start}-${isolation.end}-${index}`,
@@ -83,10 +110,10 @@ function renderIsolatedText(
       'data-bidilens-isolate': '',
       'data-bidilens-kind': isolation.kind,
       ...(isolation.kind === 'code' ? { 'data-bidilens-code': '' } : {})
-    }, isolation.text));
+    }, renderSourceText(isolation.text, preserveCarriageReturns)));
     cursor = isolation.end;
   });
-  if (cursor < text.length) children.push(text.slice(cursor));
+  if (cursor < text.length) children.push(renderSourceText(text.slice(cursor), preserveCarriageReturns));
   return children;
 }
 
@@ -97,6 +124,8 @@ export interface BidiTextProps extends HTMLAttributes<HTMLElement>, UseBidiDirec
   isolate?: boolean;
   /** `auto` leaves ordinary LTR content observably untouched. */
   intervention?: BidiInterventionMode;
+  /** Opt in to retaining CR in server-rendered plain text, even before hydration. */
+  preserveCarriageReturns?: boolean;
 }
 
 export const BidiText = forwardRef<HTMLElement, PropsWithChildren<BidiTextProps>>(function BidiText(
@@ -114,6 +143,7 @@ export const BidiText = forwardRef<HTMLElement, PropsWithChildren<BidiTextProps>
     majorityThreshold,
     technicalIdentifiers,
     intervention = 'auto',
+    preserveCarriageReturns = false,
     style,
     ...rest
   },
@@ -134,12 +164,14 @@ export const BidiText = forwardRef<HTMLElement, PropsWithChildren<BidiTextProps>
     || isolate
     || direction === 'rtl'
     || needsBidiIntervention(content, { intervention, inheritedDirection });
-  const renderedContent = intervene && typeof (children ?? text) === 'string' && direction !== 'neutral'
-    ? renderIsolatedText(String(children ?? text), direction, intervention, technicalIdentifiers)
-    : children ?? text;
+  const contentToRender = children ?? text;
+  const renderedContent = typeof contentToRender === 'string'
+    ? intervene && direction !== 'neutral'
+      ? renderIsolatedText(contentToRender, direction, intervention, technicalIdentifiers, preserveCarriageReturns)
+      : renderSourceText(contentToRender, preserveCarriageReturns)
+    : contentToRender;
   const mergedStyle: CSSProperties | undefined = intervene
     ? {
-        textAlign: 'start',
         ...(isolate ? { unicodeBidi: 'isolate' as const } : {}),
         ...style
       }
@@ -233,6 +265,15 @@ export function useBidiStream(
   options: BidiStreamOptions = {},
   completed = false
 ): UseBidiStreamResult {
+  const { snapshot, reset, finish } = useStreamLayout(text, options, completed);
+  return { snapshot, reset, finish };
+}
+
+function streamLayout(stream: ReturnType<typeof createBidiStream>, snapshot: BidiStreamSnapshot) {
+  return { snapshot, paragraphStarts: stream.getParagraphSourceStarts() };
+}
+
+function useStreamLayout(text: string, options: BidiStreamOptions = {}, completed = false) {
   const optionsKey = bidiStreamOptionsKey(options);
   const stateRef = useRef<{
     stream: ReturnType<typeof createBidiStream>;
@@ -253,7 +294,10 @@ export function useBidiStream(
       completed
     };
   }
-  const [snapshot, setSnapshot] = useState(() => stateRef.current!.snapshot);
+  const [layout, setLayout] = useState(() => {
+    const state = stateRef.current!;
+    return streamLayout(state.stream, state.snapshot);
+  });
 
   useIsomorphicLayoutEffect(() => {
     const state = stateRef.current!;
@@ -262,7 +306,7 @@ export function useBidiStream(
       let next = text ? stream.push(text) : stream.snapshot();
       if (completed) next = stream.finish();
       stateRef.current = { stream, previousText: text, optionsKey, snapshot: next, completed };
-      setSnapshot(next);
+      setLayout(streamLayout(stream, next));
       return;
     }
     const previous = state.previousText;
@@ -278,25 +322,27 @@ export function useBidiStream(
     }
     if (completed && !state.completed) next = state.stream.finish();
     state.completed = completed;
-    state.snapshot = next;
-    setSnapshot(next);
+    if (next !== state.snapshot) {
+      state.snapshot = next;
+      setLayout(streamLayout(state.stream, next));
+    }
   }, [text, optionsKey, completed]);
 
   return {
-    snapshot,
+    ...layout,
     reset: () => {
       const state = stateRef.current!;
       state.previousText = '';
       state.completed = false;
       state.snapshot = state.stream.reset();
-      setSnapshot(state.snapshot);
+      setLayout(streamLayout(state.stream, state.snapshot));
     },
     finish: () => {
       const state = stateRef.current!;
       if (state.snapshot.finished) return;
       state.completed = true;
       state.snapshot = state.stream.finish();
-      setSnapshot(state.snapshot);
+      setLayout(streamLayout(state.stream, state.snapshot));
     }
   };
 }
@@ -307,52 +353,15 @@ export interface StreamingBidiMessageProps extends Omit<BidiMessageProps, 'text'
   completed?: boolean;
 }
 
-function streamParagraphParts(
-  text: string,
-  customSeparator?: RegExp,
-  paragraphBoundary?: BidiStreamOptions['paragraphBoundary']
-): Array<{ text: string; separator: string }> {
-  const separator = paragraphBoundary === 'markdown'
-    ? /(?:\r\n|\r|\n)[ \t]*(?:\r\n|\r|\n)/gu
-    : customSeparator
-    ? new RegExp(
-        customSeparator.source,
-        customSeparator.flags.replaceAll('y', '').includes('g')
-          ? customSeparator.flags.replaceAll('y', '')
-          : `${customSeparator.flags.replaceAll('y', '')}g`
-      )
-    : new RegExp(DEFAULT_PARAGRAPH_SEPARATOR_SOURCE, 'gu');
-  const parts: Array<{ text: string; separator: string }> = [];
-  let start = 0;
-  let match: RegExpExecArray | null;
-  while ((match = separator.exec(text)) !== null) {
-    parts.push({ text: text.slice(start, match.index), separator: match[0] });
-    start = match.index + match[0].length;
-    if (match[0].length === 0) {
-      const codePoint = text.codePointAt(separator.lastIndex);
-      const unicodeSets = (separator as RegExp & { readonly unicodeSets?: boolean }).unicodeSets === true;
-      separator.lastIndex += (separator.unicode || unicodeSets) && codePoint !== undefined && codePoint > 0xffff ? 2 : 1;
-    }
-  }
-  parts.push({ text: text.slice(start), separator: '' });
-  return parts;
-}
-
 export const StreamingBidiMessage = forwardRef<HTMLElement, StreamingBidiMessageProps>(function StreamingBidiMessage(
-  { text, streamOptions, completed = false, children, ...props },
+  { text, streamOptions, completed = false, children, preserveCarriageReturns = false, ...props },
   ref
 ) {
-  const { snapshot } = useBidiStream(text, streamOptions, completed);
+  const { snapshot, paragraphStarts } = useStreamLayout(text, streamOptions, completed);
   const paragraphDirections = new Set(snapshot.paragraphs
     .filter((paragraph) => paragraph.text.length > 0)
     .map((paragraph) => paragraph.direction));
-  const paragraphParts = streamParagraphParts(
-    snapshot.text,
-    streamOptions?.paragraphSeparator,
-    streamOptions?.paragraphBoundary
-  );
-  const canRenderParagraphs = (children === undefined || children === snapshot.text)
-    && paragraphParts.length === snapshot.paragraphs.length;
+  const canRenderParagraphs = children === undefined || children === snapshot.text;
   if (canRenderParagraphs && snapshot.paragraphs.length > 1 && paragraphDirections.size > 1) {
     const {
       as = 'article',
@@ -375,7 +384,7 @@ export const StreamingBidiMessage = forwardRef<HTMLElement, StreamingBidiMessage
     if (majorityThreshold !== undefined) childOptions.majorityThreshold = majorityThreshold;
     if (technicalIdentifiers !== undefined) childOptions.technicalIdentifiers = technicalIdentifiers;
     if (intervention !== undefined) childOptions.intervention = intervention;
-    return createElement(as, { ...outerProps, ref }, snapshot.paragraphs.map((paragraph) => (
+    const blocks = snapshot.paragraphs.map((paragraph) => (
       <Fragment key={paragraph.index}>
         <BidiMessage
           {...childOptions}
@@ -383,10 +392,16 @@ export const StreamingBidiMessage = forwardRef<HTMLElement, StreamingBidiMessage
           forceDirection={paragraph.direction}
           style={{ display: 'block', whiteSpace: 'pre-wrap' }}
           text={paragraph.text}
+          preserveCarriageReturns={preserveCarriageReturns}
         />
-        {paragraphParts[paragraph.index]!.separator}
+        {renderSourceText(snapshot.text.slice(
+          paragraphStarts[paragraph.index]! + paragraph.text.length,
+          paragraphStarts[paragraph.index + 1]
+        ), preserveCarriageReturns)}
       </Fragment>
-    )));
+    ));
+    return createElement(as, { ...outerProps, ref },
+      renderSourceText(snapshot.text.slice(0, paragraphStarts[0]), preserveCarriageReturns), blocks);
   }
   const streamNeedsIntervention = snapshot.direction === 'rtl'
     || needsBidiIntervention(text, {
@@ -402,6 +417,7 @@ export const StreamingBidiMessage = forwardRef<HTMLElement, StreamingBidiMessage
       {...streamDirectionProps}
       ref={ref}
       text={text}
+      preserveCarriageReturns={preserveCarriageReturns}
     >
       {children ?? text}
     </BidiMessage>

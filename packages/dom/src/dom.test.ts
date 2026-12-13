@@ -10,6 +10,196 @@ import {
 } from './index.js';
 
 describe('DOM adapter', () => {
+  it.each([
+    '<span hidden>Very lengthy English prose about invisible application metadata and identifiers</span>',
+    '<span style="display:none">Very lengthy English prose about invisible application metadata and identifiers</span>',
+    '<span style="display:inline-block;content-visibility:hidden">Very lengthy English prose about invisible application metadata and identifiers</span>',
+    '<script type="application/json">{"description":"Very lengthy English prose about invisible application metadata"}</script>',
+    '<style>.metadata { content: "Very lengthy English prose about invisible application metadata"; }</style>',
+    '<template>Very lengthy English prose about invisible application metadata</template>'
+  ])('ignores unrendered direction evidence and keeps its subtree intact: %s', (metadata) => {
+    document.body.innerHTML = `<main><p>سلام React دنیا ${metadata}</p></main>`;
+    const root = document.querySelector('main')!;
+    const paragraph = root.querySelector('p')!;
+    const unrendered = paragraph.lastElementChild!;
+    const markup = unrendered.outerHTML;
+    const children = [...unrendered.childNodes];
+    const source = paragraph.textContent;
+    applyBidi(root);
+    expect(paragraph.dir).toBe('rtl');
+    expect(paragraph.querySelector('bdi')?.textContent).toBe('React');
+    expect(unrendered.outerHTML).toBe(markup);
+    expect([...unrendered.childNodes]).toEqual(children);
+    expect(paragraph.textContent).toBe(source);
+    restoreBidi(root);
+    expect(paragraph.textContent).toBe(source);
+    expect(unrendered.outerHTML).toBe(markup);
+  });
+
+  it('does not isolate RTL text inside an unrendered child of visible English prose', () => {
+    document.body.innerHTML = '<main><p>Hello world. <span hidden>سلام دنیا</span></p></main>';
+    const root = document.querySelector('main')!;
+    const hidden = root.querySelector('[hidden]')!;
+    const children = [...hidden.childNodes];
+    applyBidi(root);
+    expect(hidden.querySelector('bdi')).toBeNull();
+    expect([...hidden.childNodes]).toEqual(children);
+  });
+
+  it('counts a hidden-attributed subtree when authored CSS actually displays it', () => {
+    document.head.innerHTML = '<style>.force-display { display: inline !important; }</style>';
+    document.body.innerHTML = '<main><p>سلام دنیا <span hidden class="force-display">Many ordinary English words describe a very long visible paragraph.</span></p></main>';
+    const root = document.querySelector('main')!;
+    const paragraph = root.querySelector('p')!;
+    expect(getComputedStyle(root.querySelector('span')!).display).toBe('inline');
+    applyBidi(root);
+    expect(paragraph.dir).toBe('ltr');
+    expect(paragraph.querySelector('bdi[dir="rtl"]')?.textContent).toBe('سلام دنیا');
+  });
+
+  it.each(['inline', 'inline list-item'])('counts %s content when content-visibility containment does not apply', (display) => {
+    document.body.innerHTML = `<main><p>سلام دنیا <span style="display:${display};content-visibility:hidden">Many ordinary English words describe a very long visible paragraph.</span></p></main>`;
+    const root = document.querySelector('main')!;
+    applyBidi(root);
+    expect(root.querySelector('p')!.dir).toBe('ltr');
+    expect(root.querySelector('bdi[dir="rtl"]')?.textContent).toBe('سلام دنیا');
+  });
+
+  it('keeps candidates below hidden ancestors untouched', () => {
+    document.body.innerHTML = '<main><section hidden><p>سلام React دنیا</p><code>سلام</code></section></main>';
+    const root = document.querySelector('main')!;
+    const original = root.innerHTML;
+    applyBidi(root);
+    expect(root.innerHTML).toBe(original);
+  });
+
+  it('keeps an owned wrapper stable when a host adds absent metadata', () => {
+    document.body.innerHTML = '<main><p>سلام React دنیا</p></main>';
+    const root = document.querySelector('main')!;
+    applyBidi(root);
+    const oldWrapper = root.querySelector('bdi')!;
+    const hidden = document.createElement('span');
+    hidden.hidden = true;
+    hidden.textContent = 'Long hidden English prose should not make nested generated wrappers';
+    oldWrapper.append(hidden);
+    const source = root.textContent;
+    applyBidi(root);
+    expect(oldWrapper.isConnected).toBe(true);
+    expect(root.querySelector('bdi bdi')).toBeNull();
+    expect(root.querySelector('bdi')?.textContent).toBe(`React${hidden.textContent}`);
+    const wrapper = root.querySelector('bdi');
+    expect(applyBidi(root).isolated).toBe(0);
+    expect(root.querySelector('bdi')).toBe(wrapper);
+    expect(root.textContent).toBe(source);
+    expect(hidden.parentElement).toBe(oldWrapper);
+  });
+
+  it.each(['<span hidden>metadata</span>', '<span style="display:none">metadata</span>',
+    '<span hidden><bdi dir="rtl">metadata</bdi><code>code</code></span>',
+    '<script type="application/json">{"value":"metadata"}</script>'])(
+    'keeps a visually continuous token together across absent metadata: %s', (metadata) => {
+      document.body.innerHTML = `<main><p>سلام https://example${metadata}.com/path پایان</p></main>`;
+      const root = document.querySelector('main')!;
+      const absent = root.querySelector('span,script')!;
+      const source = root.textContent;
+      applyBidi(root);
+      expect(root.querySelectorAll('bdi[data-bidilens-isolate]')).toHaveLength(1);
+      const wrapper = root.querySelector('bdi[data-bidilens-isolate]')!;
+      expect(wrapper.contains(absent)).toBe(true);
+      expect(wrapper.textContent).toBe(`https://example${absent.textContent}.com/path`);
+      expect(applyBidi(root).isolated).toBe(0);
+      expect(root.querySelector('bdi[data-bidilens-isolate]')).toBe(wrapper);
+      expect(root.textContent).toBe(source);
+      restoreBidi(root);
+      expect(root.querySelector('span,script')).toBe(absent);
+      expect(root.textContent).toBe(source);
+    });
+
+  it('refreshes direction and isolation after an explicit flush reveals prose', () => {
+    document.body.innerHTML = '<main><p>سلام دنیا <span hidden>Many ordinary English words describe a very long visible paragraph.</span></p></main>';
+    const root = document.querySelector('main')!;
+    const paragraph = root.querySelector('p')!;
+    const span = root.querySelector('span')!;
+    const watcher = observeBidi(root as HTMLElement);
+    expect(paragraph.dir).toBe('rtl');
+    span.removeAttribute('hidden');
+    watcher.flush();
+    watcher.disconnect();
+    expect(paragraph.dir).toBe('ltr');
+    expect(paragraph.querySelector('bdi[dir="rtl"]')?.textContent).toBe('سلام دنیا');
+  });
+
+  it.each(['سلام CN <strong>IX</strong> پایان', 'لینک https://<strong>example</strong>.com را باز کنید.', 'سلام <strong>hello</strong> world پایان'])(
+    'isolates complete inline phrases across formatting: %s', (html) => {
+      document.body.innerHTML = `<main><p>${html}</p></main>`;
+      const root = document.querySelector('main')!;
+      const paragraph = root.querySelector('p')!;
+      const strong = root.querySelector('strong')!;
+      const source = paragraph.textContent;
+      let clicked = 0;
+      strong.addEventListener('click', () => clicked += 1);
+      applyBidi(root, { strategy: 'rtl' });
+      expect(root.querySelectorAll('bdi')).toHaveLength(1);
+      expect(root.querySelector('bdi strong')).toBe(strong);
+      expect(root.querySelector('bdi')?.textContent).toMatch(/^(?:CN IX|https:\/\/example.com|hello world)$/u);
+      expect(paragraph.textContent).toBe(source);
+      const wrapper = root.querySelector('bdi');
+      applyBidi(root, { strategy: 'rtl' });
+      expect(root.querySelector('bdi')).toBe(wrapper);
+      strong.dispatchEvent(new Event('click'));
+      expect(clicked).toBe(1);
+      restoreBidi(root);
+      expect(root.querySelector('strong')).toBe(strong);
+      expect(paragraph.textContent).toBe(source);
+    });
+
+  it('omits an entire unrepresentable cross-format run instead of splitting or cloning formatting', () => {
+    document.body.innerHTML = '<main><p>قبل <strong>سلام https://</strong>example.com بعد</p></main>';
+    const root = document.querySelector('main')!;
+    const strong = root.querySelector('strong');
+    applyBidi(root);
+    expect(root.querySelector('strong')).toBe(strong);
+    expect(root.querySelectorAll('bdi')).toHaveLength(0);
+  });
+
+  it('keeps representable wrappers stable when another run cannot be represented', () => {
+    document.body.innerHTML = '<main><p>سلام <strong>سلام https://</strong>example.com و React دنیا.</p></main>';
+    const root = document.querySelector('main')!;
+    applyBidi(root);
+    const wrapper = root.querySelector('bdi')!;
+    expect(wrapper.textContent).toBe('React');
+    expect(applyBidi(root).isolated).toBe(0);
+    expect(root.querySelector('bdi')).toBe(wrapper);
+  });
+
+  it('retires owned wrappers enriched with newly authored direction boundaries', () => {
+    document.body.innerHTML = '<main><p>سلام React دنیا.</p></main>';
+    const root = document.querySelector('main')!;
+    applyBidi(root);
+    const wrapper = root.querySelector('bdi')!;
+    const authored = document.createElement('bdi');
+    authored.dir = 'rtl';
+    authored.textContent = 'جدید';
+    wrapper.append(authored);
+    applyBidi(root);
+    expect(wrapper.isConnected).toBe(false);
+    expect(authored.parentElement?.tagName).toBe('P');
+    const generated = root.querySelector('[data-bidilens-dom-generated]');
+    expect(generated?.querySelector('bdi')).toBeNull();
+    expect(applyBidi(root).isolated).toBe(0);
+  });
+
+  it('re-reads authored stylesheet direction after a class change on an owned element', () => {
+    document.body.innerHTML = '<style>.rtl-host { direction: rtl; } .ltr-host { direction: ltr; }</style><main><p class="rtl-host">Hello world!</p></main>';
+    const root = document.querySelector('main')!;
+    const paragraph = root.querySelector('p')!;
+    applyBidi(root);
+    expect(paragraph.hasAttribute('data-bidilens-block')).toBe(true);
+    paragraph.className = 'ltr-host';
+    applyBidi(root);
+    expect(paragraph.hasAttribute('data-bidilens-block')).toBe(false);
+    expect(paragraph.hasAttribute('dir')).toBe(false);
+  });
   it.each(['element', 'document', 'fragment'] as const)(
     'restoration without owned changes is a text-node no-op for a %s root', (kind) => {
       const doc = document.implementation.createHTMLDocument('no-op');
@@ -294,7 +484,7 @@ describe('DOM adapter', () => {
     expect(first.textContent).not.toContain('unicode-bidi: plaintext');
     expect(first.textContent).toContain('unicode-bidi: isolate');
     expect(first.textContent).toContain('[data-bidilens-code]');
-    expect(first.textContent).toContain(':where([data-bidilens-block])');
+    expect(first.textContent).not.toContain('text-align:');
   });
 
   it('keeps direction correction independent from authored physical-left alignment', () => {
@@ -496,6 +686,49 @@ describe('DOM adapter', () => {
     expect(candidate.getAttribute('data-custom-bidi')).toBe('');
     expect(root.dir).toBe('ltr');
     expect(candidate.dir).toBe('rtl');
+  });
+
+  it('removes owned inline isolation on opt-out without changing authored nodes or selection', () => {
+    document.body.innerHTML = '<p id="message" style="text-align:left">سلام React دنیا <bdi id="authored" dir="ltr">API</bdi></p>';
+    const message = document.querySelector<HTMLElement>('#message')!;
+    const authored = document.querySelector('#authored');
+    const source = message.textContent;
+    applyBidi(message, { includeRoot: true });
+    const generated = message.querySelector('bdi[data-bidilens-isolate]')!;
+    const range = document.createRange();
+    range.selectNodeContents(generated);
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const selected = selection.toString();
+    expect(selected).toContain('React');
+    expect(applyBidi(message, { includeRoot: true, isolateInline: false }).isolated).toBe(0);
+    expect(message.querySelectorAll('bdi')).toHaveLength(1);
+    expect(message.querySelector('bdi')).toBe(authored);
+    expect(message.textContent).toBe(source);
+    expect(selection.toString()).toBe(selected);
+    expect(message.dir).toBe('rtl');
+    expect(message.style.textAlign).toBe('left');
+    selection.removeAllRanges();
+    restoreBidi(message, { includeRoot: true });
+    expect(message.hasAttribute('dir')).toBe(false);
+    expect(message.querySelector('bdi')).toBe(authored);
+  });
+
+  it('handles standalone code only when root inclusion is requested', () => {
+    document.body.innerHTML = '<code id="source" style="text-align:right">سلام npm run dev</code>';
+    const code = document.querySelector<HTMLElement>('#source')!;
+    const source = code.textContent;
+    const original = code.outerHTML;
+    applyBidi(code);
+    expect(code.outerHTML).toBe(original);
+    applyBidi(code, { includeRoot: true, blockSelector: 'code' });
+    expect(code.hasAttribute('data-bidilens-code')).toBe(true);
+    expect(code.dir).toBe('ltr');
+    expect(code.style.textAlign).toBe('right');
+    expect(code.textContent).toBe(source);
+    expect(restoreBidi(code, { includeRoot: true })).toBe(1);
+    expect(code.outerHTML).toBe(original);
   });
 
   it('uses the caller code selector when excluding technical content from direction evidence', () => {

@@ -6,9 +6,13 @@
 
 **Last code-PR audit:** 2026-09-06; **last publication audit:** 2026-09-02
 
-**Latest targeted outreach/publication refresh:** 2026-09-27. Historical tables
-retain their original evidence dates; the dated sections below record later
-changes, not a fresh audit of every previously contacted project.
+**Targeted follow-ups** on September 27 and October 2 retain their original
+evidence dates. The September introductions refer to web `0.4.0`.
+
+On 2026-12-13, GitHub showed [awesome-i18n #59](https://github.com/oh-jon-paul/awesome-i18n/pull/59)
+merged on September 17. [Chatbox #3865](https://github.com/chatboxai/chatbox/pull/3865)
+and [Hermes #72508](https://github.com/NousResearch/hermes-agent/pull/72508)
+were still open. These checks cover PR status only. No new messages were sent.
 
 This log records public requests for review and bounded organizational
 role-address outreach. Public routes are independently link-verifiable; email
@@ -513,3 +517,30 @@ The next useful result is an invited, host-specific fixture contribution or
 bounded pilot, not a larger message count. Keep direction separate from physical
 alignment, preserve author intent and logical source, and retain native-language,
 security, accessibility and host-runtime review gates.
+
+## 2026-10-02: mobile rendering evidence and focused OpenAI follow-up
+
+- **OpenAI Codex app:** added one substantive
+  [follow-up to issue #21563](https://github.com/openai/codex/issues/21563#issuecomment-5947996822)
+  after checking the open issue and all existing comments. It adds independent
+  paragraph/formula bases, physical-left alignment, additive LTR phrase and
+  complete query-literal cases, plus the explicit author-intent limit of
+  character-majority inference. The comment links commit-pinned fixtures and
+  was read back after posting. It offers reusable native regression material,
+  not a dependency demand, application-file patch or claim of Codex reproduction.
+- **ChatGPT:** a separate
+  [support report draft](MIXED_DIRECTION_ENGINEERING_BRIEF.md) is prepared.
+  The official support page/chat is open, but the user is not logged in there
+  and exact copied source, device/OS/app versions and capture time are pending.
+  No ChatGPT support ticket, escalation, attachment upload or maintainer reply
+  is claimed. The Codex issue is not a substitute for that report.
+- **Evidence:** nine controlled before/after gallery pairs now include three
+  390 px mobile reconstructions. Five new original captures remain private in
+  the local gallery inbox; they were not published or uploaded to third parties.
+  Fresh local browser checks passed 90/90; hosted CI passed 20/20 jobs on runtime
+  revision `967201d`. Fixtures and tests do not establish proprietary deployment.
+
+This is a verified public submission, not OpenAI review, acceptance, endorsement,
+adoption or evidence of new stars. No duplicate promotional issue or bulk email
+was sent. Follow up on an actual response or a materially new result, respecting
+the cadence above.

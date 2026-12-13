@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { lstat, readFile, readdir, writeFile } from 'node:fs/promises';
+import { lstat, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { basename, extname, isAbsolute, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -76,12 +76,16 @@ function line(writer: (value: string) => void, value = ''): void {
 }
 
 async function collectFiles(inputs: string[], cwd: string): Promise<string[]> {
-  const files: string[] = [];
+  const files = new Map<string, string>();
+  const directories = new Set<string>();
   async function visitPath(input: string, explicitlyNamed: boolean): Promise<void> {
     const absolute = resolve(cwd, input);
     const info = await lstat(absolute);
     if (info.isSymbolicLink()) return;
     if (info.isDirectory()) {
+      const identity = await realpath(absolute);
+      if (directories.has(identity)) return;
+      directories.add(identity);
       const entries = await readdir(absolute, { withFileTypes: true });
       entries.sort((a, b) => a.name.localeCompare(b.name));
       for (const entry of entries) {
@@ -94,11 +98,12 @@ async function collectFiles(inputs: string[], cwd: string): Promise<string[]> {
     const name = basename(absolute).toLowerCase();
     const supportedName = SUPPORTED_BASENAMES.has(name) || name.startsWith('.env.');
     if (info.isFile() && (explicitlyNamed || supportedName || SUPPORTED_EXTENSIONS.has(extname(absolute).toLowerCase()))) {
-      files.push(absolute);
+      const identity = await realpath(absolute);
+      if (!files.has(identity)) files.set(identity, absolute);
     }
   }
   for (const input of inputs) await visitPath(input, true);
-  return files.sort((a, b) => a.localeCompare(b));
+  return [...files.values()].sort((a, b) => a.localeCompare(b));
 }
 
 function parseCorpus(source: string, location: string): CorpusCase[] {
@@ -109,6 +114,7 @@ function parseCorpus(source: string, location: string): CorpusCase[] {
     throw new Error(`${location} is not valid JSON. ${String(error)}`, { cause: error });
   }
   if (!Array.isArray(parsed)) throw new Error(`${location} must contain a JSON array.`);
+  if (parsed.length === 0) throw new Error(`${location} must contain at least one case.`);
   const ids = new Set<string>();
   return parsed.map((item: unknown, index) => {
     if (typeof item !== 'object' || item === null) {
@@ -184,23 +190,27 @@ function highestFindingRisk(findings: readonly BidiSecurityFinding[]): BidiContr
   return null;
 }
 
-function sourcePosition(text: string, utf16Offset: number): { line: number; column: number } {
-  let lineNumber = 1;
-  let lineStart = 0;
-  // Include Unicode paragraph separators plus U+2028 (line separator) so
-  // SARIF locations remain line-aware for every supported Unicode boundary.
+function sourcePositions(text: string): (utf16Offset: number) => { line: number; column: number } {
+  const starts = [0];
   const newline = new RegExp(`${DEFAULT_PARAGRAPH_SEPARATOR_SOURCE}|\\u2028`, 'gu');
-  let match: RegExpExecArray | null;
-  while ((match = newline.exec(text)) !== null && match.index < utf16Offset) {
-    lineNumber += 1;
-    lineStart = match.index + match[0].length;
-  }
-  return { line: lineNumber, column: utf16Offset - lineStart + 1 };
+  for (const match of text.matchAll(newline)) starts.push(match.index + match[0].length);
+  return (utf16Offset) => {
+    let low = 0;
+    let high = starts.length;
+    while (low + 1 < high) {
+      const middle = (low + high) >>> 1;
+      if (starts[middle]! <= utf16Offset) low = middle;
+      else high = middle;
+    }
+    return { line: low + 1, column: utf16Offset - starts[low]! + 1 };
+  };
 }
 
 function artifactUri(file: string, cwd: string): string {
   const local = relative(cwd, file);
-  if (local && !local.startsWith('..') && !isAbsolute(local)) return local.replaceAll('\\', '/');
+  if (local && local !== '..' && !local.startsWith(`..${process.platform === 'win32' ? '\\' : '/'}`) && !isAbsolute(local)) {
+    return local.split(process.platform === 'win32' ? '\\' : '/').map((part) => encodeURIComponent(part)).join('/');
+  }
   return pathToFileURL(file).href;
 }
 
@@ -232,10 +242,13 @@ function sarifForReports(reports: readonly SecurityFileReport[], cwd: string): o
     $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
     runs: [{
       columnKind: 'utf16CodeUnits',
+      newlineSequences: ['\r\n', '\n', '\r', '\u0085', '\u001c', '\u001d', '\u001e', '\u2029', '\u2028'],
       tool: { driver: { name: 'BidiLens', semanticVersion: CLI_VERSION } },
-      results: reports.flatMap((report) => report.findings.map((finding) => {
-        const start = sourcePosition(report.text, finding.sourceRange.utf16.start);
-        const end = sourcePosition(report.text, finding.sourceRange.utf16.end);
+      results: reports.flatMap((report) => {
+        const position = sourcePositions(report.text);
+        return report.findings.map((finding) => {
+        const start = position(finding.sourceRange.utf16.start);
+        const end = position(finding.sourceRange.utf16.end);
         return {
           ruleId: finding.code,
           level: finding.severity === 'high' ? 'error' : finding.severity === 'warning' ? 'warning' : 'note',
@@ -252,7 +265,7 @@ function sarifForReports(reports: readonly SecurityFileReport[], cwd: string): o
             }
           }]
         };
-      }))
+      }); })
     }]
   };
 }
@@ -357,9 +370,11 @@ function createCliProgram(state: RuntimeState): Command {
       } else if (!reports.length) line(state.stdout, `No bidi security findings in ${files.length} files.`);
       else {
         for (const report of reports) {
-          line(state.stdout, `\n${report.file} (${report.highestRisk ?? 'unknown'})`);
+          const positionFor = sourcePositions(report.text);
+          const file = /[\p{Cc}\p{Cf}\u2028\u2029]/u.test(report.file) ? JSON.stringify(report.file) : report.file;
+          line(state.stdout, `\n${file} (${report.highestRisk ?? 'unknown'})`);
           for (const finding of report.findings) {
-            const position = sourcePosition(report.text, finding.sourceRange.utf16.start);
+            const position = positionFor(finding.sourceRange.utf16.start);
             line(state.stdout, `  ${finding.code} at ${position.line}:${position.column} [${riskForFinding(finding)}] ${finding.message}`);
           }
         }

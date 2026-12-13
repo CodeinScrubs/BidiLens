@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
@@ -14,6 +14,7 @@ import {
 } from './index.js';
 import { stablePrefixEnd } from './stream.js';
 import type { Root as MdastRoot } from 'mdast';
+import type { Root as HastRoot } from 'hast';
 import { CHATGPT_MIXED_DIRECTION_MARKDOWN } from '../../../scripts/fixtures/chatgpt-mixed-direction.js';
 
 async function render(markdown: string): Promise<string> {
@@ -32,6 +33,102 @@ function cpuMillisecondsSince(started: NodeJS.CpuUsage): number {
 }
 
 describe('Markdown plugins', () => {
+  it.each([
+    ['unicode-bidi: normal', true],
+    [' Unicode-Bidi: NORMAL !important', true],
+    ['color:red; unicode-bidi:normal', true],
+    ['color:red; unicode-bidi: isolate', false]
+  ] as const)('respects the HAST authored style boundary %s', (style, crossesFormatting) => {
+    const tree: HastRoot = { type: 'root', children: [{ type: 'element', tagName: 'p', properties: {}, children: [
+      { type: 'text', value: 'سلام CN ' },
+      { type: 'element', tagName: 'strong', properties: { style }, children: [{ type: 'text', value: 'IX' }] },
+      { type: 'text', value: ' پایان' }
+    ] }] };
+    rehypeBidi({ strategy: 'rtl' })(tree);
+    const html = String(unified().use(rehypeStringify).stringify(tree));
+    expect(/<bdi[^>]*>CN <strong/u.test(html)).toBe(crossesFormatting);
+    expect(html).toContain('>IX</strong>');
+  });
+  it('keeps cached identical block analyses independently mutable', () => {
+    const document = analyzeBidiMarkdown(new MarkdownIt(), '- سلام React\n- سلام React\n');
+    const analyses = document.blocks.filter((block) => block.text === 'سلام React').map((block) => block.analysis);
+    expect(analyses).toHaveLength(4);
+    const before = structuredClone(analyses.slice(1));
+    const assertSeparateObjects = (first: unknown, second: unknown): void => {
+      if (first !== null && typeof first === 'object') {
+        expect(first).not.toBe(second);
+        for (const [key, value] of Object.entries(first)) {
+          assertSeparateObjects(value, (second as Record<string, unknown>)[key]);
+        }
+      }
+    };
+    for (const analysis of analyses.slice(1)) assertSeparateObjects(analyses[0], analysis);
+    analyses[0]!.counts.rtl = 999;
+    analyses[0]!.isolations[0]!.sourceRange.utf16.start = 999;
+    expect(analyses.slice(1)).toEqual(before);
+  });
+  it.each(['isolate', 'embed', 'bidi-override', 'plaintext'])(
+    'does not cross a custom Markdown-It CSS %s boundary', (bidiStyle) => {
+      const md = new MarkdownIt();
+      md.core.ruler.after('inline', 'authored_bidi', (state) => {
+        for (const token of state.tokens) {
+          for (const child of token.children ?? []) {
+            if (child.type === 'strong_open') child.attrSet('style', `unicode-bidi:${bidiStyle};direction:ltr`);
+          }
+        }
+      });
+      markdownItBidi(md, { strategy: 'rtl' });
+      const html = md.render('سلام CN **IX** پایان');
+      expect(html).toContain(`<strong style="unicode-bidi:${bidiStyle};direction:ltr">IX</strong>`);
+      expect(html).not.toMatch(/<bdi[^>]*>CN <strong/u);
+      expect(html).toMatch(/<bdi[^>]*>CN<\/bdi> <strong/u);
+    }
+  );
+  it.each(['DIR', 'DaTa-BiDiLeNs-IsOlAtE'])(
+    'honors case-insensitive custom Markdown-It %s boundary attributes', (attribute) => {
+      const md = new MarkdownIt();
+      md.core.ruler.after('inline', 'authored_attribute', (state) => {
+        for (const token of state.tokens) {
+          for (const child of token.children ?? []) {
+            if (child.type === 'strong_open') child.attrSet(attribute, attribute === 'DIR' ? 'rtl' : '');
+          }
+        }
+      });
+      markdownItBidi(md, { strategy: 'rtl' });
+      const html = md.render('سلام CN **IX** پایان');
+      expect(html).toContain(`<strong ${attribute}=`);
+      expect(html).not.toMatch(/<bdi[^>]*>CN <strong/u);
+    }
+  );
+  it('keeps normal authored unicode-bidi styling eligible for phrase isolation', () => {
+    const md = new MarkdownIt();
+    md.core.ruler.after('inline', 'normal_bidi', (state) => {
+      for (const token of state.tokens) {
+        for (const child of token.children ?? []) {
+          if (child.type === 'strong_open') child.attrSet('STYLE', 'Unicode-Bidi: NORMAL !important');
+        }
+      }
+    });
+    markdownItBidi(md, { strategy: 'rtl' });
+    expect(md.render('سلام CN **IX** پایان')).toMatch(/<bdi[^>]*>CN <strong STYLE=/u);
+  });
+  it.each(['سلام CN **IX** پایان', 'لینک https://**example**.com را باز کنید.', 'سلام **hello** world پایان'])(
+    'isolates complete phrases across formatting in both renderers: %s', async (source) => {
+      const md = new MarkdownIt({ linkify: false });
+      markdownItBidi(md, { strategy: 'rtl' });
+      const hastHtml = String(await unified().use(remarkParse).use(remarkRehype)
+        .use(rehypeBidi, { strategy: 'rtl' }).use(rehypeStringify).process(source));
+      for (const html of [hastHtml, md.render(source)]) {
+        expect(html.match(/<bdi /gu)).toHaveLength(1);
+        expect(html).toMatch(/<bdi[^>]*>(?:CN <strong>IX<\/strong>|https:\/\/<strong>example<\/strong>\.com|<strong>hello<\/strong> world)<\/bdi>/u);
+      }
+    });
+  it('does not count invisible HTML comments in remark-only direction evidence', async () => {
+    const html = String(await unified().use(remarkParse).use(remarkBidi)
+      .use(remarkRehype).use(rehypeStringify)
+      .process('سلام <!-- Ordinary English documentation words which are not visible --> دنیا.'));
+    expect(html).toContain('dir="rtl"');
+  });
   it.each([
     ['سلام دنیا', false], ['سلام دنیا', true],
     ['The word کتاب means book.', false], ['The word کتاب means book.', true]
@@ -507,19 +604,34 @@ describe('rich Markdown streaming', () => {
   }, 15_000);
 
   it('coalesces dense streamed list lines instead of reparsing every item', () => {
-    const session = createBidiMarkdownStream(new MarkdownIt({ html: false }));
-    const started = process.cpuUsage();
+    const markdownIt = new MarkdownIt({ html: false });
+    const originalParse = markdownIt.parse.bind(markdownIt);
+    const parsedLengths: number[] = [];
+    const parse = vi.spyOn(markdownIt, 'parse').mockImplementation((source, environment) => {
+      parsedLengths.push(source.length);
+      return originalParse(source, environment);
+    });
+    const session = createBidiMarkdownStream(markdownIt);
+    let source = '';
     let update = session.getUpdate();
     for (let index = 0; index < 400; index += 1) {
-      session.push(`- item ${index} سلام\n`);
+      const line = `- item ${index} سلام\n`;
+      source += line;
+      session.push(line);
       update = session.getUpdate();
     }
     expect(update.parseCount).toBeLessThanOrEqual(12);
     expect(update.direction.paragraphs.length).toBeGreaterThan(1);
-    // The parse-count bound is the deterministic O(n²) alarm. Keep a separate
-    // CPU ceiling with enough headroom for V8 coverage instrumentation: an
-    // isolated instrumented run is about 1.25 seconds on the Windows gate.
-    expect(cpuMillisecondsSince(started)).toBeLessThan(2_000);
+    const final = session.finish();
+    expect(parse).toHaveBeenCalledTimes(final.parseCount);
+    // Count actual parser input, not just the exposed parse counter: geometric
+    // checkpoints plus final reconciliation must keep rich parse work linear.
+    // Snapshot reconciliation has separate latency coverage in benchmark:ci;
+    // this bound does not claim that all per-update projection work is linear.
+    expect(parsedLengths.reduce((total, length) => total + length, 0)).toBeLessThan(source.length * 3);
+    expect(final.source).toBe(source);
+    expect(final.document.html).toBe(analyzeBidiMarkdown(new MarkdownIt({ html: false }), source).html);
+    parse.mockRestore();
   }, 10_000);
 
   it('tracks a new Markdown block correctly inside a pending checkpoint gap', () => {
@@ -1407,6 +1519,61 @@ describe('rich Markdown streaming', () => {
       .toContain('سلام دنیا');
     expect(source.slice(paragraphs[1]!.sourceRange.start, paragraphs[1]!.sourceRange.end))
       .toBe('Hello world');
+  });
+
+  it.each([false, true])('can retry a failed final render (append before retry: %s)', (append) => {
+    const parser = new MarkdownIt({ html: false });
+    let fail = false;
+    parser.renderer.rules.text = (tokens, index) => {
+      if (fail) throw new Error('temporary renderer error');
+      return parser.utils.escapeHtml(tokens[index]!.content);
+    };
+    const stream = createBidiMarkdownStream(parser);
+    stream.push('سلام');
+    const prior = stream.getUpdate();
+    stream.push(' دنیا');
+    fail = true;
+    expect(() => stream.finish()).toThrow('temporary renderer error');
+    expect(() => stream.finish()).toThrow('temporary renderer error');
+    fail = false;
+    if (append) stream.push('!');
+    const source = append ? 'سلام دنیا!' : 'سلام دنیا';
+    const done = stream.finish();
+    expect(done.finished).toBe(true);
+    expect(done.document).toEqual(analyzeBidiMarkdown(parser, source));
+    expect(done.renderedThrough).toBe(source.length);
+    expect(done.stableThrough).toBe(source.length);
+    expect(done.pendingSourceRange).toBeNull();
+    expect(done.revision).toBe(prior.revision + 1);
+    expect(done.parseCount).toBe(prior.parseCount + 1);
+    expect(stream.finish().revision).toBe(done.revision);
+    expect(() => stream.push('late')).toThrow('Cannot push after finish()');
+  });
+
+  it('retains the prior document on failed reset and guards same-stream renderer reentry', () => {
+    const parser = new MarkdownIt({ html: false });
+    const stream = createBidiMarkdownStream(parser);
+    stream.push('First.');
+    const original = stream.finish();
+    const renderText = parser.renderer.rules.text!;
+    parser.renderer.rules.text = () => { throw new Error('reset failed'); };
+    expect(() => stream.reset('Replacement')).toThrow('reset failed');
+    expect(stream.getUpdate().document).toEqual(original.document);
+    expect(stream.getUpdate().source).toBe('First.');
+    expect(stream.getUpdate().finished).toBe(true);
+    parser.renderer.rules.text = renderText;
+    stream.reset();
+    stream.push('سلام دنیا');
+    parser.renderer.rules.text = (...args) => {
+      expect(stream.getUpdate().finished).toBe(false);
+      expect(() => stream.push('extra')).toThrow('during a Markdown render');
+      expect(() => stream.finish()).toThrow('another render');
+      expect(() => stream.reset('other')).toThrow('another render');
+      return renderText(...args);
+    };
+    const done = stream.finish();
+    expect(done.document.source).toBe('سلام دنیا');
+    expect(done.pendingSourceRange).toBeNull();
   });
 
   it('resets replacement text atomically and rejects pushes after finishing', () => {

@@ -1,32 +1,26 @@
 import {
   detectDirection,
   needsBidiIntervention,
-  planInlineIsolation,
   type BidiInterventionMode,
   type DetectionOptions,
   type Direction,
   type ResolvedDirection
 } from '@bidilens/core';
+import { isolateInlineForest } from './inline.js';
+import { preserveSelection } from './selection.js';
+import { isInUnrenderedSubtree, renderedText } from './rendered.js';
 
 export const BIDILENS_CSS = `
-:where([data-bidilens-block]) {
-  text-align: start;
-}
 [data-bidilens-isolate],
 bdi {
   unicode-bidi: isolate;
 }
 [data-bidilens-code] {
   direction: ltr;
-  text-align: left;
   unicode-bidi: isolate;
 }
 [data-bidilens-block] table {
   direction: inherit;
-}
-:where([data-bidilens-block]) th,
-:where([data-bidilens-block]) td {
-  text-align: start;
 }
 `;
 
@@ -259,27 +253,37 @@ function inheritedDirection(element: HTMLElement): ResolvedDirection {
     restoreElementState(element);
     return inheritedDirection(element);
   }
-  const original = originalDirections.get(element);
   const authoredDir = (state?.applied.has('dir') && element.getAttribute('dir') === state.applied.get('dir')
     ? state.attributes.get('dir') : element.getAttribute('dir'))?.toLowerCase();
   const parent = (): ResolvedDirection => element.parentElement ? inheritedDirection(element.parentElement) : 'ltr';
-  if (original) {
-    if (state?.style.appliedDirection !== undefined
-      && (element.style.getPropertyValue('direction') !== state.style.appliedDirection
-        || element.style.getPropertyPriority('direction') !== state.style.appliedDirectionPriority)) {
-      const authored = element.style.getPropertyValue('direction');
-      if (authored === 'rtl' || authored === 'ltr') return authored;
-      return parent();
+  // Probe the actual selector context with still-owned direction properties
+  // temporarily restored, including owned ancestors. A clone or cached value
+  // misses author class/stylesheet changes and ancestor-dependent selectors.
+  const snapshots: Array<{ element: HTMLElement; dir: string | null; style: string | null }> = [];
+  let computed: string | undefined;
+  try {
+    for (let current: HTMLElement | null = element; current; current = current.parentElement) {
+      const original = originalStates.get(current);
+      if (!original) continue;
+      reconcileStyleBeforeApply(current, original);
+      snapshots.push({ element: current, dir: current.getAttribute('dir'), style: current.getAttribute('style') });
+      if (original.applied.has('dir') && current.getAttribute('dir') === original.applied.get('dir')) restoreOriginalAttribute(current, 'dir');
+      if (original.style.appliedDirection !== undefined && current.style.getPropertyValue('direction') === original.style.appliedDirection
+        && current.style.getPropertyPriority('direction') === original.style.appliedDirectionPriority) {
+        if (original.style.originalDirection) current.style.setProperty('direction', original.style.originalDirection, original.style.originalDirectionPriority);
+        else current.style.removeProperty('direction');
+      }
     }
-    if (state?.style.originalDirection === 'rtl' || state?.style.originalDirection === 'ltr') {
-      return state.style.originalDirection;
+    computed = element.ownerDocument.defaultView?.getComputedStyle(element).direction;
+  } finally {
+    for (const snapshot of snapshots.reverse()) {
+      if (snapshot.dir === null) snapshot.element.removeAttribute('dir');
+      else snapshot.element.setAttribute('dir', snapshot.dir);
+      if (snapshot.style === null) snapshot.element.removeAttribute('style');
+      else snapshot.element.setAttribute('style', snapshot.style);
     }
-    if (original.ownCssDirection && authoredDir !== 'auto') return original.resolved;
-  } else {
-    // Computed CSS wins over presentational dir attributes on any ancestor.
-    const computed = element.ownerDocument.defaultView?.getComputedStyle(element).direction;
-    if (computed === 'rtl' || computed === 'ltr') return computed;
   }
+  if (computed === 'rtl' || computed === 'ltr') return computed;
   if (authoredDir === 'rtl') return 'rtl';
   if (authoredDir === 'ltr') return 'ltr';
   if (authoredDir === 'auto') {
@@ -299,10 +303,7 @@ function rememberOriginalDirection(element: HTMLElement, direction: ResolvedDire
 }
 
 function textForDirection(element: HTMLElement, codeSelector: string): string {
-  if (element.matches(codeSelector)) return element.textContent ?? '';
-  const clone = element.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll(codeSelector).forEach((node) => node.remove());
-  return clone.textContent ?? element.textContent ?? '';
+  return renderedText(element, element.matches(codeSelector) ? undefined : codeSelector);
 }
 
 function annotateCode(element: HTMLElement, hostDirection = inheritedDirection(element)): void {
@@ -329,7 +330,16 @@ function ownedIsolates(root: ParentNode): HTMLElement[] {
     .filter((isolate) => generatedIsolates.has(isolate));
 }
 
+function removeVisibleInlineIsolates(element: HTMLElement): void {
+  const isolates = ownedIsolates(element).filter((isolate) => !isInUnrenderedSubtree(isolate));
+  if (!isolates.length) return;
+  const restoreSelection = preserveSelection(element);
+  for (const isolate of isolates) unwrapGeneratedIsolate(isolate);
+  restoreSelection();
+}
+
 function restoreOwnedSubtree(root: HTMLElement): number {
+  const restoreSelection = preserveSelection(root);
   const generated = ownedIsolates(root);
   for (const isolate of generated) {
     unwrapGeneratedIsolate(isolate);
@@ -339,6 +349,7 @@ function restoreOwnedSubtree(root: HTMLElement): number {
   for (const element of elements) {
     if (restoreElementState(element)) restored += 1;
   }
+  restoreSelection();
   return restored;
 }
 
@@ -350,71 +361,7 @@ function isolateInlineText(
   intervention: BidiInterventionMode | undefined,
   technicalIdentifiers: readonly string[] | undefined
 ): number {
-  const documentRef = element.ownerDocument;
-  const isOwnedText = (node: Node): boolean => node.nodeType === 1
-    && generatedIsolates.has(node as HTMLElement)
-    && [...node.childNodes].every((child) => child.nodeType === 3);
-  const showText = documentRef.defaultView?.NodeFilter.SHOW_TEXT ?? 4;
-  const walker = documentRef.createTreeWalker(element, showText);
-  const parents = new Set<HTMLElement>();
-  let current: Node | null;
-  while ((current = walker.nextNode()) !== null) {
-    if (current.nodeType !== 3) continue;
-    let parent = current.parentElement;
-    if (parent && isOwnedText(parent)) parent = parent.parentElement;
-    if (!parent || parent.closest('[data-bidilens-isolate],bdi,script,style,textarea')) continue;
-    if (parent.closest(codeSelector)) continue;
-    if (parent.closest(blockSelector) !== element) continue;
-    parents.add(parent);
-  }
-
-  let isolated = 0;
-  for (const parent of parents) {
-    const groups: Node[][] = [];
-    let group: Node[] = [];
-    for (const child of parent.childNodes) {
-      if (child.nodeType === 3 || isOwnedText(child)) group.push(child);
-      else if (group.length) { groups.push(group); group = []; }
-    }
-    if (group.length) groups.push(group);
-    for (const nodes of groups) {
-      const source = nodes.map((node) => node.textContent ?? '').join('');
-      const plans = planInlineIsolation(source, direction, { intervention, technicalIdentifiers });
-      // Compare semantic boundaries first: repeated apply/observer flush must not
-      // replace stable nodes, disturb selection, or create a mutation loop.
-      let offset = 0;
-      const existing = nodes.flatMap((node) => {
-        const start = offset;
-        offset += node.textContent?.length ?? 0;
-        return node.nodeType === 1 ? [{ start, end: offset,
-          direction: (node as HTMLElement).dir, kind: (node as HTMLElement).dataset.bidilensKind }] : [];
-      });
-      if (existing.length === plans.length && existing.every((value, index) => {
-        const plan = plans[index]!;
-        return value.start === plan.start && value.end === plan.end
-          && value.direction === plan.direction && value.kind === plan.kind;
-      })) continue;
-      const fragment = documentRef.createDocumentFragment();
-      let cursor = 0;
-      for (const plan of plans) {
-        fragment.append(documentRef.createTextNode(source.slice(cursor, plan.start)));
-        const isolate = documentRef.createElement('bdi');
-        isolate.dir = plan.direction;
-        isolate.dataset.bidilensIsolate = '';
-        isolate.dataset.bidilensKind = plan.kind;
-        isolate.dataset.bidilensDomGenerated = '';
-        isolate.textContent = plan.text;
-        generatedIsolates.add(isolate);
-        fragment.append(isolate);
-        cursor = plan.end;
-        isolated += 1;
-      }
-      fragment.append(documentRef.createTextNode(source.slice(cursor)));
-      parent.insertBefore(fragment, nodes[0]!);
-      for (const node of nodes) parent.removeChild(node);
-    }
-  }
-  return isolated;
+  return isolateInlineForest(element, direction, blockSelector, codeSelector, intervention, technicalIdentifiers, generatedIsolates, unwrapGeneratedIsolate);
 }
 
 export function applyBidi(root: ParentNode, options: ApplyBidiOptions = {}): ApplyBidiResult {
@@ -422,13 +369,12 @@ export function applyBidi(root: ParentNode, options: ApplyBidiOptions = {}): App
   const codeSelector = options.codeSelector ?? DEFAULT_CODE_SELECTOR;
   const markAttribute = options.markAttribute ?? 'data-bidilens-block';
   const candidates = [...root.querySelectorAll(blockSelector)];
+  const rootElement = options.includeRoot && root.nodeType === 1 && isHTMLElement(root as Element)
+    ? root as HTMLElement : undefined;
   const isSkipped = (element: HTMLElement): boolean => Boolean(options.skipSelector
     && (element.closest(options.skipSelector) || element.querySelector(options.skipSelector)));
 
-  if (options.includeRoot && root.nodeType === 1) {
-    const element = root as Element;
-    if (isHTMLElement(element) && element.matches(blockSelector)) candidates.unshift(element);
-  }
+  if (rootElement?.matches(blockSelector)) candidates.unshift(rootElement);
 
   const result: ApplyBidiResult = { scanned: 0, annotated: 0, rtl: 0, ltr: 0, neutral: 0, isolated: 0 };
   const candidateSet = new Set(candidates);
@@ -438,6 +384,7 @@ export function applyBidi(root: ParentNode, options: ApplyBidiOptions = {}): App
     // Do not change an ancestor's direction or walk through its inline text
     // when it contains a region whose DOM belongs to the host/editor.
     if (isSkipped(candidate)) continue;
+    if (isInUnrenderedSubtree(candidate)) continue;
     if (candidate.matches(codeSelector)) continue;
 
     result.scanned += 1;
@@ -453,7 +400,7 @@ export function applyBidi(root: ParentNode, options: ApplyBidiOptions = {}): App
     if (options.technicalIdentifiers !== undefined) detection.technicalIdentifiers = options.technicalIdentifiers;
     const directionalText = textForDirection(candidate, codeSelector);
     const direction = detectDirection(directionalText, detection);
-    const shouldIntervene = direction === 'rtl' || needsBidiIntervention(candidate.textContent ?? '', {
+    const shouldIntervene = direction === 'rtl' || needsBidiIntervention(renderedText(candidate), {
       intervention: options.intervention,
       inheritedDirection: hostDirection
     });
@@ -464,11 +411,12 @@ export function applyBidi(root: ParentNode, options: ApplyBidiOptions = {}): App
 
     rememberOriginalDirection(candidate, hostDirection);
     candidate.querySelectorAll(codeSelector).forEach((node) => {
-      if (isHTMLElement(node)) annotateCode(node, hostDirection);
+      if (isHTMLElement(node) && !isInUnrenderedSubtree(node)) annotateCode(node, hostDirection);
     });
 
     rememberState(candidate, ['dir', markAttribute]);
     candidate.setAttribute(markAttribute, '');
+    if (options.isolateInline === false) removeVisibleInlineIsolates(candidate);
     if (direction === 'neutral') {
       restoreOriginalAttribute(candidate, 'dir');
       // A previous application may have supplied an inline base direction.
@@ -501,13 +449,16 @@ export function applyBidi(root: ParentNode, options: ApplyBidiOptions = {}): App
     options.onAnnotated?.(candidate, direction);
   }
 
-  root.querySelectorAll(codeSelector).forEach((node) => {
+  const codeNodes = [...root.querySelectorAll(codeSelector)];
+  if (rootElement?.matches(codeSelector)) codeNodes.unshift(rootElement);
+  codeNodes.forEach((node) => {
     if (!isHTMLElement(node)) return;
     if (isSkipped(node)) return;
+    if (isInUnrenderedSubtree(node)) return;
     const owner = node.closest(blockSelector);
-    if (owner && candidateSet.has(owner)) return;
+    if (owner && owner !== node && candidateSet.has(owner) && !owner.matches(codeSelector)) return;
     const hostDirection = options.inheritedDirection ?? inheritedDirection(node);
-    if (needsBidiIntervention(node.textContent ?? '', {
+    if (needsBidiIntervention(renderedText(node), {
       intervention: options.intervention,
       inheritedDirection: hostDirection
     })) annotateCode(node, hostDirection);
@@ -524,6 +475,7 @@ export interface RestoreBidiOptions {
 
 /** Restores attributes/styles and unwraps only nodes generated by applyBidi. */
 export function restoreBidi(root: ParentNode, options: RestoreBidiOptions = {}): number {
+  const restoreSelection = preserveSelection(root);
   const generated = ownedIsolates(root);
   for (const isolate of generated) unwrapGeneratedIsolate(isolate);
 
@@ -535,6 +487,7 @@ export function restoreBidi(root: ParentNode, options: RestoreBidiOptions = {}):
   }
   // Do not normalize the root: adjacent/empty text nodes in an untouched host
   // subtree may be selection anchors or framework/editor-owned references.
+  restoreSelection();
   return restored;
 }
 

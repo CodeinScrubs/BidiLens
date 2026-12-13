@@ -2,11 +2,20 @@
 
 The canonical source is published at
 [`CodeinScrubs/BidiLens`](https://github.com/CodeinScrubs/BidiLens). This
-checklist records the completed web/npm `0.4.0` and Android/Maven `0.1.2`
+checklist records the completed web/npm `0.5.0` and Android/Maven `0.1.2`
 releases, preserves earlier publication evidence, and defines the controls
 required for future releases.
 
-## Current verified npm release — 2026-09-07
+## Current verified npm release — 2026-12-03
+
+[npm `0.5.0` is public and independently verified](releases/npm-0.5.0.md)
+for the fixed group of all 12 packages. The report identifies the protected
+source commit, publish run, retained package hashes, exact-source SBOM, SLSA
+provenance, and fresh registry-only consumer results. The npm publication
+does not create a GitHub release tag. Android versioning and publication
+remain separate.
+
+## Historical npm `0.4.0` release — 2026-09-07
 
 All 12 npm packages are public at `0.4.0` from protected `main` commit
 `46b9b21c6b58cdaa7b0b5e3473aa253ee6c07e52`. The integration changes in
@@ -156,14 +165,14 @@ new version.
 - MIT project license plus Unicode and imported-corpus notices;
 - human-controlled release preparation and protected npm publication
   workflows;
-- all 12 `@bidilens/*@0.4.0` packages published publicly with SLSA provenance;
+- all 12 `@bidilens/*@0.5.0` packages published publicly with SLSA provenance;
 - retained release tarballs whose SHA-512 values match the public registry;
 - per-package GitHub OIDC trusted publishers bound to `publish.yml` and the
   protected `npm-release` environment;
 - token-based publishing disabled through npm's recommended
   `Require two-factor authentication and disallow tokens` package setting;
-- annotated `v0.4.0` tag and immutable GitHub release for the exact published
-  source commit, with all package tarballs, release manifest, and SBOM attached;
+- historical annotated `v0.4.0` tag and immutable GitHub release with its exact
+  package tarballs, release manifest, and SBOM attached;
 - signed Android `0.1.2` artifacts published under the verified
   `io.github.codeinscrubs.bidilens` namespace, with protected release evidence,
   public-only consumer verification, annotated `android-v0.1.2` tag, and
@@ -238,10 +247,10 @@ pnpm run verify:production
 git status --short
 ```
 
-`verify:production` expands to the quality, three-browser visual, package type,
-packed Markdown-It 13/14/15 compatibility, dependency-audit, SBOM, and
-clean-release gate set that CI and release preparation enforce as separate
-steps.
+`verify:production` runs source quality, three-browser visual checks, packed
+React hydration on React 18 and 19, package types, packed Markdown-It 13/14/15
+compatibility, dependency audit, SBOM validation, performance budgets, and the
+clean-release gate.
 
 `release:check` rejects a dirty tree, packs each public package, checks files
 and dependency protocols, installs all local tarballs into a temporary strict
