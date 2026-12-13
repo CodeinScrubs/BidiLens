@@ -9,6 +9,52 @@ import org.junit.Test
 
 class BidiCoreTest {
     @Test
+    fun strategyTransitionsUseFreshDefaultsAndPreserveOtherFields() {
+        val original = BidiOptions(
+            fallback = BidiDirection.RTL,
+            inheritedDirection = BidiDirection.RTL,
+            minimumStrongCharacters = 2,
+            majorityThreshold = 0.75,
+            technicalIdentifiers = setOf("ProductName"),
+            intervention = BidiIntervention.ALWAYS,
+        )
+        for (strategy in BidiDetectionStrategy.entries) {
+            val expected = strategy == BidiDetectionStrategy.CONTENT_MAJORITY
+            assertEquals(expected, BidiOptions(strategy = strategy).excludeTechnicalTokens)
+            for (previous in listOf(false, true)) {
+                val source = original.copy(excludeTechnicalTokens = previous)
+                assertEquals(previous, source.copy(strategy = strategy).excludeTechnicalTokens)
+                assertEquals(
+                    original.copy(strategy = strategy, excludeTechnicalTokens = expected),
+                    source.withStrategy(strategy),
+                )
+                assertEquals(source.withStrategy(strategy), source.withStrategy(strategy, null))
+                for (overrideValue in listOf(false, true)) {
+                    assertEquals(
+                        source.copy(strategy = strategy, excludeTechnicalTokens = overrideValue),
+                        source.withStrategy(strategy, overrideValue),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun strategyTokenOverridesMatchTheTypeScriptLeadingIdentifierCase() {
+        val source = "React یک"
+        val majority = BidiOptions()
+        for (strategy in listOf(BidiDetectionStrategy.FIRST_STRONG, BidiDetectionStrategy.STRICT_UAX9)) {
+            val first = majority.withStrategy(strategy)
+            assertEquals(BidiDirection.LTR, detectDirection(source, first))
+            assertEquals(BidiDirection.RTL, detectDirection(source, first.withStrategy(strategy, true)))
+            val restored = first.withStrategy(BidiDetectionStrategy.CONTENT_MAJORITY)
+            assertEquals(majority, restored)
+            assertEquals(BidiDirection.RTL, detectDirection(source, restored))
+            assertEquals(BidiDirection.LTR, detectDirection(source, first.withStrategy(majority.strategy, false)))
+        }
+    }
+
+    @Test
     fun strictUax9SkipsNestedAndUnclosedIsolatesAndResetsAtParagraphs() {
         val options = BidiOptions(strategy = BidiDetectionStrategy.STRICT_UAX9)
         assertEquals(BidiDirection.LTR, detectDirection("\u2067עברית\u2069 ordinary", options))
