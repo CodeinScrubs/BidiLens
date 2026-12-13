@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -50,6 +50,35 @@ test('malformed manifests, invalid switches and terminal controls fail without e
     assert.equal(result.stdout, '');
     assert.ok(!result.stderr.includes('PRIVATE') && !result.stderr.includes('\x1b'));
   }
+});
+test('accepts a 1 MiB manifest and refuses larger files and directories', t => {
+  const limit = 1024 * 1024;
+  const content = '{"dependencies":{"react":"*"}}'.padEnd(limit);
+  const app = project(t, content);
+  const path = join(app, 'package.json');
+  assert.equal(plan('--project', app).status, 0);
+  writeFileSync(path, content + ' ');
+  assert.equal(plan('--project', app).status, 2);
+  rmSync(path);
+  mkdirSync(path);
+  assert.equal(plan('--project', app).status, 2);
+});
+test('refuses a linked package.json even when the target is valid', t => {
+  const app = project(t, '{}');
+  const path = join(app, 'package.json');
+  const target = join(app, 'manifest.json');
+  writeFileSync(target, '{"dependencies":{"react":"*"}}');
+  rmSync(path);
+  try {
+    symlinkSync(target, path, 'file');
+  } catch (error) {
+    if (process.platform === 'win32' && error.code === 'EPERM') return t.skip('File symlinks require Windows privileges');
+    throw error;
+  }
+  const run = plan('--project', app);
+  assert.equal(run.status, 2);
+  assert.equal(run.stdout, '');
+  assert.ok(!run.stderr.includes(target));
 });
 test('fixtures carry unique IDs, one exact inline target and explicit test expectations', () => {
   const cases = JSON.parse(readFileSync(new URL('./cases.json', import.meta.url), 'utf8'));

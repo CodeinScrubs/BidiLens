@@ -1,5 +1,6 @@
 // Run from a reviewed checkout. This tool never loads application code.
-import { lstat, readFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, open } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const routes = [
@@ -23,11 +24,35 @@ const routes = [
 const usage = 'node integrations/plan.mjs [--project APP_DIRECTORY] [--target ' +
   routes.map(([id]) => id).join('|') + ']';
 
+async function readManifest(path) {
+  // Inspect and read the same open file. Never reopen the path after checking it.
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+  const handle = await open(path, flags);
+  try {
+    const file = await handle.stat({ bigint: true });
+    if (!file.isFile() || file.size > 1048576n) throw new Error();
+    if (!constants.O_NOFOLLOW) {
+      // Some platforms lack O_NOFOLLOW. Reject links and changed path identities.
+      const entry = await lstat(path, { bigint: true });
+      if (!entry.isFile() || entry.dev !== file.dev || entry.ino !== file.ino) throw new Error();
+    }
+    // Bound the read even if a concurrent writer grows the manifest.
+    const bytes = Buffer.alloc(Number(file.size) + 1);
+    let used = 0;
+    while (used < bytes.length) {
+      const { bytesRead } = await handle.read(bytes, used, bytes.length - used, used);
+      if (!bytesRead) break;
+      used += bytesRead;
+    }
+    if (used !== Number(file.size)) throw new Error();
+    return JSON.parse(bytes.toString('utf8', 0, used));
+  } finally {
+    await handle.close();
+  }
+}
+
 async function inspect(directory) {
-  const path = resolve(directory, 'package.json');
-  const file = await lstat(path);
-  if (!file.isFile() || file.size > 1024 * 1024) throw new Error();
-  const manifest = JSON.parse(await readFile(path, 'utf8'));
+  const manifest = await readManifest(resolve(directory, 'package.json'));
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new Error();
   const names = new Set();
   for (const key of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
