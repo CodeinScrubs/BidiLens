@@ -16,7 +16,7 @@ The Android implementation has three small libraries:
 
 The `:sample` application reproduces the photographed form-field, mixed-label,
 and leading-English cases. The project builds with JDK 21, Gradle 9.5.1,
-Android Gradle Plugin 9.3.2, compile SDK 36, and Kotlin 2.4.10.
+Android Gradle Plugin 9.3.2, compile SDK 36, and Kotlin 2.4.21.
 
 ## Safety contract
 
