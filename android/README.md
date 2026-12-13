@@ -232,9 +232,20 @@ First-strong, strict UAX #9 base selection, inherited, explicit LTR/RTL,
 threshold, fallback, and caller-specific identifier options are also exposed
 through `BidiOptions`.
 
-Kotlin data-class `copy()` preserves every existing field value. When changing
-strategy on an existing options instance, choose the token-exclusion policy
-explicitly rather than assuming its constructor default is recalculated:
+In this source checkout, `withStrategy` applies the new strategy’s default
+when you omit the second argument or pass `null`. Only content majority
+excludes technical tokens by default. Supply `true` or `false` to choose the
+policy explicitly. All other settings carry over.
+
+```kotlin
+val options = BidiOptions()
+val firstStrong = options.withStrategy(BidiDetectionStrategy.FIRST_STRONG)
+val custom = options.withStrategy(BidiDetectionStrategy.FIRST_STRONG, excludeTechnicalTokens = true)
+```
+
+The published Android 0.1.2 API and this checkout both retain the Kotlin
+data-class behavior of `copy()`. It keeps the previous Boolean even when
+the strategy changes. In 0.1.2 set both fields explicitly.
 
 ```kotlin
 val firstStrong = options.copy(
@@ -242,10 +253,6 @@ val firstStrong = options.copy(
     excludeTechnicalTokens = false,
 )
 ```
-
-Constructing a fresh `BidiOptions(strategy = ...)` applies the strategy's
-constructor default. An automatic tri-state override for `copy()` is not yet
-part of the Android API.
 
 ## Verification
 

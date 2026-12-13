@@ -163,10 +163,10 @@ decision and the protected provenance-capable workflow.
 - Native offset construction and regex complexity still need dedicated
   adversarial workload review. The bounded JavaScript email/path scanners do
   not prove native implementations have equivalent complexity.
-- Kotlin data-class `copy(strategy = ...)` retains its previous explicit
-  Boolean token-exclusion field rather than recalculating the new strategy's
-  constructor default. The Android guide documents choosing both fields;
-  automatic tri-state override semantics remain an API-design follow-up.
+- Kotlin data-class `copy(strategy = ...)` still preserves the resolved
+  token-exclusion Boolean for compatibility. The source checkout adds
+  [`withStrategy`](../android/README.md) to apply the new strategy's default
+  or an explicit override without changing the published constructor.
 - Ambiguous dollar/environment/math overlaps can still cause provisional
   live-stream differences and repeated full rescans. `finish()` is the exact
   batch-reconciliation boundary; no universal linear streaming guarantee is
