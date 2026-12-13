@@ -141,7 +141,9 @@ that specifies physical left alignment. Verify surrounding layout separately.
 
 A clean result means these DOM checks passed. The probe measures increasing
 horizontal positions of decimal characters across text nodes. It expects
-CSS isolation for the marked examples. It cannot certify arbitrary visual
+CSS isolation for the marked examples. It checks for zero opacity, missing
+layout, hidden text and zero font size. A host should still check clipping,
+contrast, overlays and the actual visible result. It cannot certify arbitrary visual
 ordering, clipboard behavior, font shaping, assistive technology or IME input.
 For rich Markdown compare **visible paragraph text** to a separately specified
 expectation and raw-copy output to the original Markdown. Do not compare a

@@ -23,7 +23,7 @@ import type {
   MarkdownItRuntime,
   MarkdownItToken
 } from './types.js';
-import { proseText, tokenDirection } from './prose.js';
+import { blockDirection, proseText, tightItem } from './prose.js';
 
 const OPEN_BLOCKS = new Map<string, { close: string; kind: 'prose' | 'code' }>([
   ['paragraph_open', { close: 'paragraph_close', kind: 'prose' }],
@@ -111,6 +111,7 @@ function nestedBlockText(tokens: readonly MarkdownItToken[], index: number, clos
 function textForBlock(tokens: readonly MarkdownItToken[], index: number, closeType: string): string {
   const token = tokens[index];
   if (!token) return '';
+  if (tightItem(tokens, index)) return proseText(tokens[index + 2]);
   if (token.type === 'blockquote_open' || token.type === 'list_item_open') {
     return nestedBlockText(tokens, index, closeType);
   }
@@ -140,7 +141,7 @@ function collectBlocks(
     if (!open && !standaloneCode) continue;
     const kind = standaloneCode ? 'code' : open!.kind;
     const text = standaloneCode ? token.content : textForBlock(tokens, tokenIndex, open!.close);
-    const authored = tokenDirection(token);
+    const authored = blockDirection(tokens, tokenIndex);
     const fixed = authored === 'ltr' || authored === 'rtl' ? authored : undefined;
     // An identical source may occur under two different authored directions.
     const key = (fixed ?? '') + ':' + text;
@@ -170,7 +171,7 @@ function collectBlocks(
     options
   ));
   if (documentIntervention) {
-    for (const block of blocks) block.intervention = tokenDirection(tokens[block.tokenIndex]) !== 'auto';
+    for (const block of blocks) block.intervention = blockDirection(tokens, block.tokenIndex) !== 'auto';
   }
   return blocks;
 }

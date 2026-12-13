@@ -5,9 +5,9 @@
 > with protected publication and registry-only consumer checks. That does not
 > certify every language, device, accessibility path, or downstream application.
 
-**Current-tree evidence date:** 2026-09-07
+**Historical build snapshot** 2026-09-07
 
-**Later audit-branch update (2026-09-27):** the canonical source corpus now has
+**Audit snapshot (2026-09-27)** covered
 941 cases, including nine new numeric/display-math fixtures. The 0.4.0 and
 Android 0.1.2 publication evidence below remains historical; it does not include
 the unpublished audit-branch repairs. See the [latest repair ledger](audit-repair-status.md)
@@ -81,7 +81,7 @@ reordering. The default `content-majority` policy excludes technical tokens,
 selects the dominant natural-language direction, and isolates technical or
 opposite-direction runs.
 
-## Shipped package status
+## September package status
 
 | Surface | Status | Evidence / boundary |
 |---|---|---|

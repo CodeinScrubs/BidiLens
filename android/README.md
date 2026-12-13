@@ -264,7 +264,7 @@ pnpm run android:check
   :compose:connectedDebugAndroidTest
 ```
 
-Current audit-branch evidence includes:
+The historical 941-case audit recorded the following results.
 
 - all 941 canonical direction fixtures and declared isolation plans in Kotlin;
 - 39 core, 13 Views/Robolectric, and 13 Compose JVM tests;

@@ -40,6 +40,7 @@ const releaseDocuments = [
 ];
 const currentCorpusDocuments = [
   'README.md',
+  'README.fa.md',
   'IMPACT.md',
   'docs/REQUIREMENT_MATRIX.md',
   'docs/V1_BUILD_REPORT.md'
@@ -174,9 +175,22 @@ const corpus = JSON.parse(
 if (!Array.isArray(corpus)) {
   failures.push('corpus/cases.json must contain an array.');
 } else {
+  if (corpus.some(item => item.nativeSpeakerReviewed === true)) {
+    for (const document of ['README.md', 'README.fa.md']) {
+      const source = await readFile(resolve(root, document), 'utf8');
+      if (source.includes('no native-speaker reviews') || source.includes('هیچ نمونه‌ای برچسب بازبینی گویشور بومی ندارد')) {
+        failures.push(`${document} still reports zero native-speaker reviews.`);
+      }
+    }
+  }
   for (const document of currentCorpusDocuments) {
     const source = await readFile(resolve(root, document), 'utf8');
-    if (!source.includes(String(corpus.length))) {
+    // Check the actual bilingual corpus claims. A date or an old report
+    // elsewhere in a README must not accidentally satisfy the count check.
+    const expected = document === 'README.fa.md'
+      ? `- ${new Intl.NumberFormat('fa-IR', { useGrouping: false }).format(corpus.length)} نمونهٔ آزمون جهت متن`
+      : document === 'README.md' ? `- ${corpus.length} schema-validated direction fixtures` : String(corpus.length);
+    if (!source.includes(expected)) {
       failures.push(`${document} does not mention the current corpus size ${corpus.length}.`);
     }
   }

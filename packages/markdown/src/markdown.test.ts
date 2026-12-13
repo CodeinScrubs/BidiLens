@@ -1640,3 +1640,16 @@ describe('rich Markdown streaming', () => {
     ), { numRuns: 40, seed: 0xB1D1 });
   });
 });
+
+it.each([
+  ['Hello', 'سلام دنیا خیلی خیلی', 'ltr', 'rtl'],
+  ['سلام', 'Hello world in a subitem', 'rtl', 'ltr']
+])('keeps the base of %s independent from its longer nested item', async (parent, child, outer, inner) => {
+  const source = `- ${parent}\n    - ${child}`;
+  const rehypeOnly = String(await unified().use(remarkParse).use(remarkRehype)
+    .use(rehypeBidi).use(rehypeStringify).process(source));
+  for (const html of [await render(source), rehypeOnly, analyzeBidiMarkdown(new MarkdownIt(), source).html]) {
+    expect([...html.matchAll(/<li [^>]*?dir="(ltr|rtl)"/gu)].map(match => match[1])).toEqual([outer, inner]);
+    expect(html).not.toContain('<bdi');
+  }
+});

@@ -81,3 +81,81 @@ it('rehype respects host auto, uses a fixed base for inline isolates and leaves 
   rehypeBidi()(tree);
   expect(tree).toEqual(once);
 });
+
+it.each(['script', 'style', 'template', 'textarea', 'span'])('excludes non-prose %s from rehype evidence and edits', tagName => {
+  const tree: HastRoot = { type: 'root', children: [
+    { type: 'element', tagName: 'p', properties: {}, children: [
+      { type: 'text', value: 'Hello.' },
+      { type: 'element', tagName, properties: tagName === 'span' ? { hidden: true } : {},
+        children: [{ type: 'text', value: 'سلام دنیا خیلی خیلی خیلی' }] }
+    ] }
+  ] };
+  const original = structuredClone(tree);
+  rehypeBidi()(tree);
+  expect(tree).toEqual(original);
+});
+
+it('leaves whole hidden subtrees untouched during a mixed document transform', () => {
+  const tree: HastRoot = { type: 'root', children: [
+    { type: 'element', tagName: 'section', properties: { hidden: '' }, children: [
+      { type: 'element', tagName: 'p', properties: {}, children: [{ type: 'text', value: 'سلام React' }] }
+    ] },
+    { type: 'element', tagName: 'p', properties: { hidden: false }, children: [
+      { type: 'text', value: 'سلام دنیا React' },
+      { type: 'element', tagName: 'span', properties: { hidden: 'until-found' },
+        children: [{ type: 'text', value: 'This hidden English text cannot determine the base' }] }
+    ] }
+  ] };
+  const original = structuredClone(tree);
+  rehypeBidi()(tree);
+  expect(tree.children[0]).toEqual(original.children[0]);
+  expect(tree.children[1]).toMatchObject({ properties: { dir: 'rtl' } });
+  const paragraph = tree.children[1]!;
+  if (paragraph.type !== 'element') throw new Error('Expected paragraph');
+  expect(paragraph.children.at(-1)).toMatchObject({ children: [{ type: 'text' }] });
+});
+
+it('ignores remark hidden content before it reaches the HTML stage', () => {
+  const tree: MdastRoot = { type: 'root', children: [
+    { type: 'paragraph', children: [{ type: 'text', value: 'Hello' },
+      { type: 'strong', data: { hProperties: { hidden: true } }, children: [{ type: 'text', value: 'سلام دنیا خیلی خیلی خیلی' }] }] },
+    { type: 'blockquote', data: { hProperties: { hidden: true } }, children: [
+      { type: 'paragraph', children: [{ type: 'text', value: 'سلام دنیا' }] }
+    ] }
+  ] };
+  const original = structuredClone(tree);
+  remarkBidi()(tree);
+  expect(tree).toEqual(original);
+});
+
+it.each(['list_item_open', 'paragraph_open'])('uses the visible tight list base for authored %s', type => {
+  const md = new MarkdownIt();
+  md.core.ruler.after('inline', 'host', ({ tokens }) => {
+    const items = tokens.filter(t => t.type === type);
+    items[0]!.attrSet('dir', 'ltr');
+    items[1]!.attrSet('dir', 'auto');
+  });
+  const source = '- سلام دنیا React\n- سلام دنیا React';
+  const doc = analyzeBidiMarkdown(md, source);
+  expect(doc.html).toContain('<li dir="ltr"><bdi dir="rtl"');
+  expect(doc.html).toContain('<li dir="auto">سلام دنیا React</li>');
+  expect(doc.blocks.map(b => b.intervention)).toEqual([true, true, false, false]);
+  const stream = createBidiMarkdownStream(md);
+  for (const chunk of source) stream.push(chunk);
+  const last = stream.finish();
+  expect(last.document).toEqual(doc);
+  expect(last.direction.paragraphs[0]?.direction).toBe('ltr');
+});
+
+it('separates nested tight items and keeps visible loose paragraphs independent', () => {
+  const doc = analyzeBidiMarkdown(new MarkdownIt(), '- Hello\n    - سلام دنیا خیلی خیلی خیلی');
+  expect(doc.html).toContain('<li dir="ltr"');
+  expect(doc.blocks.map(b => b.direction)).toEqual(['ltr', 'ltr', 'rtl', 'rtl']);
+  const md = new MarkdownIt();
+  md.core.ruler.after('inline', 'host', ({ tokens }) => {
+    tokens.find(t => t.type === 'list_item_open')!.attrSet('dir', 'ltr');
+  });
+  const loose = analyzeBidiMarkdown(md, '- سلام دنیا React\n\n- Hello');
+  expect(loose.html).toContain('<p dir="rtl"');
+  expect(loose.blocks[1]?.direction).toBe('rtl');
+});
