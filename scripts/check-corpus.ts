@@ -42,6 +42,12 @@ if (cases[0]?.id !== 'fa-flagship-001') {
 }
 
 const ids = new Set<string>();
+// Keep non-language groups (edge, neutral, Markdown, etc.) separate. A tag
+// describes the fixture collection, not an inferred language or dialect.
+const metrics = new Map<string, {
+  cases: number; neutral: number; directionErrors: number; reviewed: number;
+  isolationCases: number; isolationErrors: number; securityCases: number; securityErrors: number;
+}>();
 
 if (JSON.stringify(cases) !== JSON.stringify(packagedCases)) {
   failed += 1;
@@ -79,8 +85,18 @@ for (const item of cases) {
     console.error(`${item.id ?? '<missing-id>'}: fixture shape is invalid`);
     continue;
   }
+  const group = item.tags[0]!;
+  const counts = metrics.get(group) ?? {
+    cases: 0, neutral: 0, directionErrors: 0, reviewed: 0,
+    isolationCases: 0, isolationErrors: 0, securityCases: 0, securityErrors: 0
+  };
+  metrics.set(group, counts);
+  counts.cases += 1;
+  if (item.nativeSpeakerReviewed) counts.reviewed += 1;
+  if (item.expected === 'neutral') counts.neutral += 1;
   const actual = detectDirection(item.text, { strategy: 'content-majority', fallback: 'neutral' });
   if (actual !== item.expected) {
+    counts.directionErrors += 1;
     failed += 1;
     console.error(`${item.id}: expected ${item.expected}, received ${actual}`);
   }
@@ -117,6 +133,7 @@ for (const item of cases) {
     }
   }
   if (item.expectedIsolations) {
+    counts.isolationCases += 1;
     const actualIsolations = isolationPlans.map((plan) => ({
       text: plan.text,
       direction: plan.direction,
@@ -124,23 +141,27 @@ for (const item of cases) {
     }));
     if (JSON.stringify(actualIsolations) !== JSON.stringify(item.expectedIsolations)) {
       failed += 1;
+      counts.isolationErrors += 1;
       console.error(`${item.id}: isolation plan mismatch: expected ${JSON.stringify(item.expectedIsolations)}, received ${JSON.stringify(actualIsolations)}`);
     }
   }
   if (item.expectedSecurityCodes) {
+    counts.securityCases += 1;
     const codes = new Set(scanBidiSecurity(item.text).findings.map((finding) => finding.code));
-    for (const expectedCode of item.expectedSecurityCodes) {
-      if (!codes.has(expectedCode)) {
-        failed += 1;
-        console.error(`${item.id}: expected security finding was not reported: ${expectedCode}`);
-      }
-    }
-    if (item.expectedSecurityCodes.length === 0 && codes.size > 0) {
+    const expected = new Set(item.expectedSecurityCodes);
+    const missing = [...expected].filter((code) => !codes.has(code));
+    const extra = [...codes].filter((code) => !expected.has(code));
+    if (missing.length || extra.length) {
+      counts.securityErrors += 1;
       failed += 1;
-      console.error(`${item.id}: expected no security findings, received ${[...codes].join(', ')}`);
+      console.error(`${item.id}: security codes missing=${JSON.stringify(missing)} extra=${JSON.stringify(extra)}`);
     }
   }
 }
+
+console.log('Corpus by primary tag (logical checks only, no rendered glyph or clipboard measurements):');
+console.table(Object.fromEntries([...metrics].sort(([a], [b]) => a.localeCompare(b))));
+console.log(`Distinct source strings: ${new Set(cases.map((item) => item.text)).size} of ${cases.length} fixtures.`);
 
 if (failed > 0) {
   process.exitCode = 1;
