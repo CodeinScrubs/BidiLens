@@ -9,6 +9,8 @@ const ignoredDirectories = new Set([
 const requiredDocuments = [
   'README.md',
   'README.fa.md',
+  'AGENTS.md',
+  'integrations/README.md',
   'CHANGELOG.md',
   'CODE_OF_CONDUCT.md',
   'CONTRIBUTING.md',
@@ -65,6 +67,17 @@ for (const document of requiredDocuments) await access(resolve(root, document));
 
 const files = (await markdownFiles(root)).sort((a, b) => a.localeCompare(b));
 const failures: string[] = [];
+const agentIndex = await readFile(resolve(root, 'llms.txt'), 'utf8');
+if (agentIndex !== await readFile(resolve(root, 'apps/demo/public/llms.txt'), 'utf8')) {
+  failures.push('Keep llms.txt and the public demo index synchronized.');
+}
+for (const match of agentIndex.matchAll(/https:\/\/github\.com\/CodeinScrubs\/BidiLens\/(?:blob|tree)\/main\/([^)#\s]+)/gu)) {
+  try {
+    await access(resolve(root, match[1]!));
+  } catch {
+    failures.push(`llms.txt references a missing path: ${match[1]}`);
+  }
+}
 let localLinkCount = 0;
 const markdownLink = /!?\[[^\]]*\]\(([^)]+)\)/gu;
 const rootManifest = JSON.parse(

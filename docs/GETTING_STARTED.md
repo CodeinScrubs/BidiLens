@@ -4,6 +4,10 @@ BidiLens helps render mixed RTL/LTR **content**. You do not need to reverse
 strings, change your database, switch your whole UI to RTL, or install every
 package. Start at one rendering boundary and keep the original text as data.
 
+For an existing product, try the [portable integration kit](../integrations/README.md).
+It includes a read-only planner, real browser assertions, streaming React and
+react-markdown examples. [Give an agent this starting point](../AGENTS.md).
+
 ## 1. Choose the boundary you already have
 
 | Your application renders… | Start here | Important boundary |
@@ -26,7 +30,7 @@ package. Start at one rendering boundary and keep the original text as data.
 Markdown should add the Markdown plugin to that pipeline, not flatten the
 Markdown into `BidiMessage` and then observe React's DOM.
 
-The JavaScript recipes below work with the published `0.3.3` APIs. They use
+The JavaScript recipes below work with the published `0.5.0` APIs. They use
 ESM; server-side JavaScript and the CLI require Node.js 22.12 or newer. Browser
 adapters target current standards-based browsers. Native platforms have their
 own requirements in the linked guides. Keep your existing compatible framework
