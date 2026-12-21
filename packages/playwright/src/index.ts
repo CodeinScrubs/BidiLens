@@ -239,49 +239,120 @@ export async function expectLogicalClipboard(
   expect(clipboard).toBe(expectedText);
 }
 
+export type TextOrderToken = string | { text: string; occurrence?: number };
+
+// All rectangles must come from one layout snapshot, even on a streaming page.
+async function measureTokens(locator: Locator, tokens: readonly TextOrderToken[], mode: 'raw' | 'edge' | 'order') {
+  const requests = tokens.map((entry) => {
+    const token = typeof entry === 'string' ? entry : entry.text;
+    const occurrence = typeof entry === 'string' ? 0 : entry.occurrence ?? 0;
+    if (!token) throw new Error('token must not be empty.');
+    if (!Number.isSafeInteger(occurrence) || occurrence < 0) throw new Error('occurrence must be a non-negative integer.');
+    return { token, occurrence };
+  });
+  return locator.evaluate((element, input) => {
+    const fullText = element.textContent ?? '';
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const nodes: Array<{ node: Text; start: number; end: number }> = [];
+    let offset = 0;
+    let current: Node | null;
+    while ((current = walker.nextNode()) !== null) {
+      const text = current as Text;
+      nodes.push({ node: text, start: offset, end: offset + text.length });
+      offset += text.length;
+    }
+    const block = element.getBoundingClientRect();
+    let top = -Infinity;
+    let bottom = Infinity;
+    const requests = input.requests.map(({ token, occurrence }) => {
+      let start = 0;
+      let end = 0;
+      for (let index = 0; index <= occurrence; index += 1) {
+        start = fullText.indexOf(token, end);
+        if (start < 0) throw new Error(`Token ${JSON.stringify(token)} occurrence ${occurrence} was not found.`);
+        end = start + token.length;
+      }
+      return { start, end, token, occurrence };
+    });
+    if (input.mode === 'order') {
+      const logical = [...requests].sort((a, b) => a.start - b.start);
+      if (logical.some((entry, index) => index > 0 && logical[index - 1]!.end > entry.start)) {
+        throw new Error('Text order requires distinct, non-overlapping source ranges.');
+      }
+    }
+    return requests.map(({ start, end, token, occurrence }) => {
+      const first = nodes.findIndex((entry) => start < entry.end);
+      const last = nodes.findIndex((entry) => end <= entry.end);
+      if (first < 0 || last < first) throw new Error('Token could not be mapped to rendered text nodes.');
+      const range = document.createRange();
+      range.setStart(nodes[first]!.node, start - nodes[first]!.start);
+      range.setEnd(nodes[last]!.node, end - nodes[last]!.start);
+      const rect = range.getBoundingClientRect();
+      if (input.mode !== 'raw') {
+        const message = `Token ${JSON.stringify(token)} occurrence ${occurrence} has no visible text geometry.`;
+        if (!(rect.width > 0 && rect.height > 0)) throw new Error(message);
+        for (const { node } of nodes.slice(first, last + 1)) {
+          if (!node.length) continue;
+          const parent = node.parentElement;
+          if (!parent || getComputedStyle(parent).visibility !== 'visible') throw new Error(message);
+          for (let ancestor: Element | null = parent; ancestor; ancestor = ancestor.parentElement) {
+            const style = getComputedStyle(ancestor);
+            if (style.display === 'none' || style.opacity === '0' || style.contentVisibility === 'hidden') {
+              throw new Error(message);
+            }
+          }
+        }
+      }
+      if (input.mode === 'order') {
+        // Element boxes can span several lines; check each text fragment instead.
+        for (const { node, start: base, end: limit } of nodes.slice(first, last + 1)) {
+          if (!node.length) continue;
+          range.setStart(node, Math.max(start, base) - base);
+          range.setEnd(node, Math.min(end, limit) - base);
+          for (const fragment of Array.from(range.getClientRects())) {
+            if (!fragment.width || !fragment.height) continue;
+            top = Math.max(top, fragment.top);
+            bottom = Math.min(bottom, fragment.bottom);
+          }
+        }
+        if (!(bottom > top) || !Number.isFinite(top)) throw new Error('Expected tokens on one horizontal line.');
+      }
+      return {
+        block: { left: block.left, right: block.right, width: block.width },
+        token: { left: rect.left, right: rect.right, width: rect.width },
+        distanceFromLtrStart: Math.abs(rect.left - block.left),
+        distanceFromRtlStart: Math.abs(block.right - rect.right)
+      };
+    });
+  }, { requests, mode });
+}
+
 /** Measures a logical token even when other runs are wrapped in inline markup. */
 export async function measureLogicalToken(
   locator: Locator,
   token: string,
   occurrence = 0
 ): Promise<LogicalTokenGeometry> {
-  if (!token) throw new Error('token must not be empty.');
-  if (!Number.isInteger(occurrence) || occurrence < 0) throw new Error('occurrence must be a non-negative integer.');
+  return (await measureTokens(locator, [{ text: token, occurrence }], 'raw'))[0]!;
+}
 
-  return locator.evaluate((element, request) => {
-    const fullText = element.textContent ?? '';
-    let tokenStart = -1;
-    let searchFrom = 0;
-    for (let index = 0; index <= request.occurrence; index += 1) {
-      tokenStart = fullText.indexOf(request.token, searchFrom);
-      if (tokenStart < 0) throw new Error(`Token ${JSON.stringify(request.token)} occurrence ${request.occurrence} was not found.`);
-      searchFrom = tokenStart + request.token.length;
-    }
-    const tokenEnd = tokenStart + request.token.length;
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    const nodes: Array<{ node: Text; start: number; end: number }> = [];
-    let logicalOffset = 0;
-    let current: Node | null;
-    while ((current = walker.nextNode()) !== null) {
-      const text = current.textContent ?? '';
-      nodes.push({ node: current as Text, start: logicalOffset, end: logicalOffset + text.length });
-      logicalOffset += text.length;
-    }
-    const first = nodes.find((entry) => tokenStart >= entry.start && tokenStart < entry.end);
-    const last = nodes.find((entry) => tokenEnd > entry.start && tokenEnd <= entry.end);
-    if (!first || !last) throw new Error('Token could not be mapped to rendered text nodes.');
-    const range = document.createRange();
-    range.setStart(first.node, tokenStart - first.start);
-    range.setEnd(last.node, tokenEnd - last.start);
-    const blockRect = element.getBoundingClientRect();
-    const tokenRect = range.getBoundingClientRect();
-    return {
-      block: { left: blockRect.left, right: blockRect.right, width: blockRect.width },
-      token: { left: tokenRect.left, right: tokenRect.right, width: tokenRect.width },
-      distanceFromLtrStart: Math.abs(tokenRect.left - blockRect.left),
-      distanceFromRtlStart: Math.abs(blockRect.right - tokenRect.right)
-    };
-  }, { token, occurrence });
+/** Assert physical reading order for distinct, non-overlapping tokens on one line. */
+export async function expectTextOrder(
+  locator: Locator,
+  tokens: readonly TextOrderToken[],
+  direction: TestDirection
+): Promise<void> {
+  if (tokens.length < 2) throw new Error('Expected at least two tokens.');
+  if (direction !== 'ltr' && direction !== 'rtl') throw new Error('Expected ltr or rtl direction.');
+  const boxes = await measureTokens(locator, tokens, 'order');
+  for (let index = 1; index < boxes.length; index += 1) {
+    const previous = boxes[index - 1]!.token;
+    const current = boxes[index]!.token;
+    const [left, right] = direction === 'ltr' ? [previous, current] : [current, previous];
+    // WebKit rounds adjacent word/period ranges outward by up to one CSS pixel.
+    const ordered = left.left < right.left && left.right <= right.left + 1 && left.right < right.right;
+    expect(ordered, `Expected ${direction} order at tokens ${index} and ${index + 1}: ${JSON.stringify([previous, current])}`).toBe(true);
+  }
 }
 
 /**
@@ -294,7 +365,7 @@ export async function expectTokenAtBaseStart(
   direction: TestDirection,
   occurrence = 0
 ): Promise<LogicalTokenGeometry> {
-  const geometry = await measureLogicalToken(locator, token, occurrence);
+  const geometry = (await measureTokens(locator, [{ text: token, occurrence }], 'edge'))[0]!;
   const startDistance = direction === 'rtl'
     ? geometry.distanceFromRtlStart
     : geometry.distanceFromLtrStart;

@@ -4,6 +4,7 @@ import type { Locator } from '@playwright/test';
 import {
   expectBidiBlock,
   expectLogicalClipboard,
+  expectTextOrder,
   expectTokenAtBaseStart,
   inspectBidiBlock,
   measureLogicalToken,
@@ -259,12 +260,28 @@ describe('Playwright bidi assertions', () => {
     expect(ltr.distanceFromRtlStart).toBe(150);
   });
 
+  it('does not mistake an empty range rectangle for a token at the LTR start', async () => {
+    document.body.innerHTML = '<p><span hidden>React</span>hello</p>';
+    const element = document.querySelector('p')!;
+    element.getBoundingClientRect = () => rectangle(0, 200);
+    Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => rectangle(0, 0)
+    });
+    await expect(expectTokenAtBaseStart(locatorFor(element), 'React', 'ltr')).rejects.toThrow(/visible/);
+  });
+
   it('rejects invalid token measurement requests with actionable errors', async () => {
     document.body.innerHTML = '<p>Hello world</p>';
     const locator = locatorFor(document.querySelector('p')!);
     await expect(measureLogicalToken(locator, '')).rejects.toThrow('token must not be empty');
     await expect(measureLogicalToken(locator, 'Hello', -1)).rejects.toThrow('non-negative integer');
     await expect(measureLogicalToken(locator, 'missing')).rejects.toThrow('was not found');
+    await expect(expectTextOrder(locator, ['Hello'], 'ltr')).rejects.toThrow('at least two');
+    await expect(expectTextOrder(locator, ['Hello', ''], 'ltr')).rejects.toThrow('must not be empty');
+    await expect(expectTextOrder(locator, ['Hello', { text: 'world', occurrence: 1 }], 'ltr'))
+      .rejects.toThrow('occurrence 1 was not found');
+    await expect(expectTextOrder(locator, ['Hello', 'world'], 'auto' as 'rtl')).rejects.toThrow('ltr or rtl');
   });
 
   it('selects, copies, and verifies the logical source through a page adapter', async () => {
