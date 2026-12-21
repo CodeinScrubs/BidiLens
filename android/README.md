@@ -18,6 +18,12 @@ The `:sample` application reproduces the photographed form-field, mixed-label,
 and leading-English cases. The project builds with JDK 21, Gradle 9.5.1,
 Android Gradle Plugin 9.3.2, compile SDK 36, and Kotlin 2.4.21.
 
+For toolchain updates, keep the library and Compose plugin versions in
+`consumer-smoke/build.gradle.kts` aligned with the root build. Run
+`pnpm run docs:check` from the repository root, then verify the wrapper,
+sample, API 35 tests and Java/Kotlin CodeQL job together. An isolated plugin
+bump can pass compilation but fail code analysis.
+
 ## Safety contract
 
 - Logical source strings are never reversed.
