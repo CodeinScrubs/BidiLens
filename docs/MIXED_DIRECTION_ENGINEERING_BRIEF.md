@@ -115,7 +115,7 @@ native-language review, screen-reader checks and a one-commit rollback. Do not
 mutate editable/IME-controlled DOM, stored chats or prompts. Native ports must
 run their own platform gates; browser fixtures do not certify a native app.
 
-Known remaining limits include intent ambiguity, native grapheme differences,
+Known remaining limits include intent ambiguity,
 UIKit independent-paragraph/restoration work, adversarial incremental workloads,
 and missing physical-device/accessibility/downstream-pilot evidence. See
 [production readiness](PRODUCTION_READINESS.md) and [limitations](LIMITATIONS.md).

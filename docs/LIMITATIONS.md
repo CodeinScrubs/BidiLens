@@ -99,10 +99,11 @@ inventing translations or relabeling existing examples would not close that gap.
 
 The current audit branch is not a production certification. The JavaScript
 core now validates full extended-grapheme rules against pinned Unicode 17
-vectors; native engines keep combining marks, joiners, emoji modifiers, and
-Arabic number signs with their base but do not yet share those full rules. Do not infer equivalent native cluster boundaries from the
-common direction corpus. UIKit multi-paragraph bases/restoration and marked
-composition remain open audit repairs. Plain Android Views and WPF
+vectors. Native engines do not segment graphemes in general; their isolation
+ranges match the JavaScript core on every single-line vector in the shared
+[parity table](CONFORMANCE.md#ports). UIKit multi-paragraph bases and
+restoration remain open audit repairs. UIKit replays the latest request after
+marked text ends, which is tested only with a simulated composition. Plain Android Views and WPF
 `TextBlock`/`TextBox` adapters use a whole-control base; independent paragraph
 policies require a supported paragraph renderer (Compose or WPF documents).
 

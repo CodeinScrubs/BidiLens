@@ -407,6 +407,55 @@ final class AppleAdapterTests: XCTestCase {
     }
 
     @MainActor
+    func testLatestRequestRunsWhenCompositionEnds() {
+        let center = NotificationCenter.default
+        let textView = CompositionTextView()
+        textView.text = "hello"
+        textView.textAlignment = .center
+        textView.compositionActive = true
+        BidiUIKit.apply(to: textView, alignment: .physicalLeft)
+        BidiUIKit.apply(to: textView, alignment: .physicalRight)
+        textView.text = rtl
+        center.post(name: UITextView.textDidChangeNotification, object: textView)
+        XCTAssertEqual(textView.textAlignment, .center)
+
+        textView.compositionActive = false
+        center.post(name: UITextView.textDidChangeNotification, object: textView)
+        XCTAssertEqual(textView.textAlignment, .right)
+        XCTAssertEqual(textView.text, rtl)
+
+        // A finished request must not run again over a later host change.
+        textView.textAlignment = .center
+        center.post(name: UITextView.textDidChangeNotification, object: textView)
+        XCTAssertEqual(textView.textAlignment, .center)
+
+        let textField = CompositionTextField()
+        textField.text = rtl
+        textField.textAlignment = .center
+        BidiUIKit.apply(to: textField, alignment: .physicalRight)
+        textField.compositionActive = true
+        BidiUIKit.apply(to: textField, alignment: .physicalLeft)
+        BidiUIKit.restore(textField)
+        XCTAssertEqual(textField.textAlignment, .right)
+        textField.compositionActive = false
+        center.post(name: UITextField.textDidEndEditingNotification, object: textField)
+        XCTAssertEqual(textField.textAlignment, .center)
+    }
+
+    @MainActor
+    func testDeferredRequestDoesNotRetainTheControl() {
+        weak var released: UITextView?
+        autoreleasepool {
+            let textView = CompositionTextView()
+            textView.text = rtl
+            textView.compositionActive = true
+            BidiUIKit.apply(to: textView)
+            released = textView
+        }
+        XCTAssertNil(released)
+    }
+
+    @MainActor
     func testMarkedTextDefersRestoreWithoutDiscardingManagedState() throws {
         let textView = CompositionTextView()
         textView.text = rtl

@@ -143,7 +143,7 @@ foo()! كان2026-12-22T10:30Z @userthe! `a	rtl	0-5:ltr:oppositedirectionrun,10-
 (021) 1234567 $x+1$ ) — مثلاً‌: از؟ A	rtl	1-19:ltr:oppositedirectionrun,36-37:ltr:oppositedirectionrun
 /usr/bin	neutral	
 𞤀 », €20 — مرحبا؛ في	rtl	6-9:ltr:number
-a/b/c؟ 3:1 | في“؛ ~/x! ́ را؟ deployment	rtl	0-5:ltr:path,7-10:ltr:number,18-21:ltr:path,22-24:ltr:oppositedirectionrun,29-39:ltr:oppositedirectionrun
+a/b/c؟ 3:1 | في“؛ ~/x! ́ را؟ deployment	rtl	0-5:ltr:path,7-10:ltr:number,18-21:ltr:path,29-39:ltr:oppositedirectionrun
 و؛ سلام	rtl	
 ( | ה-/میں ``a`b``	rtl	6-18:ltr:oppositedirectionrun
 foo()) to — F1! ندارد, میں	rtl	0-9:ltr:oppositedirectionrun,12-14:ltr:identifier
@@ -170,7 +170,7 @@ A: کتاب‌خانه؛ של $10 - x‍	rtl	0-1:ltr:identifier,17-20:ltr:number
 HTTP €20: 1️⃣ — v1.2 (v2)	neutral	
 5	neutral	
 ميشود ٪۵ + 10^9/L، x‍. ہے npm install	rtl	6-17:ltr:oppositedirectionrun,19-21:ltr:oppositedirectionrun,26-37:ltr:command
-20%، a/b/c - is. کتاب‌خانه! The ́؛ ٢٠٢٦/١٢/٢٢، fe80::1:2	rtl	0-3:ltr:number,5-10:ltr:path,13-15:ltr:oppositedirectionrun,28-33:ltr:oppositedirectionrun,35-45:ltr:number,47-56:ltr:number
+20%، a/b/c - is. کتاب‌خانه! The ́؛ ٢٠٢٦/١٢/٢٢، fe80::1:2	rtl	0-3:ltr:number,5-10:ltr:path,13-15:ltr:oppositedirectionrun,28-31:ltr:oppositedirectionrun,35-45:ltr:number,47-56:ltr:number
 به + to IT --flag	ltr	0-2:rtl:oppositedirectionrun,8-10:ltr:identifier
 ה-/(	rtl	
 C:\dir\f) C#نمی‌کند (中文 - فـــي | https://x.test/a?b=1	rtl	0-8:ltr:path,10-11:ltr:oppositedirectionrun,21-23:ltr:oppositedirectionrun,34-54:ltr:url
@@ -278,7 +278,7 @@ API npm install	neutral
 𞤀 /usr/bin	rtl	3-11:ltr:path
 است, ۷€20 — Straße + 20%	rtl	5-9:ltr:number,12-24:ltr:oppositedirectionrun
 git	ltr	
-https://x.test/a?b=1 ́, API‌ها (foo()	rtl	0-22:ltr:oppositedirectionrun,24-28:ltr:identifier,32-37:ltr:oppositedirectionrun
+https://x.test/a?b=1 ́, API‌ها (foo()	rtl	0-20:ltr:url,24-28:ltr:identifier,32-37:ltr:oppositedirectionrun
 C#. fe80::1:2 3.5mg 5x6/دارد हिन्दी ( $HOME	rtl	0-2:ltr:oppositedirectionrun,4-23:ltr:oppositedirectionrun,29-35:ltr:oppositedirectionrun,38-43:ltr:identifier
 anemia v1.2؟ npm install - GPUهای= 2,3-BPG — hello 5	rtl	0-11:ltr:oppositedirectionrun,13-30:ltr:command,35-42:ltr:oppositedirectionrun,45-52:ltr:oppositedirectionrun
 ۷) على، 1.API	rtl	0-1:ltr:number,8-13:ltr:oppositedirectionrun
@@ -1043,7 +1043,7 @@ deadbeef https://x.test/a?b=1: ہے @scope/pkg؛ 3–4 | ۱۴۰۵/۰۱/۰۲ | GP
 WARNING/F1 - 1,000,000 “	neutral	
 سلام --flag؟ 2026-12-22T10:30Z fe80::1:2. مثلاً‌! به؛ 5x6	rtl	5-11:ltr:oppositedirectionrun,13-40:ltr:number,54-57:ltr:oppositedirectionrun
 ٪۵ - ": نمی‌کند - و) npm run build	rtl	0-2:ltr:number,21-34:ltr:command
-كان: =، 37.5°C ́ | 中文 - A	rtl	8-16:ltr:oppositedirectionrun,19-25:ltr:oppositedirectionrun
+كان: =، 37.5°C ́ | 中文 - A	rtl	8-14:ltr:oppositedirectionrun,19-25:ltr:oppositedirectionrun
 macrophageها - ميشود/to, سلام	rtl	0-10:ltr:oppositedirectionrun,21-23:ltr:oppositedirectionrun
 20%, A، ۱۴۰۵/۰۱/۰۲, 1.API fe80::1:2	ltr	
 DAT+ `a؛ it's IT؛ X =! A: 😀 - 中文	ltr	0-3:ltr:identifier,14-16:ltr:identifier,18-19:ltr:identifier,23-24:ltr:identifier
@@ -1115,7 +1115,7 @@ F1؟ است: راgit( .NET، كان	rtl	0-2:ltr:identifier,11-14:ltr:oppositedir
 it's: world. foo() + RNA/DNA! v1.2 («, " - @user	ltr	
 ) 1:2:3! cm² =؟ HTTP، 10^9/L	ltr	2-7:ltr:number,16-20:ltr:identifier,22-24:ltr:number,25-28:ltr:path
 مثلاً	rtl	
-»؟ 5mg، ́! فـــي, pipeline	rtl	3-6:ltr:oppositedirectionrun,7-9:ltr:oppositedirectionrun,18-26:ltr:oppositedirectionrun
+»؟ 5mg، ́! فـــي, pipeline	rtl	3-6:ltr:oppositedirectionrun,18-26:ltr:oppositedirectionrun
 v1.2 camelCase/GPUهایعلى/p<0.05؛ %PATH%: A:	rtl	0-18:ltr:oppositedirectionrun,25-31:ltr:oppositedirectionrun,33-39:ltr:identifier,41-42:ltr:identifier
 של) go	rtl	4-6:ltr:oppositedirectionrun
 fe80::1:2 (@user - API‌ها. 1/2 + to؟ ) 127.0.0.1؛ ندارد	rtl	0-9:ltr:number,11-16:ltr:oppositedirectionrun,19-23:ltr:identifier,27-35:ltr:oppositedirectionrun,39-48:ltr:number
@@ -1386,7 +1386,7 @@ a (على/ازto	rtl	0-1:ltr:oppositedirectionrun,9-11:ltr:oppositedirectionrun
 camelCase | سلام، של — 3–4، --flag - /usr/bin مثلاً‌	rtl	0-9:ltr:identifier,23-26:ltr:number,28-34:ltr:oppositedirectionrun,37-45:ltr:path
 است 90° دنیا	rtl	4-7:ltr:number
 ؀۱۲ ۱-API/دارد to. le, APÍ	rtl	0-9:ltr:oppositedirectionrun,15-21:ltr:oppositedirectionrun,23-27:ltr:oppositedirectionrun
-میںReact - IT (۷ ́	rtl	3-8:ltr:identifier,11-13:ltr:identifier,15-18:ltr:oppositedirectionrun
+میںReact - IT (۷ ́	rtl	3-8:ltr:identifier,11-13:ltr:identifier,15-16:ltr:number
 ``a`b``. كِتَابٌ	rtl	0-7:ltr:code
 =: 5 \(y\) docker run) ۱۴۰۵/۰۱/۰۲ — GPUهای! IT ۱۴۰۵/۰۱/۰۲	rtl	3-21:ltr:oppositedirectionrun,23-33:ltr:number,36-39:ltr:identifier,44-57:ltr:oppositedirectionrun
 مرحبا (۷	rtl	7-8:ltr:number
@@ -1400,7 +1400,7 @@ cm² دنیا »	rtl	0-3:ltr:oppositedirectionrun
 €20! مرحبا +98 912 345 6789 (camelCase، مثلاً, 𝑥²	rtl	0-3:ltr:number,11-27:ltr:number,29-38:ltr:identifier,47-50:ltr:oppositedirectionrun
 RNA/DNA | und react-markdown	ltr	
 5؛ 1️⃣, 😀 ۱٬۲۰۰	neutral	0-1:ltr:number,3-6:ltr:number,11-16:ltr:number
-است/@user؟ ́، react-markdown API 2؟ Straße	rtl	5-9:ltr:oppositedirectionrun,10-12:ltr:oppositedirectionrun,14-34:ltr:identifier,36-42:ltr:oppositedirectionrun
+است/@user؟ ́، react-markdown API 2؟ Straße	rtl	5-9:ltr:oppositedirectionrun,14-34:ltr:identifier,36-42:ltr:oppositedirectionrun
 A:) docker run C#: كِتَابٌ API‌ها 20%، <b> (../src/x.ts	rtl	0-1:ltr:identifier,4-17:ltr:command,27-31:ltr:identifier,34-37:ltr:number,39-42:ltr:html,44-55:ltr:path
 ה- 5x6 — 𝑥²	rtl	3-12:ltr:oppositedirectionrun
 3.5mg. npm run build	ltr	
@@ -1413,7 +1413,7 @@ deployment ::1: كان، -5: " — میں	rtl	0-10:ltr:oppositedirectionrun,13-1
 A:, 3–4 + שלום	rtl	0-1:ltr:identifier,4-7:ltr:number
 https://x.test/a?b=1 + 𞤀 anemia (10:30 AMميشود — cm²) deadbeef	rtl	0-20:ltr:url,26-32:ltr:oppositedirectionrun,34-42:ltr:number,50-53:ltr:oppositedirectionrun,55-63:ltr:hash
 x‍) كِتَابٌ und	ltr	4-11:rtl:oppositedirectionrun
-X =́! foo() (و، ٪۵۲۰٪ — ميشود	rtl	0-11:ltr:oppositedirectionrun,16-21:ltr:number
+X =́! foo() (و، ٪۵۲۰٪ — ميشود	rtl	0-1:ltr:identifier,6-11:ltr:oppositedirectionrun,16-21:ltr:number
 React + کتاب‌خانه، "API". naïve	rtl	0-5:ltr:identifier,20-23:ltr:identifier,26-31:ltr:oppositedirectionrun
 RNA/DNA 10:30	neutral	
 a/b/c. نمی‌کند | API‌ها: @user! ../src/x.ts	rtl	0-5:ltr:path,17-21:ltr:identifier,25-30:ltr:oppositedirectionrun,32-43:ltr:path
@@ -1553,3 +1553,598 @@ WARNING) -5، fe80::1:2 ה- 👩🏽‍💻 anemia — naïve	rtl	0-7:ltr:opposi
 x‍ — 2026-12-22T10:30Z a 10:30	ltr	
 ../src/x.tsund، C# “/``a`b``؛ APÍ - {x}	ltr	0-14:ltr:path,20-28:ltr:path,30-34:ltr:identifier
 is, ميشود	rtl	0-2:ltr:oppositedirectionrun
+این API👨‍👩‍👧 است	rtl	4-7:ltr:identifier
+این hello 👨‍👩‍👧 است	rtl	4-9:ltr:oppositedirectionrun
+سلام👨‍👩‍👧API است	rtl	12-15:ltr:identifier
+see سلام 👨‍👩‍👧 here now	ltr	4-8:rtl:oppositedirectionrun
+این API🇮🇷 است	rtl	4-7:ltr:identifier
+این hello 🇮🇷 است	rtl	4-9:ltr:oppositedirectionrun
+سلام🇮🇷API است	rtl	8-11:ltr:identifier
+see سلام 🇮🇷 here now	ltr	4-8:rtl:oppositedirectionrun
+این API❤️ است	rtl	4-7:ltr:identifier
+این hello ❤️ است	rtl	4-9:ltr:oppositedirectionrun
+سلام❤️API است	rtl	6-9:ltr:identifier
+see سلام ❤️ here now	ltr	4-8:rtl:oppositedirectionrun
+این API⚠️ است	rtl	4-7:ltr:identifier
+این hello ⚠️ است	rtl	4-9:ltr:oppositedirectionrun
+سلام⚠️API است	rtl	6-9:ltr:identifier
+see سلام ⚠️ here now	ltr	4-8:rtl:oppositedirectionrun
+این API✅ است	rtl	4-7:ltr:identifier
+این hello ✅ است	rtl	4-9:ltr:oppositedirectionrun
+سلام✅API است	rtl	5-8:ltr:identifier
+see سلام ✅ here now	ltr	4-8:rtl:oppositedirectionrun
+این API👍🏽 است	rtl	4-7:ltr:identifier
+این hello 👍🏽 است	rtl	4-9:ltr:oppositedirectionrun
+سلام👍🏽API است	rtl	8-11:ltr:identifier
+see سلام 👍🏽 here now	ltr	4-8:rtl:oppositedirectionrun
+این API🏳️‍🌈 است	rtl	4-7:ltr:identifier
+این hello 🏳️‍🌈 است	rtl	4-9:ltr:oppositedirectionrun
+سلام🏳️‍🌈API است	rtl	10-13:ltr:identifier
+see سلام 🏳️‍🌈 here now	ltr	4-8:rtl:oppositedirectionrun
+این API👩‍⚕️ است	rtl	4-7:ltr:identifier
+این hello 👩‍⚕️ است	rtl	4-9:ltr:oppositedirectionrun
+سلام👩‍⚕️API است	rtl	9-12:ltr:identifier
+see سلام 👩‍⚕️ here now	ltr	4-8:rtl:oppositedirectionrun
+این API1️⃣ است	rtl	4-10:ltr:oppositedirectionrun
+این hello 1️⃣ است	rtl	4-13:ltr:oppositedirectionrun
+سلام1️⃣API است	rtl	7-10:ltr:identifier
+see سلام 1️⃣ here now	ltr	4-8:rtl:oppositedirectionrun
+این API©️ است	rtl	4-7:ltr:identifier
+این hello ©️ است	rtl	4-9:ltr:oppositedirectionrun
+سلام©️API است	rtl	6-9:ltr:identifier
+see سلام ©️ here now	ltr	4-8:rtl:oppositedirectionrun
+این React्् است	rtl	4-11:ltr:oppositedirectionrun
+این ््̈React است	rtl	7-12:ltr:identifier
+سلام्̀API است	rtl	6-9:ltr:identifier
+APÏ्̀سلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلام्‌ is here	ltr	9-15:rtl:oppositedirectionrun
+این Reacẗ्‌ است	rtl	4-12:ltr:oppositedirectionrun
+این ्‍React است	rtl	6-11:ltr:identifier
+سلام्̈‍API است	rtl	7-10:ltr:identifier
+API्🇦سلام است	rtl	0-4:ltr:oppositedirectionrun
+the word سلام्̈🇦 is here	ltr	9-15:rtl:oppositedirectionrun
+این React्۝ است	rtl	4-10:ltr:oppositedirectionrun
+این ्̈۝React است	rtl	6-12:ltr:identifier
+سلام्ःAPI است	rtl	6-9:ltr:identifier
+APÏ्ःسلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلام्ᄀ is here	ltr	9-14:rtl:oppositedirectionrun
+این Reacẗ्ᄀ است	rtl	4-12:ltr:oppositedirectionrun
+این ्ᅠReact است	rtl	5-11:ltr:oppositedirectionrun
+سلام्̈ᅠAPI است	rtl	6-10:ltr:oppositedirectionrun
+API्ᆨسلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلام्̈ᆨ is here	ltr	9-15:rtl:oppositedirectionrun
+این React्가 است	rtl	4-11:ltr:oppositedirectionrun
+این ्̈가React است	rtl	6-12:ltr:oppositedirectionrun
+سلام्각API است	rtl	5-9:ltr:oppositedirectionrun
+APÏ्각سلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلام्क is here	ltr	9-14:rtl:oppositedirectionrun
+این Reacẗ्क است	rtl	4-12:ltr:oppositedirectionrun
+این ्©React است	rtl	6-11:ltr:identifier
+سلام्̈©API است	rtl	7-10:ltr:identifier
+API् سلام است	rtl	0-4:ltr:oppositedirectionrun
+the word سلام्̈  is here	ltr	9-15:rtl:oppositedirectionrun
+این React्͸ است	rtl	4-10:ltr:oppositedirectionrun
+این ्̈͸React است	rtl	7-12:ltr:identifier
+سلام्̀API است	rtl	6-9:ltr:identifier
+APÌ्̈سلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلام̀̀ is here	ltr	9-15:rtl:oppositedirectionrun
+این React̀̈̀ است	rtl	4-12:ltr:oppositedirectionrun
+این ̀‌React است	rtl	6-11:ltr:identifier
+سلام̀̈‌API است	rtl	7-10:ltr:identifier
+APÌ‍سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلام̀̈‍ is here	ltr	9-16:rtl:oppositedirectionrun
+این React̀🇦 است	rtl	4-10:ltr:oppositedirectionrun
+این ̀̈🇦React است	rtl	8-13:ltr:identifier
+سلام̀۝API است	rtl	5-9:ltr:identifier
+APÌ̈۝سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلام̀ः is here	ltr	9-15:rtl:oppositedirectionrun
+این React̀̈ः است	rtl	4-12:ltr:oppositedirectionrun
+این ̀ᄀReact است	rtl	5-11:ltr:oppositedirectionrun
+سلام̀̈ᄀAPI است	rtl	6-10:ltr:oppositedirectionrun
+APÌᅠسلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلام̀̈ᅠ is here	ltr	9-15:rtl:oppositedirectionrun
+این React̀ᆨ است	rtl	4-11:ltr:oppositedirectionrun
+این ̀̈ᆨReact است	rtl	6-12:ltr:oppositedirectionrun
+سلام̀가API است	rtl	5-9:ltr:oppositedirectionrun
+APÌ̈가سلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلام̀각 is here	ltr	9-14:rtl:oppositedirectionrun
+این React̀̈각 است	rtl	4-12:ltr:oppositedirectionrun
+این ̀कReact است	rtl	5-11:ltr:oppositedirectionrun
+سلام̀̈कAPI است	rtl	6-10:ltr:oppositedirectionrun
+APÌ©سلام است	rtl	0-4:ltr:oppositedirectionrun
+the word سلام̀̈© is here	ltr	9-15:rtl:oppositedirectionrun
+این React̀  است	rtl	4-10:ltr:oppositedirectionrun
+این ̀̈ React است	rtl	7-12:ltr:identifier
+سلام̀͸API است	rtl	6-9:ltr:identifier
+APÌ̈͸سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلام‌् is here	ltr	9-15:rtl:oppositedirectionrun
+این React‌्̈ است	rtl	4-12:ltr:identifier
+این ‌̀React است	rtl	6-11:ltr:identifier
+سلام‌̈̀API است	rtl	7-10:ltr:identifier
+API‌‌سلام است	rtl	0-5:ltr:identifier
+the word سلام‌̈‌ is here	ltr	9-16:rtl:oppositedirectionrun
+این React‌‍ است	rtl	4-11:ltr:identifier
+این ‌̈‍React است	rtl	7-12:ltr:identifier
+سلام‌🇦API است	rtl	7-10:ltr:identifier
+API‌̈🇦سلام است	rtl	0-5:ltr:identifier
+the word سلام‌۝ is here	ltr	9-14:rtl:oppositedirectionrun
+این React‌̈۝ است	rtl	4-11:ltr:identifier
+این ‌ःReact است	rtl	6-11:ltr:identifier
+سلام‌̈ःAPI است	rtl	7-10:ltr:identifier
+API‌ᄀسلام است	rtl	0-5:ltr:identifier
+the word سلام‌̈ᄀ is here	ltr	9-15:rtl:oppositedirectionrun
+این React‌ᅠ است	rtl	4-11:ltr:identifier
+این ‌̈ᅠReact است	rtl	6-12:ltr:oppositedirectionrun
+سلام‌ᆨAPI است	rtl	5-9:ltr:oppositedirectionrun
+API‌̈ᆨسلام است	rtl	0-6:ltr:identifier
+the word سلام‌가 is here	ltr	9-14:rtl:oppositedirectionrun
+این React‌̈가 است	rtl	4-12:ltr:identifier
+این ‌각React است	rtl	5-11:ltr:oppositedirectionrun
+سلام‌̈각API است	rtl	6-10:ltr:oppositedirectionrun
+API‌कسلام است	rtl	0-5:ltr:identifier
+the word سلام‌̈क is here	ltr	9-15:rtl:oppositedirectionrun
+این React‌© است	rtl	4-10:ltr:identifier
+این ‌̈©React است	rtl	7-12:ltr:identifier
+سلام‌ API است	rtl	6-9:ltr:identifier
+API‌̈ سلام است	rtl	0-5:ltr:identifier
+the word سلام‌͸ is here	ltr	9-14:rtl:oppositedirectionrun
+این React‌̈͸ است	rtl	4-11:ltr:identifier
+این ‍्React است	rtl	6-11:ltr:identifier
+سلام‍्̈API است	rtl	7-10:ltr:identifier
+API‍̀سلام است	rtl	0-5:ltr:identifier
+the word سلام‍̈̀ is here	ltr	9-16:rtl:oppositedirectionrun
+این React‍‌ است	rtl	4-11:ltr:identifier
+این ‍̈‌React است	rtl	7-12:ltr:identifier
+سلام‍‍API است	rtl	6-9:ltr:identifier
+API‍̈‍سلام است	rtl	0-6:ltr:identifier
+the word سلام‍🇦 is here	ltr	9-14:rtl:oppositedirectionrun
+این React‍̈🇦 است	rtl	4-11:ltr:identifier
+این ‍۝React است	rtl	5-11:ltr:identifier
+سلام‍̈۝API است	rtl	6-10:ltr:identifier
+API‍ःسلام است	rtl	0-5:ltr:identifier
+the word سلام‍̈ः is here	ltr	9-16:rtl:oppositedirectionrun
+این React‍ᄀ است	rtl	4-11:ltr:identifier
+این ‍̈ᄀReact است	rtl	6-12:ltr:oppositedirectionrun
+سلام‍ᅠAPI است	rtl	5-9:ltr:oppositedirectionrun
+API‍̈ᅠسلام است	rtl	0-6:ltr:identifier
+the word سلام‍ᆨ is here	ltr	9-14:rtl:oppositedirectionrun
+این React‍̈ᆨ است	rtl	4-12:ltr:identifier
+این ‍가React است	rtl	5-11:ltr:oppositedirectionrun
+سلام‍̈가API است	rtl	6-10:ltr:oppositedirectionrun
+API‍각سلام است	rtl	0-5:ltr:identifier
+the word سلام‍̈각 is here	ltr	9-15:rtl:oppositedirectionrun
+این React‍क است	rtl	4-11:ltr:identifier
+این ‍̈कReact است	rtl	6-12:ltr:oppositedirectionrun
+سلام‍©API است	rtl	6-9:ltr:identifier
+API‍̈©سلام است	rtl	0-5:ltr:identifier
+the word سلام‍  is here	ltr	9-14:rtl:oppositedirectionrun
+این React‍̈  است	rtl	4-11:ltr:identifier
+این ‍͸React است	rtl	6-11:ltr:identifier
+سلام‍̈͸API است	rtl	7-10:ltr:identifier
+API🇦्سلام است	rtl	0-3:ltr:identifier
+the word سلام🇦्̈ is here	ltr	9-13:rtl:oppositedirectionrun
+این React🇦̀ است	rtl	4-9:ltr:identifier
+این 🇦̈̀React است	rtl	8-13:ltr:identifier
+سلام🇦‌API است	rtl	7-10:ltr:identifier
+API🇦̈‌سلام است	rtl	0-3:ltr:identifier
+the word سلام🇦‍ is here	ltr	9-13:rtl:oppositedirectionrun
+این React🇦̈‍ است	rtl	4-9:ltr:identifier
+این 🇦🇦React است	rtl	8-13:ltr:identifier
+سلام🇦̈🇦API است	rtl	9-12:ltr:identifier
+API🇦۝سلام است	rtl	0-3:ltr:identifier
+the word سلام🇦̈۝ is here	ltr	9-13:rtl:oppositedirectionrun
+این React🇦ः است	rtl	4-9:ltr:identifier
+این 🇦̈ःReact است	rtl	8-13:ltr:identifier
+سلام🇦ᄀAPI است	rtl	6-10:ltr:oppositedirectionrun
+API🇦̈ᄀسلام است	rtl	0-3:ltr:identifier,6-7:ltr:oppositedirectionrun
+the word سلام🇦ᅠ is here	ltr	9-13:rtl:oppositedirectionrun
+این React🇦̈ᅠ است	rtl	4-9:ltr:identifier,12-13:ltr:oppositedirectionrun
+این 🇦ᆨReact است	rtl	6-12:ltr:oppositedirectionrun
+سلام🇦̈ᆨAPI است	rtl	7-11:ltr:oppositedirectionrun
+API🇦가سلام است	rtl	0-3:ltr:identifier,5-6:ltr:oppositedirectionrun
+the word سلام🇦̈가 is here	ltr	9-13:rtl:oppositedirectionrun
+این React🇦각 است	rtl	4-9:ltr:identifier,11-12:ltr:oppositedirectionrun
+این 🇦̈각React است	rtl	7-13:ltr:oppositedirectionrun
+سلام🇦कAPI است	rtl	6-10:ltr:oppositedirectionrun
+API🇦̈कسلام است	rtl	0-3:ltr:identifier,6-7:ltr:oppositedirectionrun
+the word سلام🇦© is here	ltr	9-13:rtl:oppositedirectionrun
+این React🇦̈© است	rtl	4-9:ltr:identifier
+این 🇦 React است	rtl	7-12:ltr:identifier
+سلام🇦̈ API است	rtl	8-11:ltr:identifier
+API🇦͸سلام است	rtl	0-3:ltr:identifier
+the word سلام🇦̈͸ is here	ltr	9-13:rtl:oppositedirectionrun
+این React۝् است	rtl	4-9:ltr:identifier
+این ۝्̈React است	rtl	7-12:ltr:identifier
+سلام۝̀API است	rtl	6-9:ltr:identifier
+API۝̈̀سلام است	rtl	0-3:ltr:identifier
+the word سلام۝‌ is here	ltr	9-13:rtl:oppositedirectionrun
+این React۝̈‌ است	rtl	4-9:ltr:identifier
+این ۝‍React است	rtl	6-11:ltr:identifier
+سلام۝̈‍API است	rtl	7-10:ltr:identifier
+API۝🇦سلام است	rtl	0-3:ltr:identifier
+the word سلام۝̈🇦 is here	ltr	9-13:rtl:oppositedirectionrun
+این React۝۝ است	rtl	4-9:ltr:identifier
+این ۝̈۝React است	rtl	6-12:ltr:identifier
+سلام۝ःAPI است	rtl	6-9:ltr:identifier
+API۝̈ःسلام است	rtl	0-3:ltr:identifier
+the word سلام۝ᄀ is here	ltr	9-13:rtl:oppositedirectionrun
+این React۝̈ᄀ است	rtl	4-9:ltr:identifier,11-12:ltr:oppositedirectionrun
+این ۝ᅠReact است	rtl	4-11:ltr:oppositedirectionrun
+سلام۝̈ᅠAPI است	rtl	6-10:ltr:oppositedirectionrun
+API۝ᆨسلام است	rtl	0-5:ltr:identifier
+the word سلام۝̈ᆨ is here	ltr	9-13:rtl:oppositedirectionrun
+این React۝가 است	rtl	4-11:ltr:identifier
+این ۝̈가React است	rtl	6-12:ltr:oppositedirectionrun
+سلام۝각API است	rtl	4-9:ltr:oppositedirectionrun
+API۝̈각سلام است	rtl	0-3:ltr:identifier,5-6:ltr:oppositedirectionrun
+the word سلام۝क is here	ltr	9-13:rtl:oppositedirectionrun
+این React۝̈क است	rtl	4-9:ltr:identifier,11-12:ltr:oppositedirectionrun
+این ۝©React است	rtl	6-11:ltr:identifier
+سلام۝̈©API است	rtl	7-10:ltr:identifier
+API۝ سلام است	rtl	0-3:ltr:identifier
+the word سلام۝̈  is here	ltr	9-13:rtl:oppositedirectionrun
+این React۝͸ است	rtl	4-9:ltr:identifier
+این ۝̈͸React است	rtl	7-12:ltr:identifier
+سلامः्API است	rtl	6-9:ltr:identifier
+APIः्̈سلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلامः̀ is here	ltr	9-15:rtl:oppositedirectionrun
+این Reactः̈̀ است	rtl	4-12:ltr:oppositedirectionrun
+این ः‌React است	rtl	6-11:ltr:identifier
+سلامः̈‌API است	rtl	7-10:ltr:identifier
+APIः‍سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامः̈‍ is here	ltr	9-16:rtl:oppositedirectionrun
+این Reactः🇦 است	rtl	4-10:ltr:oppositedirectionrun
+این ः̈🇦React است	rtl	8-13:ltr:identifier
+سلامः۝API است	rtl	5-9:ltr:identifier
+APIः̈۝سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامःः is here	ltr	9-15:rtl:oppositedirectionrun
+این Reactः̈ः است	rtl	4-12:ltr:oppositedirectionrun
+این ःᄀReact است	rtl	5-11:ltr:oppositedirectionrun
+سلامः̈ᄀAPI است	rtl	6-10:ltr:oppositedirectionrun
+APIःᅠسلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامः̈ᅠ is here	ltr	9-15:rtl:oppositedirectionrun
+این Reactःᆨ است	rtl	4-11:ltr:oppositedirectionrun
+این ः̈ᆨReact است	rtl	6-12:ltr:oppositedirectionrun
+سلامः가API است	rtl	5-9:ltr:oppositedirectionrun
+APIः̈가سلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلامः각 is here	ltr	9-14:rtl:oppositedirectionrun
+این Reactः̈각 است	rtl	4-12:ltr:oppositedirectionrun
+این ःकReact است	rtl	5-11:ltr:oppositedirectionrun
+سلامः̈कAPI است	rtl	6-10:ltr:oppositedirectionrun
+APIः©سلام است	rtl	0-4:ltr:oppositedirectionrun
+the word سلامः̈© is here	ltr	9-15:rtl:oppositedirectionrun
+این Reactः  است	rtl	4-10:ltr:oppositedirectionrun
+این ः̈ React است	rtl	7-12:ltr:identifier
+سلامः͸API است	rtl	6-9:ltr:identifier
+APIः̈͸سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامᄀ् is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᄀ्̈ است	rtl	4-12:ltr:oppositedirectionrun
+این ᄀ̀React است	rtl	4-11:ltr:oppositedirectionrun
+سلامᄀ̈̀API است	rtl	4-10:ltr:oppositedirectionrun
+APIᄀ‌سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامᄀ̈‌ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᄀ‍ است	rtl	4-11:ltr:oppositedirectionrun
+این ᄀ̈‍React است	rtl	4-12:ltr:oppositedirectionrun
+سلامᄀ🇦API است	rtl	4-5:ltr:oppositedirectionrun,7-10:ltr:identifier
+APIᄀ̈🇦سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامᄀ۝ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᄀ̈۝ است	rtl	4-11:ltr:oppositedirectionrun
+این ᄀःReact است	rtl	4-11:ltr:oppositedirectionrun
+سلامᄀ̈ःAPI است	rtl	4-10:ltr:oppositedirectionrun
+APIᄀᄀسلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامᄀ̈ᄀ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᄀᅠ است	rtl	4-11:ltr:oppositedirectionrun
+این ᄀ̈ᅠReact است	rtl	4-12:ltr:oppositedirectionrun
+سلامᄀᆨAPI است	rtl	4-9:ltr:oppositedirectionrun
+APIᄀ̈ᆨسلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلامᄀ가 is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᄀ̈가 است	rtl	4-12:ltr:oppositedirectionrun
+این ᄀ각React است	rtl	4-11:ltr:oppositedirectionrun
+سلامᄀ̈각API است	rtl	4-10:ltr:oppositedirectionrun
+APIᄀकسلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامᄀ̈क is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᄀ© است	rtl	4-10:ltr:oppositedirectionrun
+این ᄀ̈©React است	rtl	4-6:ltr:oppositedirectionrun,7-12:ltr:identifier
+سلامᄀ API است	rtl	4-9:ltr:oppositedirectionrun
+APIᄀ̈ سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامᄀ͸ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᄀ̈͸ است	rtl	4-11:ltr:oppositedirectionrun
+این ᅠ्React است	rtl	4-11:ltr:oppositedirectionrun
+سلامᅠ्̈API است	rtl	4-10:ltr:oppositedirectionrun
+APIᅠ̀سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامᅠ̈̀ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᅠ‌ است	rtl	4-11:ltr:oppositedirectionrun
+این ᅠ̈‌React است	rtl	4-12:ltr:oppositedirectionrun
+سلامᅠ‍API است	rtl	4-9:ltr:oppositedirectionrun
+APIᅠ̈‍سلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلامᅠ🇦 is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᅠ̈🇦 است	rtl	4-11:ltr:oppositedirectionrun
+این ᅠ۝React است	rtl	4-11:ltr:oppositedirectionrun
+سلامᅠ̈۝API است	rtl	4-10:ltr:oppositedirectionrun
+APIᅠःسلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامᅠ̈ः is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᅠᄀ است	rtl	4-11:ltr:oppositedirectionrun
+این ᅠ̈ᄀReact است	rtl	4-12:ltr:oppositedirectionrun
+سلامᅠᅠAPI است	rtl	4-9:ltr:oppositedirectionrun
+APIᅠ̈ᅠسلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلامᅠᆨ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᅠ̈ᆨ است	rtl	4-12:ltr:oppositedirectionrun
+این ᅠ가React است	rtl	4-11:ltr:oppositedirectionrun
+سلامᅠ̈가API است	rtl	4-10:ltr:oppositedirectionrun
+APIᅠ각سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامᅠ̈각 is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᅠक است	rtl	4-11:ltr:oppositedirectionrun
+این ᅠ̈कReact است	rtl	4-12:ltr:oppositedirectionrun
+سلامᅠ©API است	rtl	4-5:ltr:oppositedirectionrun,6-9:ltr:identifier
+APIᅠ̈©سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامᅠ  is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᅠ̈  است	rtl	4-11:ltr:oppositedirectionrun
+این ᅠ͸React است	rtl	4-5:ltr:oppositedirectionrun,6-11:ltr:identifier
+سلامᅠ̈͸API است	rtl	4-6:ltr:oppositedirectionrun,7-10:ltr:identifier
+APIᆨ्سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامᆨ्̈ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᆨ̀ است	rtl	4-11:ltr:oppositedirectionrun
+این ᆨ̈̀React است	rtl	4-12:ltr:oppositedirectionrun
+سلامᆨ‌API است	rtl	4-9:ltr:oppositedirectionrun
+APIᆨ̈‌سلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلامᆨ‍ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᆨ̈‍ است	rtl	4-12:ltr:oppositedirectionrun
+این ᆨ🇦React است	rtl	4-5:ltr:oppositedirectionrun,7-12:ltr:identifier
+سلامᆨ̈🇦API است	rtl	4-6:ltr:oppositedirectionrun,8-11:ltr:identifier
+APIᆨ۝سلام است	rtl	0-4:ltr:oppositedirectionrun
+the word سلامᆨ̈۝ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᆨः است	rtl	4-11:ltr:oppositedirectionrun
+این ᆨ̈ःReact است	rtl	4-12:ltr:oppositedirectionrun
+سلامᆨᄀAPI است	rtl	4-9:ltr:oppositedirectionrun
+APIᆨ̈ᄀسلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلامᆨᅠ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᆨ̈ᅠ است	rtl	4-12:ltr:oppositedirectionrun
+این ᆨᆨReact است	rtl	4-11:ltr:oppositedirectionrun
+سلامᆨ̈ᆨAPI است	rtl	4-10:ltr:oppositedirectionrun
+APIᆨ가سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامᆨ̈가 is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᆨ각 است	rtl	4-11:ltr:oppositedirectionrun
+این ᆨ̈각React است	rtl	4-12:ltr:oppositedirectionrun
+سلامᆨकAPI است	rtl	4-9:ltr:oppositedirectionrun
+APIᆨ̈कسلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلامᆨ© is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactᆨ̈© است	rtl	4-11:ltr:oppositedirectionrun
+این ᆨ React است	rtl	4-11:ltr:oppositedirectionrun
+سلامᆨ̈ API است	rtl	4-10:ltr:oppositedirectionrun
+APIᆨ͸سلام است	rtl	0-4:ltr:oppositedirectionrun
+the word سلامᆨ̈͸ is here	ltr	9-13:rtl:oppositedirectionrun
+این React가् است	rtl	4-11:ltr:oppositedirectionrun
+این 가्̈React است	rtl	4-12:ltr:oppositedirectionrun
+سلام가̀API است	rtl	4-9:ltr:oppositedirectionrun
+API가̈̀سلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلام가‌ is here	ltr	9-13:rtl:oppositedirectionrun
+این React가̈‌ است	rtl	4-12:ltr:oppositedirectionrun
+این 가‍React است	rtl	4-11:ltr:oppositedirectionrun
+سلام가̈‍API است	rtl	4-10:ltr:oppositedirectionrun
+API가🇦سلام است	rtl	0-4:ltr:oppositedirectionrun
+the word سلام가̈🇦 is here	ltr	9-13:rtl:oppositedirectionrun
+این React가۝ است	rtl	4-10:ltr:oppositedirectionrun
+این 가̈۝React است	rtl	4-12:ltr:oppositedirectionrun
+سلام가ःAPI است	rtl	4-9:ltr:oppositedirectionrun
+API가̈ःسلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلام가ᄀ is here	ltr	9-13:rtl:oppositedirectionrun
+این React가̈ᄀ است	rtl	4-12:ltr:oppositedirectionrun
+این 가ᅠReact است	rtl	4-11:ltr:oppositedirectionrun
+سلام가̈ᅠAPI است	rtl	4-10:ltr:oppositedirectionrun
+API각سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلام가̈ᆨ is here	ltr	9-13:rtl:oppositedirectionrun
+این React가가 است	rtl	4-11:ltr:oppositedirectionrun
+این 가̈가React است	rtl	4-12:ltr:oppositedirectionrun
+سلام가각API است	rtl	4-9:ltr:oppositedirectionrun
+API가̈각سلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلام가क is here	ltr	9-13:rtl:oppositedirectionrun
+این React가̈क است	rtl	4-12:ltr:oppositedirectionrun
+این 가©React است	rtl	4-5:ltr:oppositedirectionrun,6-11:ltr:identifier
+سلام가̈©API است	rtl	4-6:ltr:oppositedirectionrun,7-10:ltr:identifier
+API가 سلام است	rtl	0-4:ltr:oppositedirectionrun
+the word سلام가̈  is here	ltr	9-13:rtl:oppositedirectionrun
+این React가͸ است	rtl	4-10:ltr:oppositedirectionrun
+این 가̈͸React است	rtl	4-6:ltr:oppositedirectionrun,7-12:ltr:identifier
+سلام각्API است	rtl	4-9:ltr:oppositedirectionrun
+API각्̈سلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلام각̀ is here	ltr	9-13:rtl:oppositedirectionrun
+این React각̈̀ است	rtl	4-12:ltr:oppositedirectionrun
+این 각‌React است	rtl	4-11:ltr:oppositedirectionrun
+سلام각̈‌API است	rtl	4-10:ltr:oppositedirectionrun
+API각‍سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلام각̈‍ is here	ltr	9-13:rtl:oppositedirectionrun
+این React각🇦 است	rtl	4-10:ltr:oppositedirectionrun
+این 각̈🇦React است	rtl	4-6:ltr:oppositedirectionrun,8-13:ltr:identifier
+سلام각۝API است	rtl	4-9:ltr:oppositedirectionrun
+API각̈۝سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلام각ः is here	ltr	9-13:rtl:oppositedirectionrun
+این React각̈ः است	rtl	4-12:ltr:oppositedirectionrun
+این 각ᄀReact است	rtl	4-11:ltr:oppositedirectionrun
+سلام각̈ᄀAPI است	rtl	4-10:ltr:oppositedirectionrun
+API각ᅠسلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلام각̈ᅠ is here	ltr	9-13:rtl:oppositedirectionrun
+این React각ᆨ است	rtl	4-11:ltr:oppositedirectionrun
+این 각̈ᆨReact است	rtl	4-12:ltr:oppositedirectionrun
+سلام각가API است	rtl	4-9:ltr:oppositedirectionrun
+API각̈가سلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلام각각 is here	ltr	9-13:rtl:oppositedirectionrun
+این React각̈각 است	rtl	4-12:ltr:oppositedirectionrun
+این 각कReact است	rtl	4-11:ltr:oppositedirectionrun
+سلام각̈कAPI است	rtl	4-10:ltr:oppositedirectionrun
+API각©سلام است	rtl	0-4:ltr:oppositedirectionrun
+the word سلام각̈© is here	ltr	9-13:rtl:oppositedirectionrun
+این React각  است	rtl	4-10:ltr:oppositedirectionrun
+این 각̈ React است	rtl	4-12:ltr:oppositedirectionrun
+سلام각͸API است	rtl	4-5:ltr:oppositedirectionrun,6-9:ltr:identifier
+API각̈͸سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامक् is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactक्̈ است	rtl	4-12:ltr:oppositedirectionrun
+این क̀React است	rtl	4-11:ltr:oppositedirectionrun
+سلامक̈̀API است	rtl	4-10:ltr:oppositedirectionrun
+APIक‌سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامक̈‌ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactक‍ است	rtl	4-11:ltr:oppositedirectionrun
+این क̈‍React است	rtl	4-12:ltr:oppositedirectionrun
+سلامक🇦API است	rtl	4-5:ltr:oppositedirectionrun,7-10:ltr:identifier
+APIक̈🇦سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامक۝ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactक̈۝ است	rtl	4-11:ltr:oppositedirectionrun
+این कःReact است	rtl	4-11:ltr:oppositedirectionrun
+سلامक̈ःAPI است	rtl	4-10:ltr:oppositedirectionrun
+APIकᄀسلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامक̈ᄀ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactकᅠ است	rtl	4-11:ltr:oppositedirectionrun
+این क̈ᅠReact است	rtl	4-12:ltr:oppositedirectionrun
+سلامकᆨAPI است	rtl	4-9:ltr:oppositedirectionrun
+APIक̈ᆨسلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلامक가 is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactक̈가 است	rtl	4-12:ltr:oppositedirectionrun
+این क각React است	rtl	4-11:ltr:oppositedirectionrun
+سلامक̈각API است	rtl	4-10:ltr:oppositedirectionrun
+APIककسلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامक̈क is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactक© است	rtl	4-10:ltr:oppositedirectionrun
+این क̈©React است	rtl	4-6:ltr:oppositedirectionrun,7-12:ltr:identifier
+سلامक API است	rtl	4-9:ltr:oppositedirectionrun
+APIक̈ سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامक͸ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactक̈͸ است	rtl	4-11:ltr:oppositedirectionrun
+این ©्React است	rtl	6-11:ltr:identifier
+سلام©्̈API است	rtl	7-10:ltr:identifier
+API©̀سلام است	rtl	0-3:ltr:identifier
+the word سلام©̈̀ is here	ltr	9-13:rtl:oppositedirectionrun
+این React©‌ است	rtl	4-9:ltr:identifier
+این ©̈‌React است	rtl	7-12:ltr:identifier
+سلام©‍API است	rtl	6-9:ltr:identifier
+API©̈‍سلام است	rtl	0-3:ltr:identifier
+the word سلام©🇦 is here	ltr	9-13:rtl:oppositedirectionrun
+این React©̈🇦 است	rtl	4-9:ltr:identifier
+این ©۝React است	rtl	5-11:ltr:identifier
+سلام©̈۝API است	rtl	6-10:ltr:identifier
+API©ःسلام است	rtl	0-3:ltr:identifier
+the word سلام©̈ः is here	ltr	9-13:rtl:oppositedirectionrun
+این React©ᄀ است	rtl	4-9:ltr:identifier,10-11:ltr:oppositedirectionrun
+این ©̈ᄀReact است	rtl	6-12:ltr:oppositedirectionrun
+سلام©ᅠAPI است	rtl	5-9:ltr:oppositedirectionrun
+API©̈ᅠسلام است	rtl	0-3:ltr:identifier,5-6:ltr:oppositedirectionrun
+the word سلام©ᆨ is here	ltr	9-13:rtl:oppositedirectionrun
+این React©̈ᆨ است	rtl	4-9:ltr:identifier,11-12:ltr:oppositedirectionrun
+این ©가React است	rtl	5-11:ltr:oppositedirectionrun
+سلام©̈가API است	rtl	6-10:ltr:oppositedirectionrun
+API©각سلام است	rtl	0-3:ltr:identifier,4-5:ltr:oppositedirectionrun
+the word سلام©̈각 is here	ltr	9-13:rtl:oppositedirectionrun
+این React©क است	rtl	4-9:ltr:identifier,10-11:ltr:oppositedirectionrun
+این ©̈कReact است	rtl	6-12:ltr:oppositedirectionrun
+سلام©©API است	rtl	6-9:ltr:identifier
+API©̈©سلام است	rtl	0-3:ltr:identifier
+the word سلام©  is here	ltr	9-13:rtl:oppositedirectionrun
+این React©̈  است	rtl	4-9:ltr:identifier
+این ©͸React است	rtl	6-11:ltr:identifier
+سلام©̈͸API است	rtl	7-10:ltr:identifier
+API ्سلام است	rtl	0-3:ltr:identifier
+the word سلام ्̈ is here	ltr	9-13:rtl:oppositedirectionrun
+این React ̀ است	rtl	4-9:ltr:identifier
+این  ̈̀React است	rtl	7-12:ltr:identifier
+سلام ‌API است	rtl	6-9:ltr:identifier
+API ̈‌سلام است	rtl	0-3:ltr:identifier
+the word سلام ‍ is here	ltr	9-13:rtl:oppositedirectionrun
+این React ̈‍ است	rtl	4-9:ltr:identifier
+این  🇦React است	rtl	7-12:ltr:identifier
+سلام ̈🇦API است	rtl	8-11:ltr:identifier
+API ۝سلام است	rtl	0-3:ltr:identifier
+the word سلام ̈۝ is here	ltr	9-13:rtl:oppositedirectionrun
+این React ः است	rtl	4-9:ltr:identifier
+این  ̈ःReact است	rtl	7-12:ltr:identifier
+سلام ᄀAPI است	rtl	5-9:ltr:oppositedirectionrun
+API ̈ᄀسلام است	rtl	0-3:ltr:identifier,5-6:ltr:oppositedirectionrun
+the word سلام ᅠ is here	ltr	9-13:rtl:oppositedirectionrun
+این React ̈ᅠ است	rtl	4-9:ltr:identifier,11-12:ltr:oppositedirectionrun
+این  ᆨReact است	rtl	5-11:ltr:oppositedirectionrun
+سلام ̈ᆨAPI است	rtl	6-10:ltr:oppositedirectionrun
+API 가سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلام ̈가 is here	ltr	9-13:rtl:oppositedirectionrun
+این React 각 است	rtl	4-11:ltr:oppositedirectionrun
+این  ̈각React است	rtl	6-12:ltr:oppositedirectionrun
+سلام कAPI است	rtl	5-9:ltr:oppositedirectionrun
+API ̈कسلام است	rtl	0-3:ltr:identifier,5-6:ltr:oppositedirectionrun
+the word سلام © is here	ltr	9-13:rtl:oppositedirectionrun
+این React ̈© است	rtl	4-9:ltr:identifier
+این   React است	rtl	6-11:ltr:identifier
+سلام ̈ API است	rtl	7-10:ltr:identifier
+API ͸سلام است	rtl	0-3:ltr:identifier
+the word سلام ̈͸ is here	ltr	9-13:rtl:oppositedirectionrun
+این React͸् است	rtl	4-9:ltr:identifier
+این ͸्̈React است	rtl	7-12:ltr:identifier
+سلام͸̀API است	rtl	6-9:ltr:identifier
+API͸̈̀سلام است	rtl	0-3:ltr:identifier
+the word سلام͸‌ is here	ltr	9-13:rtl:oppositedirectionrun
+این React͸̈‌ است	rtl	4-9:ltr:identifier
+این ͸‍React است	rtl	6-11:ltr:identifier
+سلام͸̈‍API است	rtl	7-10:ltr:identifier
+API͸🇦سلام است	rtl	0-3:ltr:identifier
+the word سلام͸̈🇦 is here	ltr	9-13:rtl:oppositedirectionrun
+این React͸۝ است	rtl	4-9:ltr:identifier
+این ͸̈۝React است	rtl	6-12:ltr:identifier
+سلام͸ःAPI است	rtl	6-9:ltr:identifier
+API͸̈ःسلام است	rtl	0-3:ltr:identifier
+the word سلام͸ᄀ is here	ltr	9-13:rtl:oppositedirectionrun
+این React͸̈ᄀ است	rtl	4-9:ltr:identifier,11-12:ltr:oppositedirectionrun
+این ͸ᅠReact است	rtl	5-11:ltr:oppositedirectionrun
+سلام͸̈ᅠAPI است	rtl	6-10:ltr:oppositedirectionrun
+API͸ᆨسلام است	rtl	0-3:ltr:identifier,4-5:ltr:oppositedirectionrun
+the word سلام͸̈ᆨ is here	ltr	9-13:rtl:oppositedirectionrun
+این React͸가 است	rtl	4-9:ltr:identifier,10-11:ltr:oppositedirectionrun
+این ͸̈가React است	rtl	6-12:ltr:oppositedirectionrun
+سلام͸각API است	rtl	5-9:ltr:oppositedirectionrun
+API͸̈각سلام است	rtl	0-3:ltr:identifier,5-6:ltr:oppositedirectionrun
+the word سلام͸क is here	ltr	9-13:rtl:oppositedirectionrun
+این React͸̈क است	rtl	4-9:ltr:identifier,11-12:ltr:oppositedirectionrun
+این ͸©React است	rtl	6-11:ltr:identifier
+سلام͸̈©API است	rtl	7-10:ltr:identifier
+API͸ سلام است	rtl	0-3:ltr:identifier
+the word سلام͸̈  is here	ltr	9-13:rtl:oppositedirectionrun
+این React͸͸ است	rtl	4-9:ltr:identifier
+این ͸̈͸React است	rtl	7-12:ltr:identifier
+سلامäAPI است	rtl	4-9:ltr:oppositedirectionrun
+API ‍نسلام است	rtl	0-3:ltr:identifier
+the word سلامن‍  is here	ltr	9-15:rtl:oppositedirectionrun
+این Reactᄀᄀ است	rtl	4-11:ltr:oppositedirectionrun
+این 각ᄀReact است	rtl	4-12:ltr:oppositedirectionrun
+سلام각ᆨᄀAPI است	rtl	4-10:ltr:oppositedirectionrun
+API🇦🇧🇨bسلام است	rtl	0-3:ltr:identifier,9-10:ltr:oppositedirectionrun
+the word سلامa🇦🇧🇨b is here	ltr	9-13:rtl:oppositedirectionrun
+این Reacta🇦🇧‍🇨b است	rtl	4-18:ltr:oppositedirectionrun
+این a🇦‍🇧🇨bReact است	rtl	4-5:ltr:oppositedirectionrun,12-18:ltr:identifier
+سلامa🇦🇧🇨🇩bAPI است	rtl	4-5:ltr:oppositedirectionrun,13-17:ltr:identifier
+APIa‍سلام است	rtl	0-5:ltr:oppositedirectionrun
+the word سلامäb is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactaःb است	rtl	4-12:ltr:oppositedirectionrun
+این a؀bReact است	rtl	4-12:ltr:oppositedirectionrun
+سلام👶🏿👶API است	rtl	10-13:ltr:identifier
+APIa🏿👶سلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلامa🏿👶‍🛑 is here	ltr	9-13:rtl:oppositedirectionrun
+این React👶🏿̈‍👶🏿 است	rtl	4-9:ltr:identifier
+این 🛑‍🛑React است	rtl	9-14:ltr:identifier
+سلامa‍🛑API است	rtl	4-6:ltr:oppositedirectionrun,8-11:ltr:identifier
+API✁‍✁سلام است	rtl	0-3:ltr:identifier
+the word سلامa‍✁ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactकत است	rtl	4-11:ltr:oppositedirectionrun
+این क्तReact است	rtl	4-12:ltr:oppositedirectionrun
+سلامक््तAPI است	rtl	4-11:ltr:oppositedirectionrun
+APIक्‍तسلام است	rtl	0-7:ltr:oppositedirectionrun
+the word سلامक़‍्त is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactक़्‍त است	rtl	4-14:ltr:oppositedirectionrun
+این क्त्यReact است	rtl	4-14:ltr:oppositedirectionrun
+سلامक्aAPI است	rtl	4-10:ltr:oppositedirectionrun
+APIa्तسلام است	rtl	0-6:ltr:oppositedirectionrun
+the word سلام?्त is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactक््त است	rtl	4-13:ltr:oppositedirectionrun
+این સૻ્સૻReact است	rtl	4-14:ltr:oppositedirectionrun
+سلامမ္ဘာ့API است	rtl	4-12:ltr:oppositedirectionrun
+APIင်္ထ္ထسلام است	rtl	0-9:ltr:oppositedirectionrun
+the word سلامᬒᬁᬲ᭄ᬯᬲ᭄ᬢ᭄ᬬᬲ᭄ᬢᬸ is here	ltr	9-13:rtl:oppositedirectionrun
+این Reactស្ត្រី است	rtl	4-15:ltr:oppositedirectionrun
+این ᬦᬗ᭄ᬓReact است	rtl	4-13:ltr:oppositedirectionrun
+سلامᬧᬓ᭄ᬋᬋᬄAPI است	rtl	4-13:ltr:oppositedirectionrun
+APIផ្ឯមسلام است	rtl	0-7:ltr:oppositedirectionrun
+the word سلامហ្ឫទ័យ is here	ltr	9-13:rtl:oppositedirectionrun

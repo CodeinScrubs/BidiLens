@@ -79,8 +79,9 @@ integrations with separate validation limits; they are not registry releases.
 
 The [npm verification record](docs/releases/npm-0.5.0.md) identifies the
 published web source and tarballs. The [audit repair ledger](docs/audit-repair-status.md)
-records earlier fixes and evidence, including remaining native paragraph,
-grapheme, and platform-validation gaps. Newer Android source fixes are not
+records earlier fixes and evidence, including remaining native paragraph
+and platform-validation gaps. The [conformance report](docs/CONFORMANCE.md)
+separates Unicode rules from heuristics. Newer Android source fixes are not
 automatically present in Maven `0.1.2`.
 
 **Reviewing mixed Persian/English AI messages?** The

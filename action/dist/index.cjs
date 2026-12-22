@@ -4907,23 +4907,28 @@ function trimNeutralBoundaries(text, from, to, pairs) {
     end -= 1;
   }
 }
-function trimOnce(text, start, end, pairs) {
+function isMark(text, index) {
+  return containsCodePoint(COMBINING_MARK_RANGES, text.codePointAt(index));
+}
+function previousIndex(text, index) {
+  const last = text.charCodeAt(index - 1);
+  const before = text.charCodeAt(index - 2);
+  return index - (last >= 56320 && last <= 57343 && before >= 55296 && before <= 56319 ? 2 : 1);
+}
+function trimOnce(text, from, end, pairs) {
+  let start = from;
   while (start < end) {
     if (pairs && pairs[start] > start && pairs[start] < end) break;
     const character = String.fromCodePoint(text.codePointAt(start));
-    const codePoint = character?.codePointAt(0);
-    if (!character || classifyCharacter(character) !== "neutral" || codePoint !== void 0 && containsCodePoint(COMBINING_MARK_RANGES, codePoint)) break;
+    if (classifyCharacter(character) !== "neutral" || start === from && isMark(text, start)) break;
     start += character.length;
   }
   while (end > start) {
     if (pairs && pairs[end - 1] >= start && pairs[end - 1] < end) break;
-    const last = text.charCodeAt(end - 1);
-    const before = text.charCodeAt(end - 2);
-    const width = last >= 56320 && last <= 57343 && before >= 55296 && before <= 56319 ? 2 : 1;
-    const character = text.slice(end - width, end);
-    const codePoint = character?.codePointAt(0);
-    if (!character || classifyCharacter(character) !== "neutral" || codePoint !== void 0 && containsCodePoint(COMBINING_MARK_RANGES, codePoint)) break;
-    end -= character.length;
+    let base = previousIndex(text, end);
+    while (base > start && isMark(text, base)) base = previousIndex(text, base);
+    if (classifyCharacter(String.fromCodePoint(text.codePointAt(base))) !== "neutral" || isMark(text, base)) break;
+    end = base;
   }
   return { start, end };
 }

@@ -96,35 +96,36 @@ function trimNeutralBoundaries(text: string, from: number, to: number, pairs: Pa
   }
 }
 
-function trimOnce(text: string, start: number, end: number, pairs: PairMap): { start: number; end: number } {
+function isMark(text: string, index: number): boolean {
+  return containsCodePoint(COMBINING_MARK_RANGES, text.codePointAt(index)!);
+}
+
+function previousIndex(text: string, index: number): number {
+  const last = text.charCodeAt(index - 1);
+  const before = text.charCodeAt(index - 2);
+  return index - (last >= 0xdc00 && last <= 0xdfff && before >= 0xd800 && before <= 0xdbff ? 2 : 1);
+}
+
+/**
+ * A combining mark is bidi-neutral but belongs to its base character. Trimming
+ * only the mark turned Persian `مثلاً` into `مثلا` plus a detached tanwin, while
+ * always keeping it pulled `❤️` into a neighboring word, unlike `✅`. So a mark
+ * stays or goes with its base. A mark whose base is outside the range stays.
+ */
+function trimOnce(text: string, from: number, end: number, pairs: PairMap): { start: number; end: number } {
+  let start = from;
   while (start < end) {
     if (pairs && pairs[start]! > start && pairs[start]! < end) break;
     const character = String.fromCodePoint(text.codePointAt(start)!);
-    // Combining marks are bidi-neutral, but they are part of the preceding
-    // grapheme. Trimming one from an isolate changes the visible word (for
-    // example Persian `مثلاً` became `مثلا` plus a detached tanwin), so marks
-    // must anchor an isolation boundary just like a strong character.
-    const codePoint = character?.codePointAt(0);
-    if (
-      !character ||
-      classifyCharacter(character) !== 'neutral' ||
-      (codePoint !== undefined && containsCodePoint(COMBINING_MARK_RANGES, codePoint))
-    ) break;
+    if (classifyCharacter(character) !== 'neutral' || (start === from && isMark(text, start))) break;
     start += character.length;
   }
   while (end > start) {
     if (pairs && pairs[end - 1]! >= start && pairs[end - 1]! < end) break;
-    const last = text.charCodeAt(end - 1);
-    const before = text.charCodeAt(end - 2);
-    const width = last >= 0xdc00 && last <= 0xdfff && before >= 0xd800 && before <= 0xdbff ? 2 : 1;
-    const character = text.slice(end - width, end);
-    const codePoint = character?.codePointAt(0);
-    if (
-      !character ||
-      classifyCharacter(character) !== 'neutral' ||
-      (codePoint !== undefined && containsCodePoint(COMBINING_MARK_RANGES, codePoint))
-    ) break;
-    end -= character.length;
+    let base = previousIndex(text, end);
+    while (base > start && isMark(text, base)) base = previousIndex(text, base);
+    if (classifyCharacter(String.fromCodePoint(text.codePointAt(base)!)) !== 'neutral' || isMark(text, base)) break;
+    end = base;
   }
   return { start, end };
 }

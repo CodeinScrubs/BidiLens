@@ -45,3 +45,14 @@ test('a term keeps its visible order inside an RTL sentence', async ({ page }) =
   }), { start: before.length, lengths: TERMS.map((term) => term.length) });
   expect(visible).toEqual(TERMS);
 });
+
+test('an emoji follows the RTL sentence, not the English word before it', async ({ page }) => {
+  for (const emoji of ['✅', '❤️', '⚠️']) {
+    const text = `این hello ${emoji} است`;
+    const [word] = planInlineIsolation(text, 'rtl');
+    await page.setContent(`<p dir="rtl" style="font: 20px Arial, sans-serif">${text.slice(0, word!.start)}<bdi dir="ltr">${word!.text}</bdi><span>${text.slice(word!.end).replace(emoji, `<i>${emoji}</i>`)}</span></p>`);
+    const english = await page.locator('bdi').boundingBox();
+    const symbol = await page.locator('i').boundingBox();
+    expect(symbol!.x, emoji).toBeLessThan(english!.x);
+  }
+});

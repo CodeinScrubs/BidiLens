@@ -189,14 +189,12 @@ native Unicode/grapheme difference.
    bases, or the current source Compose paragraph renderer. **UIKit correctness:**
    one control still supplies one whole-text paragraph
    base; independent original paragraph directions can be flattened on
-   restoration. Editable apply/restore now defers marked-text mutation, but the
-   new guard requires hosted Apple validation and an explicit host retry after
-   composition ends. Use separate read-only controls for independent paragraph
+   restoration. Editable apply/restore defers marked-text mutation and runs the
+   latest request after composition ends, but no real IME has been tested. Use separate read-only controls for independent paragraph
    intent until the whole-control ownership model is repaired and tested.
-2. **Native clusters and hostile workloads:** native ports do not yet share the
-   pinned JavaScript extended-grapheme implementation. The Windows combining
-   fix closes a specific keycap defect, not all emoji/Indic/cluster cases.
-   Other native recognizers and offset construction need adversarial workload
+2. **Native hostile workloads:** native isolation ranges match the JavaScript
+   core on the [parity table](CONFORMANCE.md#ports), including official grapheme
+   vectors. Other native recognizers and offset construction need adversarial workload
    review. Windows controls now cover specific inherited/style parent-change
    regressions, but still need real editor/IME validation; Android Views callers must supply the actual inherited
    direction when its default is not appropriate.

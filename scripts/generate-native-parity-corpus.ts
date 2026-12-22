@@ -93,6 +93,27 @@ while (rows.size < authored.length + SEEDED_ROWS) {
   if (!rows.has(text)) rows.set(text, row(text));
 }
 
+// Emoji and every single-line official grapheme vector, placed next to words of
+// both directions. They pin that no port isolates part of a grapheme.
+const emoji = ['👨‍👩‍👧', '🇮🇷', '❤️', '⚠️', '✅', '👍🏽', '🏳️‍🌈', '👩‍⚕️', '1️⃣', '©️'];
+for (const value of emoji) {
+  for (const text of [`این API${value} است`, `این hello ${value} است`, `سلام${value}API است`, `see سلام ${value} here now`]) rows.set(text, row(text));
+}
+const frames = [
+  (value: string) => `این React${value} است`, (value: string) => `این ${value}React است`, (value: string) => `سلام${value}API است`,
+  (value: string) => `API${value}سلام است`, (value: string) => `the word سلام${value} is here`
+];
+const vectors = await readFile('unicode/GraphemeBreakTest-17.0.0.txt', 'utf8');
+let vector = 0;
+for (const line of vectors.split(/\r?\n/u)) {
+  const codePoints = line.split('#')[0]!.match(/[0-9A-F]{4,}/gu)?.map((value) => Number.parseInt(value, 16)) ?? [];
+  // The table is one row per line with tab-separated fields.
+  if (!codePoints.length || codePoints.some((value) => value < 0x20 || value === 0x85 || value === 0x2028 || value === 0x2029)) continue;
+  const text = frames[vector % frames.length]!(String.fromCodePoint(...codePoints));
+  vector += 1;
+  rows.set(text, row(text));
+}
+
 const generated = `${[...rows.values()].join('\n')}\n`;
 for (const path of ['corpus/native-parity.tsv', 'apple/Tests/BidiLensTests/Resources/native-parity.tsv']) {
   if (process.argv.includes('--check')) {

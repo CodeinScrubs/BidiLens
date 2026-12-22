@@ -9,6 +9,7 @@
 *.woff binary
 *.woff2 binary
 *.pdf binary
+*.gz binary
 
 # Hash-pinned upstream Unicode data must remain byte-for-byte intact, including
 # whitespace in its original comments. Keep normal checks for our source files.

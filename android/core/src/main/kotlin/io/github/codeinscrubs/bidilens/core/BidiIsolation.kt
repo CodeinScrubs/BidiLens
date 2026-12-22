@@ -96,6 +96,10 @@ private fun trimNeutralBoundaries(text: String, from: Int, to: Int, pairs: IntAr
     return range
 }
 
+/**
+ * A combining mark stays or goes with its base, so `❤️` is trimmed like `✅`
+ * but `مثلاً` keeps its tanwin. A mark whose base is outside the range stays.
+ */
 private fun trimOnce(text: String, originalStart: Int, originalEnd: Int, pairs: IntArray?): IntRange {
     var start = originalStart
     var end = originalEnd
@@ -103,17 +107,22 @@ private fun trimOnce(text: String, originalStart: Int, originalEnd: Int, pairs: 
         if (pairs != null && pairs[start] > start && pairs[start] < end) break
         val codePoint = Character.codePointAt(text, start)
         if (classifyNaturalCodePoint(codePoint) != BidiDirection.NEUTRAL ||
-            isCombiningMarkCodePoint(codePoint)
+            (start == originalStart && isCombiningMarkCodePoint(codePoint))
         ) break
         start += Character.charCount(codePoint)
     }
     while (end > start) {
         if (pairs != null && pairs[end - 1] >= start && pairs[end - 1] < end) break
-        val codePoint = Character.codePointBefore(text, end)
+        var codePoint = Character.codePointBefore(text, end)
+        var base = end - Character.charCount(codePoint)
+        while (base > start && isCombiningMarkCodePoint(codePoint)) {
+            codePoint = Character.codePointBefore(text, base)
+            base -= Character.charCount(codePoint)
+        }
         if (classifyNaturalCodePoint(codePoint) != BidiDirection.NEUTRAL ||
             isCombiningMarkCodePoint(codePoint)
         ) break
-        end -= Character.charCount(codePoint)
+        end = base
     }
     return start until end
 }
@@ -344,8 +353,9 @@ private fun graphemeSafePlan(text: String, plan: List<IsolationSpan>): List<Isol
         var end = isolation.end
         while (start > 0) {
             val before = Character.codePointBefore(text, start)
-            if (text[start - 1] in PARAGRAPH_BREAKS) break
-            if (!extendsGrapheme(Character.codePointAt(text, start)) && !prependsGrapheme(before)) break
+            val first = Character.codePointAt(text, start)
+            if (isGraphemeControl(before)) break
+            if (!extendsGrapheme(first) && (!prependsGrapheme(before) || isGraphemeControl(first))) break
             start -= Character.charCount(before)
         }
         while (end < text.length) {

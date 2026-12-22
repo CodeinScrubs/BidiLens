@@ -499,9 +499,11 @@ public static partial class BidiAnalyzer
             while (start > 0)
             {
                 var before = start - (start > 1 && char.IsSurrogatePair(text, start - 2) ? 2 : 1);
-                if (IsParagraphBreak(text[before])) break;
-                if (!UnicodeClassifier.ExtendsGrapheme(UnicodeClassifier.RuneAt(text, start).Value)
-                    && !UnicodeClassifier.PrependsGrapheme(UnicodeClassifier.RuneAt(text, before).Value))
+                var previousRune = UnicodeClassifier.RuneAt(text, before).Value;
+                var first = UnicodeClassifier.RuneAt(text, start).Value;
+                if (UnicodeClassifier.IsGraphemeControl(previousRune)
+                    || !UnicodeClassifier.ExtendsGrapheme(first)
+                    && (!UnicodeClassifier.PrependsGrapheme(previousRune) || UnicodeClassifier.IsGraphemeControl(first)))
                     break;
                 start = before;
             }
@@ -667,26 +669,32 @@ public static partial class BidiAnalyzer
         }
     }
 
-    private static (int Start, int End) TrimOnce(string text, int start, int end, int[]? pairs)
+    /// <summary>
+    /// A combining mark stays or goes with its base, so `❤️` is trimmed like `✅`
+    /// but `مثلاً` keeps its tanwin. A mark whose base is outside the range stays.
+    /// </summary>
+    private static (int Start, int End) TrimOnce(string text, int from, int end, int[]? pairs)
     {
+        var start = from;
         while (start < end)
         {
             if (pairs is not null && pairs[start] > start && pairs[start] < end) break;
             var rune = UnicodeClassifier.RuneAt(text, start);
             if (UnicodeClassifier.ClassifyNatural(rune.Value) != BidiDirection.Neutral
-                || UnicodeClassifier.IsCombiningMark(rune.Value))
+                || start == from && UnicodeClassifier.IsCombiningMark(rune.Value))
                 break;
             start += rune.Utf16SequenceLength;
         }
         while (end > start)
         {
             if (pairs is not null && pairs[end - 1] >= start && pairs[end - 1] < end) break;
-            var runeStart = end - 1;
-            if (char.IsLowSurrogate(text[runeStart])
-                && runeStart > start
-                && char.IsHighSurrogate(text[runeStart - 1]))
-                runeStart--;
+            var runeStart = PreviousRuneStart(text, end);
             var rune = UnicodeClassifier.RuneAt(text, runeStart);
+            while (runeStart > start && UnicodeClassifier.IsCombiningMark(rune.Value))
+            {
+                runeStart = PreviousRuneStart(text, runeStart);
+                rune = UnicodeClassifier.RuneAt(text, runeStart);
+            }
             if (UnicodeClassifier.ClassifyNatural(rune.Value) != BidiDirection.Neutral
                 || UnicodeClassifier.IsCombiningMark(rune.Value))
                 break;
@@ -694,6 +702,9 @@ public static partial class BidiAnalyzer
         }
         return (start, end);
     }
+
+    private static int PreviousRuneStart(string text, int index) =>
+        index - (index > 1 && char.IsSurrogatePair(text, index - 2) ? 2 : 1);
 
     private static void AddOppositeRun(
         string text,

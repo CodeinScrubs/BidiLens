@@ -29,6 +29,17 @@ describe('whole visible terms', () => {
     expect(planned('دفاع IgM: complement، A → B')).toEqual(['IgM', 'complement', 'A', 'B']);
   });
 
+  it('leaves an emoji outside a word whether or not it has a variation selector', () => {
+    for (const emoji of ['✅', '❤️', '⚠️', '👩‍⚕️', '🏳️‍🌈', '🇮🇷']) {
+      expect(planned(`این hello ${emoji} است`), emoji).toEqual(['hello']);
+      expect(planned(`این API${emoji} است`), emoji).toEqual(['API']);
+      expect(planned(`see سلام ${emoji} here now`, 'ltr'), emoji).toEqual(['سلام']);
+    }
+    // A mark on a letter still belongs to the word.
+    expect(planned('the word مثلاً is here now', 'ltr')).toEqual(['مثلاً']);
+    expect(planned('این cafe\u0301 است')).toEqual(['cafe\u0301']);
+  });
+
   it('keeps a list marker apart from the item it numbers', () => {
     expect(planned('1.API چیست و چرا')).toEqual(['1', 'API']);
     expect(planned('سلام\n۲-API چیست')).toEqual(['۲', 'API']);
