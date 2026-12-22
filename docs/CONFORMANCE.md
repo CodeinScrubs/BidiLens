@@ -87,4 +87,5 @@ Sindhi, Syriac, Divehi and Yiddish have no dedicated fixtures.
 - Physical phones and tablets, and Android versions other than API 35.
 - Real input methods, dictation and third-party keyboards.
 - Screen-reader output.
-- Accuracy on unseen text. The corpus is a regression set.
+- Accuracy on chat, medical or news text. The corpus is a regression set; the
+  [direction benchmark](DIRECTION_BENCHMARK.md) covers README files only.

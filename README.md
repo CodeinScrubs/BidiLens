@@ -68,6 +68,11 @@ For English-only content in an LTR host, the default intervention policy does
 not add direction/isolation markup. This is a scoped rendering tool, not a
 global stylesheet, a language model, or a replacement for your design system.
 
+On 4,756 mixed lines from public Persian, Arabic, Hebrew and Urdu README files,
+BidiLens chose the wrong direction for 55, `dir="auto"` for 1,202, and the best
+other npm library tested for 478. That library did better on lines from English
+files. See the [direction benchmark](docs/DIRECTION_BENCHMARK.md).
+
 **Adding BidiLens to an existing app?** Follow the
 [integration guide](docs/GETTING_STARTED.md) for one-package setup, copyable
 recipes, compatibility checks, and rollback. You do not need every package
