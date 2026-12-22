@@ -12,7 +12,7 @@ that npm accepts the version, not that every version in it was tested.
 | React | `>=18 <20` | 18 and 19, including server rendering |
 | Vue | `>=3.5 <4` | One 3.5 release, including server rendering |
 | Svelte | `>=4 <6` | One 5.x release |
-| Markdown-It | `^13.0.2 \|\| ^14.0.0 \|\| ^15.0.0` | 13.0.2, 14.3.1 and 15.0.1 |
+| Markdown-It | `^13.0.2 \|\| ^14.0.0 \|\| ^15.0.0` | 13.0.2, 14.3.1, 15.0.1 and the 15.x version pinned in `pnpm-lock.yaml` |
 | `@playwright/test` | `>=1.50.0 <2` | The version pinned in `pnpm-lock.yaml` |
 | Browsers | Not enforced | Chromium, Firefox and WebKit from the pinned Playwright, on Windows |
 
