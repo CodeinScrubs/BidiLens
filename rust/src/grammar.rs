@@ -167,8 +167,7 @@ impl GrammarEvidence {
                 if counts {
                     self.rtl += 1;
                 }
-                self.pending_link =
-                    !counts && self.quote.is_none() && listed(RTL_LINK, &self.word);
+                self.pending_link = !counts && self.quote.is_none() && listed(RTL_LINK, &self.word);
                 self.after_ltr = false;
             }
         }

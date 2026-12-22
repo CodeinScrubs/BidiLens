@@ -385,11 +385,7 @@ fn count_strong(text: &str, options: &AnalysisOptions, exclude_technical: bool) 
     }
 }
 
-fn direction_from_counts(
-    text: &str,
-    result: &CountResult,
-    options: &AnalysisOptions,
-) -> Direction {
+fn direction_from_counts(text: &str, result: &CountResult, options: &AnalysisOptions) -> Direction {
     match options.strategy {
         DetectionStrategy::Ltr => return Direction::Ltr,
         DetectionStrategy::Rtl => return Direction::Rtl,
@@ -510,7 +506,8 @@ pub fn analyze(text: &str, options: &AnalysisOptions) -> Result<Analysis, Option
         .map(|range| {
             let paragraph_text = &text[range.clone()];
             let paragraph_result = count_strong(paragraph_text, options, exclude);
-            let paragraph_direction = direction_from_counts(paragraph_text, &paragraph_result, options);
+            let paragraph_direction =
+                direction_from_counts(paragraph_text, &paragraph_result, options);
             ParagraphAnalysis {
                 text: paragraph_text.to_owned(),
                 source_range: cursor.source_range(range),
@@ -817,8 +814,10 @@ fn normalize_isolations(text: &str, isolations: Vec<IsolationSpan>) -> Vec<Isola
 
 /// Scalars that stay in the grapheme of the character before them.
 fn extends_grapheme(character: char) -> bool {
-    matches!(character, '\u{200c}' | '\u{200d}' | '\u{1f3fb}'..='\u{1f3ff}')
-        || is_combining_mark(character)
+    matches!(
+        character,
+        '\u{200c}' | '\u{200d}' | '\u{1f3fb}'..='\u{1f3ff}'
+    ) || is_combining_mark(character)
 }
 
 /// Arabic and Syriac number signs, which join the character after them.

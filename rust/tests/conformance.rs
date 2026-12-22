@@ -916,6 +916,9 @@ fn repetitive_input_stays_linear() {
         let analysis = analyze(&text, &AnalysisOptions::default()).expect("valid options");
         assert_eq!(analysis.text, text);
         let elapsed = started.elapsed();
-        assert!(elapsed < Duration::from_secs(10), "{unit:?} took {elapsed:?}");
+        assert!(
+            elapsed < Duration::from_secs(10),
+            "{unit:?} took {elapsed:?}"
+        );
     }
 }
