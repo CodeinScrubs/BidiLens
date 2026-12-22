@@ -53,7 +53,7 @@ export const MEDICAL_REVIEW_CASES: readonly MobileStudyCase[] = [
   {
     id: 'diagnostic-cell-intent',
     source: 'chronic DAT− hemolysis، معمولاً no spherocytes، گاهی echinocytes',
-    direction: 'rtl', options: { strategy: 'rtl' }, firstToken: 'chronic DAT',
+    direction: 'rtl', options: { strategy: 'rtl' }, firstToken: 'chronic DAT− hemolysis',
     isolations: ['no spherocytes', 'echinocytes']
   }
 ];

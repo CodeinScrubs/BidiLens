@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "capturedAt": "2026-12-22T15:45:53.923Z",
+  "capturedAt": "2026-12-22T15:59:16.292Z",
   "sourceVersion": "0.5.0",
   "captureInputs": {
-    "package.json": "b770d8ed1bec54d1f3d597f0066e0a0a3d03aba4d04086cf6c160918cbd02c86",
+    "package.json": "e8ab18a429864ca3c699b33e5606436c078e4098f3fbbc73f47e616319e43478",
     "pnpm-lock.yaml": "cf159baa2dda743fa4a4076db7909d8e81bb99d49ea6c6fb0c07eee69b7f7655",
     "scripts/generate-problem-gallery.ts": "5e60e68da60b374464618aaf851809b6f32b512e167a0c3063ecc18a6933c850"
   },
@@ -42,7 +42,7 @@
     "packages/markdown/src/prose.ts": "eba78ff71b672f9c43671e26c129d3eb16a28bd7653550589716f6bec53b2c4a",
     "packages/markdown/src/stream.ts": "a9b24824a07c5a189b9f19b9eba1be0141f22f71dd4b9ba57051e7ad51d9377a",
     "packages/markdown/src/types.ts": "672b704fbfe19ee40862a2ca2114e1956c204742d51d03999d8c18d653c0576d",
-    "scripts/fixtures/chatgpt-mobile-oct2.ts": "521681d5ed714c4b416f88a5f4ca529bb0e4d2291be1821ad00e41624f29417f",
+    "scripts/fixtures/chatgpt-mobile-oct2.ts": "4d7d7a854606c256c93204bc13734616dca75431be137ce60816765473e8e64f",
     "scripts/generate-problem-gallery.ts": "5e60e68da60b374464618aaf851809b6f32b512e167a0c3063ecc18a6933c850"
   },
   "cases": [
@@ -56,7 +56,7 @@
         "after.html": "b727b085b31d3c23316c4118962087d82b6bf3f2e3f8cc5a858eb89337d43cb6",
         "after.png": "c8154ae26ccab94c25544d8fc69ed12a4f27067f32029fc76262469aa5f0d781",
         "source.txt": "1409bf042896764eea59811cc622fdd8a83cc72a7ff3ec57c0cde10ab4b60c9f",
-        "evidence.json": "986241ca1383fed0f286286c71d9949df9dd242f3bde85bb07d07fa9decb0ada"
+        "evidence.json": "ff24f7718f3a1ccbae440cd7e7c910e11365f5337a082e35df81714bf108af38"
       }
     },
     {
@@ -69,7 +69,7 @@
         "after.html": "f1ba3e932c3ad6d0346016791f137737d45b1241cadf4ffac2f93ec3be4c3720",
         "after.png": "93f917b6821e90a0bc183eb6e3d6133c18a8de4997cba0185f35752308a7568e",
         "source.txt": "1409bf042896764eea59811cc622fdd8a83cc72a7ff3ec57c0cde10ab4b60c9f",
-        "evidence.json": "86eb0f11f8f7ae551e6e7d5f8336273c5178391224057c0594900b8adf1258f3"
+        "evidence.json": "dba07cfe9dedd0fea600aba4cd8c96f9eda459764576c5e0fc8c35c4a4d359f8"
       }
     },
     {
@@ -82,7 +82,7 @@
         "after.html": "3a3578ec2f3dfccc97bacc4a108294fe1ba3f96dcb28f748b4f314758dcc462a",
         "after.png": "adca5b8a7a17be96dcb7a24cfa18f94e62b1f2ea19302303885e4fd648fafc11",
         "source.txt": "7de94f7dbaac1d759cc57641045c61103acb09b2326fca67dd078dfe16b90839",
-        "evidence.json": "4034bfe18bb3417ac92b25018c08375adc36b3db86375d171f2dc8af305fabf1"
+        "evidence.json": "424cf61bb4af4cb149d56fa5ade5bcaf758f4561869aa6ca104dc583f27e6146"
       }
     },
     {
@@ -95,7 +95,7 @@
         "after.html": "692c79c69a8f4a34b8e0b1ea1b1a25e6f10ac671d156dd5f176eba49b2700bd3",
         "after.png": "5f7fbc942883576a4696947ecb9d1e1c39d69e12ec507885ee8b307913c260ba",
         "source.txt": "02b70c24aec197e6ccd9230ec221ea64845dd766321dfe97761be7276a5dec42",
-        "evidence.json": "85c556b09990818feee57143150aaad8e353e645e341046dc1708dc9255cb90a"
+        "evidence.json": "114aa5e2d736f672d510adee0e3f2b5ffce21f1694c68da3029d6ecb9bf149b9"
       }
     },
     {
@@ -108,7 +108,7 @@
         "after.html": "02be9022927536d1c4bc0c5b429495075a070e88bbd523f9ba53be0bc4cdf09d",
         "after.png": "19809e01dfc74bb4ca1a699ae01627267e71f0ce300efbf4d6a121023844a5f8",
         "source.txt": "5a4fd4695c0b369fc773a670706b0141f7c2a69258460ad4a75eeddc36b51b8f",
-        "evidence.json": "362a96ed6c3b3de0b245653a2a081b418bcf762ac5a40f402facf483dbb1beaf"
+        "evidence.json": "2e7aad641c764e69c033731c9b0a130723c44f9f581a0f0cc4e239a0d00a5840"
       }
     },
     {
@@ -121,7 +121,7 @@
         "after.html": "9d1ab63ff2e1f0dc9c6e4b9b4101e3414a2884f48bf4280bbadc8c81d76d575f",
         "after.png": "ee015636117150bd8b134580d335b5389bcb2833d4701307edb0c97a8bea3b23",
         "source.txt": "70bbb5bf968f19566cdf9bea983d32ff317818550f031baae5323db69fb95d68",
-        "evidence.json": "a4d5ce8ae73c1ee47abbab5f3124a62f6e5c8fbddf4ae17747f280e5d84c24f0"
+        "evidence.json": "1a705b87084bb24878b3eca75ab77599725fc521aeaec4f12508852a81ac6abd"
       }
     },
     {
@@ -134,7 +134,7 @@
         "after.html": "17957d332432118e444e2520f2f3aa07ad2e8069d7aab2e0cfb902fc2576ff24",
         "after.png": "d8983ea5c3bb0de633a12f5f74272b62026fd7bd5c8400968acfeb92dfb2afea",
         "source.txt": "c9c15483c0899b58eed6d555cad9a7202b8581abe5f0365c253a13fcfc9024a7",
-        "evidence.json": "8051e69cc4ee8ec52453014726848c5a0f8dd9a430f1f74d7730c041d16f183f"
+        "evidence.json": "4cfe32a3dcc5ccc1e4b64631b8e8efcd6ae3ee46c0523733338ea11b4d8429e0"
       }
     },
     {
@@ -147,7 +147,7 @@
         "after.html": "7a28b2e1c7fe719fe55d22a7043318868fce08761a40e72c8ea2dbb4629e06ec",
         "after.png": "43bacc88faeb5bc2ab2ea92cc5a412c84b0d6f4237434b6eb8cc24f30aa1918d",
         "source.txt": "c3afa1f054dc87992fd667bb75bcd915bbdb46f856f0adea0235cdb94831d447",
-        "evidence.json": "447e0efbda124fb727868a6e864d9485f84a831490812dc05b6e762ee874da48"
+        "evidence.json": "63e093926fb1f63deca3983f00801bea6016c1e24c19da8ef7c6d6ccd936ce36"
       }
     },
     {
@@ -160,7 +160,7 @@
         "after.html": "5914f00e07356b87f3074fbedf67b87b5d685989814c7cba8eb5290231fdd48a",
         "after.png": "512a02e0bfb2fcce9f24cce2fd11482beebcbaa56d38234d64a7c40fdbd8595b",
         "source.txt": "75e49575b28ac8fc233c1f1ba350d27970bc28134157aba0acaaf41144aa4865",
-        "evidence.json": "9438adf609e6276ab4dd4aa0da987215e8cd41c42429d8b49463328a19155eac"
+        "evidence.json": "a5a1e9fa6052b8a024b864c2b4b4003302a9866b9a1e124e0f0a77c7022f919a"
       }
     },
     {
@@ -173,7 +173,7 @@
         "after.html": "07b698641073dcd9d3527aeb4a8b9fc20c6fae433d90862a3b35eedf0d60ed4d",
         "after.png": "4f73ab301814a86d8f46771a155a4a2f871d8feeef363039d0fc1dc667bcdd60",
         "source.txt": "bf498c2167f606e7a297528d6784d8cbf7b1da8ba442e06ac09a29a235cf0cc8",
-        "evidence.json": "5afaa375d3ad125bda58c8601c4ec61e91aceab1ded5a3116bd2580b7c66273f"
+        "evidence.json": "a32ab06ec1e7bf387455c5d646048309d5a99c132417f5d57534abc927dcd947"
       }
     }
   ]

@@ -18,8 +18,8 @@ pub use security::{
     scan_bidi_security,
 };
 use technical::is_plain_number;
-use terms::{UNPAIRED, joins_terms, paired_marks, term_end, term_start};
 pub use technical::{TechnicalTokenKind, TechnicalTokenRange, find_technical_token_ranges};
+use terms::{UNPAIRED, joins_terms, paired_marks, term_end, term_start};
 
 /// Logical base direction. `Neutral` is intentionally unresolved.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -658,11 +658,7 @@ fn trim_neutral_boundaries(
         if pairs[trimmed.start] != closing {
             break;
         }
-        trimmed = trim_once(
-            text,
-            trimmed.start + first.len_utf8()..closing,
-            Some(pairs),
-        );
+        trimmed = trim_once(text, trimmed.start + first.len_utf8()..closing, Some(pairs));
     }
     trimmed
 }
@@ -1090,20 +1086,18 @@ pub fn plan_inline_isolation(
         );
     }
     let mut cursor = SourceCursor::new(text);
-    Ok(
-        grapheme_safe_plan(
-            text,
-            normalize_isolations(text, isolations, block_direction, pairs),
-        )
-        .into_iter()
-            .map(|span| InlineIsolation {
-                text: text[span.bytes.clone()].to_owned(),
-                direction: span.direction,
-                source_range: cursor.source_range(span.bytes),
-                kind: span.kind,
-            })
-            .collect(),
+    Ok(grapheme_safe_plan(
+        text,
+        normalize_isolations(text, isolations, block_direction, pairs),
     )
+    .into_iter()
+    .map(|span| InlineIsolation {
+        text: text[span.bytes.clone()].to_owned(),
+        direction: span.direction,
+        source_range: cursor.source_range(span.bytes),
+        kind: span.kind,
+    })
+    .collect())
 }
 
 /// Adds isolation controls only to a transient display value.

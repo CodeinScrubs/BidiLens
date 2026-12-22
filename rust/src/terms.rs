@@ -116,7 +116,11 @@ fn ends_list_marker(text: &str, mark: usize) -> bool {
     };
     let mut characters = text[..mark].chars().rev().peekable();
     let mut digits = 0;
-    while digits < 3 && characters.next_if(|value| is_marker_digit(*value)).is_some() {
+    while digits < 3
+        && characters
+            .next_if(|value| is_marker_digit(*value))
+            .is_some()
+    {
         digits += 1;
     }
     if digits == 0 {
