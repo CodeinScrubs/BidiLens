@@ -473,7 +473,7 @@ import { applyBidi } from '@bidilens/dom';
 import { renderBidiHtml } from '@bidilens/html';
 import MarkdownIt from 'markdown-it';
 import { analyzeBidiMarkdown, createBidiMarkdownStream, markdownItBidi, rehypeBidi, remarkBidi } from '@bidilens/markdown';
-import { expectBidiBlock, expectLogicalSelection, expectTokenAtBaseStart } from '@bidilens/playwright';
+import { expectBidiBlock, expectLogicalSelection, expectTextOrder, expectTokenAtBaseStart } from '@bidilens/playwright';
 import { BidiMessage as ReactBidiMessage, useBidiStream as useReactBidiStream } from '@bidilens/react';
 import { schemaIds, schemas } from '@bidilens/spec';
 import { createBidiMessage, createStreamingBidiMessage } from '@bidilens/svelte';
@@ -498,7 +498,7 @@ void [applyBidi, analyzeBidiMarkdown, createBidiMarkdownStream, markdownItBidi, 
   ReactBidiMessage, useReactBidiStream,
   VueBidiMessage, useVueBidiStream, BidiMessageElement, defineBidiMessageElement, defineAutoBidiMessageElement,
   defineStandaloneBidiMessageElement, expectBidiBlock, expectLogicalSelection,
-  expectTokenAtBaseStart, runCli, schemaIds, schemas];
+  expectTextOrder, expectTokenAtBaseStart, runCli, schemaIds, schemas];
 `);
   await writeFile(resolve(consumer, 'index.mjs'), `
 import { strict as assert } from 'node:assert';
@@ -518,7 +518,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { get } from 'svelte/store';
 import { createSSRApp } from 'vue';
 import { renderToString } from '@vue/server-renderer';
-await import('@bidilens/playwright');
+assert.equal(typeof (await import('@bidilens/playwright')).expectTextOrder, 'function');
 await import('@bidilens/cli');
 const source = 'React یک کتابخانه جاوااسکریپت بسیار محبوب است.';
 const plainLtr = 'Plain English text stays byte-for-byte unchanged.';

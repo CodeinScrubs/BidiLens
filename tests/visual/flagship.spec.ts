@@ -10,6 +10,7 @@ import {
   expectBidiBlock,
   expectLogicalClipboard,
   expectLogicalSelection,
+  expectTextOrder,
   expectTokenAtBaseStart
 } from '../../packages/playwright/src/index.js';
 
@@ -58,8 +59,41 @@ test.describe('flagship mixed-direction rendering', () => {
     expect(firstBox).not.toBeNull();
     expect(firstBox!.x).toBeGreaterThan(paragraphBox!.x + paragraphBox!.width / 2);
     await expectTokenAtBaseStart(paragraph, 'React', 'rtl');
+    await expectTextOrder(paragraph, ['React', 'یک', 'کتابخانه', 'جاوااسکریپت', 'بسیار', 'محبوب', 'است', '.'], 'rtl');
     await expect(paragraph).toHaveCSS('direction', 'rtl');
     await expect(first).toHaveCSS('direction', 'ltr');
+  });
+
+  test('checks physical order independently of alignment and repeated logical text', async ({ page }) => {
+    await page.setContent(`
+      <p dir="rtl" style="text-align:left"><bdi>Re<strong>act</strong></bdi> یک کتاب است.</p>
+      <p dir="ltr">Read <bdi>کتاب</bdi> then Read.</p>
+      <p dir="auto">${FLAGSHIP}</p>
+    `);
+    const paragraphs = page.locator('p');
+    await expectTextOrder(paragraphs.nth(0), ['React', 'یک', 'کتاب', 'است', '.'], 'rtl');
+    await expectTextOrder(paragraphs.nth(1), ['Read', 'کتاب', 'then', { text: 'Read', occurrence: 1 }, '.'], 'ltr');
+    await expect(expectTextOrder(paragraphs.nth(1), ['Read', 'Read'], 'ltr')).rejects.toThrow(/order/);
+    await expect(expectTextOrder(paragraphs.nth(2), ['React', 'یک'], 'rtl')).rejects.toThrow(/order/);
+    await expectLogicalSelection(paragraphs.nth(0), 'React یک کتاب است.');
+  });
+
+  test('rejects hidden, overlapping and multiline evidence for horizontal token order', async ({ page }) => {
+    await page.setContent(`
+      <p><span hidden>hidden</span><span style="opacity:0">transparent</span>shown</p>
+      <p>first<br>second third</p>
+      <p>longer token</p>
+      <p>vis<span style="visibility:hidden">ible</span> text</p>
+    `);
+    const paragraphs = page.locator('p');
+    for (const token of ['hidden', 'transparent']) {
+      await expect(expectTokenAtBaseStart(paragraphs.nth(0), token, 'ltr')).rejects.toThrow(/visible/);
+      await expect(expectTextOrder(paragraphs.nth(0), [token, 'shown'], 'ltr')).rejects.toThrow(/visible/);
+    }
+    await expect(expectTextOrder(paragraphs.nth(1), ['first', 'second'], 'ltr')).rejects.toThrow(/one horizontal line/);
+    await expect(expectTextOrder(paragraphs.nth(1), ['firstsecond', 'third'], 'ltr')).rejects.toThrow(/one horizontal line/);
+    await expect(expectTextOrder(paragraphs.nth(2), ['longer', 'ger'], 'ltr')).rejects.toThrow(/order/);
+    await expect(expectTextOrder(paragraphs.nth(3), ['visible', 'text'], 'ltr')).rejects.toThrow(/visible/);
   });
 
   test('preserves logical selection, clipboard text, and textContent exactly', async ({ page, browserName }) => {

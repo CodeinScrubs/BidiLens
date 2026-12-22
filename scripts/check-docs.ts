@@ -107,12 +107,21 @@ const [
 const androidApplicationPlugin = androidBuild.match(
   /id\("com\.android\.application"\) version "([^"]+)"/u
 )?.[1];
-const androidLibraryPlugin = androidBuild.match(
-  /id\("com\.android\.library"\) version "([^"]+)"/u
-)?.[1];
-const kotlinComposePlugin = androidBuild.match(
-  /id\("org\.jetbrains\.kotlin\.plugin\.compose"\) version "([^"]+)"/u
-)?.[1];
+const libraryPluginPattern = /^[ \t]*id\("com\.android\.library"\) version "([^"]+)"/mu;
+const composePluginPattern = /^[ \t]*id\("org\.jetbrains\.kotlin\.plugin\.compose"\) version "([^"]+)"/mu;
+const androidLibraryPlugin = androidBuild.match(libraryPluginPattern)?.[1];
+const kotlinComposePlugin = androidBuild.match(composePluginPattern)?.[1];
+for (const [name, pattern, version] of [
+  ['Android Gradle Plugin', libraryPluginPattern, androidLibraryPlugin],
+  ['Kotlin Compose', composePluginPattern, kotlinComposePlugin]
+] as const) {
+  const consumerVersion = androidConsumerBuild.match(pattern)?.[1];
+  if (version && consumerVersion !== version) {
+    failures.push(
+      `android/consumer-smoke/build.gradle.kts: ${name} ${consumerVersion ?? '(missing)'} must match source ${version}.`
+    );
+  }
+}
 const gradleWrapper = androidWrapper.match(/gradle-([0-9]+(?:\.[0-9]+)+)-bin\.zip/u)?.[1];
 const androidLibraryVersion = androidBuild.match(
   /allprojects\s*\{[\s\S]*?\bversion = "([^"]+)"/u

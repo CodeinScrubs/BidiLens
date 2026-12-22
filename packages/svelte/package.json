@@ -55,7 +55,7 @@
     "svelte": ">=4 <6"
   },
   "devDependencies": {
-    "svelte": "^5.60.2",
+    "svelte": "^5.61.1",
     "tsup": "^9.0.0"
   },
   "engines": {
