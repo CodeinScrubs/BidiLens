@@ -15,6 +15,7 @@ pub use security::{
     BidiControlCategory, BidiControlFinding, BidiControlRisk, SecurityFinding, SecurityReport,
     scan_bidi_security,
 };
+use technical::is_plain_number;
 pub use technical::{TechnicalTokenKind, TechnicalTokenRange, find_technical_token_ranges};
 
 /// Logical base direction. `Neutral` is intentionally unresolved.
@@ -635,20 +636,65 @@ fn planned_isolation(
     }
 }
 
+/// Drops plain numbers that an RTL phrase encloses. In an LTR block, isolating
+/// them would cut one RTL phrase into siblings laid out left to right.
+fn without_enclosed_numbers(
+    text: &str,
+    mut technical: Vec<TechnicalTokenRange>,
+    runs: &[DirectionalRun],
+) -> Vec<TechnicalTokenRange> {
+    let mut run_index = 0;
+    let mut measured: Option<(usize, usize, usize)> = None;
+    technical.retain(|token| {
+        let range = &token.byte_range;
+        while run_index < runs.len() && runs[run_index].byte_range.end <= range.start {
+            run_index += 1;
+        }
+        let Some(run) = runs.get(run_index) else {
+            return true;
+        };
+        if run.direction != Direction::Rtl
+            || range.end > run.byte_range.end
+            || !is_plain_number(&token.text)
+        {
+            return true;
+        }
+        let (first, last) = match measured {
+            Some((index, first, last)) if index == run_index => (first, last),
+            _ => {
+                let mut first = run.byte_range.end;
+                let mut last = run.byte_range.start;
+                for (offset, character) in text[run.byte_range.clone()].char_indices() {
+                    if classify_natural(character) == Direction::Rtl {
+                        first = first.min(run.byte_range.start + offset);
+                        last = run.byte_range.start + offset;
+                    }
+                }
+                measured = Some((run_index, first, last));
+                (first, last)
+            }
+        };
+        first >= range.start || last < range.end
+    });
+    technical
+}
+
+/// RTL punctuation separates LTR fragments of an RTL sentence. ASCII
+/// punctuation inside a natural phrase stays in it, as in UAX #9, and an RTL
+/// phrase in an LTR block is never split.
 fn normalize_isolations(text: &str, isolations: Vec<InlineIsolation>) -> Vec<InlineIsolation> {
     let mut split = Vec::new();
     for isolation in isolations {
-        if isolation.kind != IsolationKind::OppositeDirectionRun {
+        if isolation.kind != IsolationKind::OppositeDirectionRun
+            || isolation.direction == Direction::Rtl
+        {
             split.push(isolation);
             continue;
         }
         let original = isolation.source_range.bytes.clone();
         let mut piece_start = original.start;
         for (relative, character) in text[original.clone()].char_indices() {
-            if matches!(
-                character,
-                ',' | '\u{060C}' | ';' | '\u{061B}' | ':' | '!' | '?' | '\u{061F}' | '|'
-            ) {
+            if matches!(character, '\u{060C}' | '\u{061B}' | '\u{061F}' | '|') {
                 let index = original.start + relative;
                 let range = trim_neutral_boundaries(text, piece_start..index);
                 if !range.is_empty() {
@@ -749,11 +795,15 @@ pub fn plan_inline_isolation(
     if !needs_bidi_intervention(text, &contextual) {
         return Ok(Vec::new());
     }
-    let technical = if options.excludes_technical_tokens() {
+    let runs = directional_runs(text);
+    let mut technical = if options.excludes_technical_tokens() {
         find_technical_token_ranges(text, &options.technical_identifiers)
     } else {
         Vec::new()
     };
+    if block_direction == Direction::Ltr {
+        technical = without_enclosed_numbers(text, technical, &runs);
+    }
     let mut isolations: Vec<InlineIsolation> = technical
         .iter()
         .map(|token| {
@@ -765,7 +815,7 @@ pub fn plan_inline_isolation(
             )
         })
         .collect();
-    for run in directional_runs(text) {
+    for run in runs {
         if run.direction == Direction::Neutral || run.direction == block_direction {
             continue;
         }

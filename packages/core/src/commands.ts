@@ -10,13 +10,31 @@ export const COMMAND_SUBCOMMANDS = {
     docker: 'run build compose pull push images image ps exec stop start rm rmi logs inspect',
     kubectl: 'get describe apply delete create edit logs exec config rollout scale version'
 };
+/**
+ * English function words that end an unquoted command. Without this boundary,
+ * `Run git status to see what changed` is excluded as one long command and its
+ * English no longer counts as LTR evidence. Words that double as common
+ * arguments (`all`, `no`, `i`, `start`) are deliberately absent.
+ */
+export const COMMAND_PROSE_WORDS = 'a an the to of and or but is are was were be been it its this that these those '
+  + 'you your we our they their he she his her before after when while with without from for in into on at by as so '
+  + 'then than if because which who what how why where can could should will would must may might does did has have had not';
+const PROSE = COMMAND_PROSE_WORDS.split(' ');
+/** Lowercase and capitalized spellings; a capital starts the next sentence. */
+export const COMMAND_PROSE_PATTERN = ['I', ...PROSE, ...PROSE.map((word) => word[0]!.toUpperCase() + word.slice(1))].join('|');
+const COMMAND_PROSE = new RegExp(`^(?:${COMMAND_PROSE_PATTERN})[.:]*$`, 'u');
 const SUBCOMMANDS: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries(
   Object.entries(COMMAND_SUBCOMMANDS).map(([executable, words]) => [executable, new Set(words.split(' ').filter(Boolean))])
 );
 
+/** Reports whether an argument is prose that ended the command before it. */
+export function isCommandProse(argument: string): boolean {
+  return COMMAND_PROSE.test(argument);
+}
+
 /** A bare executable plus arbitrary English words is not command evidence. */
 export function isCommandArgument(executable: string, argument: string): boolean {
-  if (!(executable in SUBCOMMANDS)) return false;
+  if (!Object.hasOwn(SUBCOMMANDS, executable)) return false;
   return SUBCOMMANDS[executable]!.has(argument)
     || /^--?[A-Za-z0-9_-]+$/u.test(argument)
     || /[./\\@:=]/u.test(argument)

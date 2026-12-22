@@ -2,6 +2,30 @@ import XCTest
 @testable import BidiLens
 
 final class BidiLensTests: XCTestCase {
+    /// The same table is checked by the TypeScript, Kotlin, Rust, and .NET suites.
+    func testNumbersPhrasesAndCommandProseKeepReadingOrder() {
+        let cases: [(String, BidiDirection, [String])] = [
+            ("جلسه ساعت ۱۰:۳۰ است", .rightToLeft, ["۱۰:۳۰"]),
+            ("تاریخ ۱۴۰۵/۰۱/۰۲ است", .rightToLeft, ["۱۴۰۵/۰۱/۰۲"]),
+            ("التاريخ هو ٢٠٢٦/١٢/٢٢ اليوم", .rightToLeft, ["٢٠٢٦/١٢/٢٢"]),
+            ("نسبت 3:1 و 16:9 است", .rightToLeft, ["3:1", "16:9"]),
+            ("او گفت hello, world و رفت و دوباره آمد", .rightToLeft, ["hello, world"]),
+            ("Meeting notes say שלום 10:30 שלום today", .leftToRight, ["שלום 10:30 שלום"]),
+            ("The phrase سلام، دنیا is Persian", .leftToRight, ["سلام، دنیا"]),
+            ("Run git status to see what changed in the project یعنی وضعیت", .leftToRight, ["git status", "یعنی وضعیت"]),
+            ("برای نصب npm install react را اجرا کنید", .rightToLeft, ["npm install react"]),
+        ]
+        for (source, direction, isolations) in cases {
+            let analysis = BidiAnalyzer.analyze(source)
+            XCTAssertEqual(analysis.direction, direction, source)
+            XCTAssertEqual(analysis.isolations.map(\.text), isolations, source)
+        }
+        XCTAssertEqual(
+            BidiAnalyzer.findTechnicalTokenRanges("Run npm install and then pnpm test to check it.").map(\.text),
+            ["npm install", "pnpm test"]
+        )
+    }
+
     func testConservativeCommandRecognition() {
         for source in ["go is a verb that means رفتن.", "python is a language for humans زبان.", "git is a great tool ابزار."] {
             XCTAssertFalse(BidiAnalyzer.findTechnicalTokenRanges(source).contains { $0.kind == .command })

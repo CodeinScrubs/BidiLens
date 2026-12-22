@@ -1,6 +1,7 @@
 import { classifyCharacter } from './classify.js';
 import { isolateText } from './controls.js';
 import { findTechnicalTokenRanges } from './detect.js';
+import type { TechnicalTokenRange } from './detect.js';
 import { COMBINING_MARK_RANGES } from './generated/bidi-ranges.js';
 import { needsBidiIntervention } from './intervention.js';
 import { graphemeRangeExpander } from './graphemes.js';
@@ -132,21 +133,26 @@ function graphemeSafePlan(text: string, plans: PlannedIsolation[]): PlannedIsola
   return result;
 }
 
-const HARD_FRAGMENT_SEPARATOR = /[,،;؛:!?؟|]/u;
+// RTL punctuation, unlike an ASCII comma or colon, shows that the surrounding
+// sentence continues around an LTR fragment.
+const HARD_FRAGMENT_SEPARATOR = /[،؛؟|]/u;
 const PARAGRAPH_SEPARATOR = new RegExp(
   `[\\r\\n\\u0085${String.fromCodePoint(0x1c)}-${String.fromCodePoint(0x1e)}\\u2029]`, 'gu'
 );
 
 /**
- * Punctuation separates semantic LTR fragments in an RTL paragraph, while
+ * RTL punctuation separates semantic LTR fragments in an RTL paragraph, while
  * whitespace joins adjacent fragments into one ordered phrase. Without this
  * normalization, two neighboring isolates such as `page` and `97` are
- * reordered as independent RTL atoms.
+ * reordered as independent RTL atoms. ASCII punctuation inside a natural
+ * phrase (`Hello, world`) belongs to that phrase, exactly as in UAX #9; next
+ * to a technical token (`IgM: complement`) it remains a boundary. An RTL
+ * phrase in an LTR block is never split, because its own order is RTL.
  */
 function normalizeIsolationPlan(text: string, isolations: PlannedIsolation[]): PlannedIsolation[] {
   const split: PlannedIsolation[] = [];
   for (const isolation of isolations) {
-    if (isolation.kind !== 'opposite-direction-run') {
+    if (isolation.kind !== 'opposite-direction-run' || isolation.direction === 'rtl') {
       split.push(isolation);
       continue;
     }
@@ -218,6 +224,44 @@ function normalizeIsolationPlan(text: string, isolations: PlannedIsolation[]): P
   });
 }
 
+/** Digits joined only by separators that UAX #9 W4 keeps in one number. */
+const PLAIN_NUMBER = /^[%\u066A]?[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*[%\u066A]?$/u;
+
+/**
+ * Drops plain numbers that an RTL phrase encloses. In an LTR block, isolating
+ * `10:30` in `שלום 10:30 שלום` would cut one RTL phrase into sibling pieces
+ * that the block then lays out left to right. The number needs no help there.
+ */
+function withoutEnclosedNumbers(
+  technical: TechnicalTokenRange[],
+  runs: DirectionalRun[]
+): TechnicalTokenRange[] {
+  let runIndex = 0;
+  let measured = -1;
+  let first = 0;
+  let last = 0;
+  return technical.filter((range) => {
+    while (runIndex < runs.length && runs[runIndex]!.end <= range.start) runIndex += 1;
+    const run = runs[runIndex];
+    if (run?.direction !== 'rtl' || range.end > run.end || !PLAIN_NUMBER.test(range.text)) return true;
+    // Measure each run once: a long run can enclose thousands of numbers.
+    if (measured !== runIndex) {
+      measured = runIndex;
+      first = run.end;
+      last = run.start;
+      let index = run.start;
+      for (const character of run.text) {
+        if (classifyCharacter(character) === 'rtl') {
+          first = Math.min(first, index);
+          last = index;
+        }
+        index += character.length;
+      }
+    }
+    return first >= range.start || last < range.end;
+  });
+}
+
 export function segmentDirectionalRuns(text: string): DirectionalRun[] {
   if (!text) return [];
   const runs: DirectionalRun[] = [];
@@ -281,9 +325,11 @@ export function planInlineIsolation(
     intervention: options.intervention,
     inheritedDirection: blockDirection
   })) return [];
-  const technical = options.excludeTechnicalTokens === false
+  const runs = options.isolateOppositeRuns === false ? [] : segmentDirectionalRuns(text);
+  const recognized = options.excludeTechnicalTokens === false
     ? []
     : findTechnicalTokenRanges(text, options.technicalIdentifiers);
+  const technical = blockDirection === 'ltr' ? withoutEnclosedNumbers(recognized, runs) : recognized;
   const isolations: Omit<InlineIsolation, 'sourceRange'>[] = technical.map((range) => ({
     text: range.text,
     direction: 'ltr',
@@ -297,7 +343,7 @@ export function planInlineIsolation(
   }
 
   let technicalIndex = 0;
-  for (const run of segmentDirectionalRuns(text)) {
+  for (const run of runs) {
     if (run.direction === 'neutral' || run.direction === blockDirection) continue;
     while (technicalIndex < technical.length && technical[technicalIndex]!.end <= run.start) {
       technicalIndex += 1;

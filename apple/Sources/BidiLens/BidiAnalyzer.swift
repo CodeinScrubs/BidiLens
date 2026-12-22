@@ -23,7 +23,7 @@ public enum BidiAnalyzer {
         (#"(?<![A-Za-z0-9_])(?=[A-Za-z0-9_])(?:[A-Za-z0-9_.-]+[\\/])+(?:[A-Za-z0-9_.-]+)(?<=[A-Za-z0-9_])(?![A-Za-z0-9_])"#, .path, []),
         (#"(?<![A-Za-z0-9_@])@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*"#, .identifier, [.caseInsensitive]),
         (#"(?:\$\{?[A-Z_][A-Z0-9_]*\}?|%[A-Z_][A-Z0-9_]*%)"#, .identifier, []),
-        (#"(?<![A-Za-z0-9_])(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)(?:[ \t]+(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|"[^"\r\n]*"))+"#, .command, []),
+        (#"(?<![A-Za-z0-9_])(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)(?:[ \t]+(?!(?:"# + TechnicalCommands.prosePattern + #")[.:]*(?![@./\\A-Za-z0-9_:=+-]))(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|"[^"\r\n]*"))+"#, .command, []),
         (#"(?<![A-Za-z0-9_])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![A-Za-z0-9_])"#, .number, []),
         (#"(?<![\p{L}\p{N}_])\+?[0-9][0-9 ()-]{6,}[0-9](?![\p{L}\p{N}_])"#, .number, []),
         (#"(?<![A-Za-z0-9_])[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}(?:[T ][0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:Z|[+-][0-9]{2}:?[0-9]{2})?)?(?![A-Za-z0-9_])"#, .number, []),
@@ -35,6 +35,15 @@ public enum BidiAnalyzer {
         (#"(?<![A-Za-z0-9_])[0-9a-f]{7,40}(?![A-Za-z0-9_])"#, .hash, [.caseInsensitive]),
         (#"(?<![\p{L}\p{N}_])[+-]?"# + numericValue + #"(?![\p{L}\p{N}_])"#, .number, []),
     ]
+
+    // UAX #9 W4 keeps `10:30`, `3:1`, and Persian or Arabic slash dates as one
+    // number. Isolating each side separately reverses them in RTL paragraphs.
+    private static let digitSequencePattern =
+        #"[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*"#
+    private static let digitSequence = try? NSRegularExpression(pattern: digitSequencePattern)
+    private static let plainNumber = try? NSRegularExpression(
+        pattern: #"\A[%\u066A]?"# + digitSequencePattern + #"[%\u066A]?\z"#
+    )
 
     private static let commandPrefix = try? NSRegularExpression(pattern: #"^([a-z]+)[ \t]+('[^']*'|"[^"]*"|[^ \t]+)"#)
 
@@ -190,6 +199,16 @@ public enum BidiAnalyzer {
                     ))
                 }
             }
+        }
+
+        for match in digitSequence?.matches(in: text, range: fullRange) ?? [] {
+            let value = (text as NSString).substring(with: match.range)
+            guard value.contains(where: { $0 == ":" || $0 == "/" || $0 == "\u{2044}" }) else { continue }
+            ranges.append(TechnicalTokenRange(
+                text: value,
+                utf16Range: match.range.location..<(match.range.location + match.range.length),
+                kind: .number
+            ))
         }
 
         let uppercaseProse = usesUppercaseProse(text)
@@ -419,8 +438,12 @@ public enum BidiAnalyzer {
     private static func planInlineIsolation(
         _ text: String,
         blockDirection: BidiDirection,
-        technical: [TechnicalTokenRange]
+        technical recognized: [TechnicalTokenRange]
     ) -> [BidiIsolation] {
+        let runs = segmentDirectionalRuns(text)
+        let technical = blockDirection == .leftToRight
+            ? withoutEnclosedNumbers(text, technical: recognized, runs: runs)
+            : recognized
         var result = technical.map { range in
             BidiIsolation(
                 text: range.text,
@@ -437,7 +460,7 @@ public enum BidiAnalyzer {
             )
         }
         var technicalIndex = 0
-        for run in segmentDirectionalRuns(text)
+        for run in runs
         where run.direction != .neutral && run.direction != blockDirection {
             while technicalIndex < technical.count,
                   technical[technicalIndex].utf16Range.upperBound <= run.range.lowerBound {
@@ -475,6 +498,43 @@ public enum BidiAnalyzer {
             }
         }
         return normalizeIsolationPlan(text, isolations: result)
+    }
+
+    /// Drops plain numbers that an RTL phrase encloses. In an LTR block,
+    /// isolating them would cut one RTL phrase into siblings laid out left to
+    /// right.
+    private static func withoutEnclosedNumbers(
+        _ text: String,
+        technical: [TechnicalTokenRange],
+        runs: [DirectionalRun]
+    ) -> [TechnicalTokenRange] {
+        let strongOffsets = UnicodeClassifier.enumerate(text).filter {
+            UnicodeClassifier.classifyNatural($0.scalar.value) == .rightToLeft
+        }.map { $0.utf16 }
+        var runIndex = 0
+        var strongIndex = 0
+        return technical.filter { token in
+            let range = token.utf16Range
+            while runIndex < runs.count, runs[runIndex].range.upperBound <= range.lowerBound {
+                runIndex += 1
+            }
+            while strongIndex < strongOffsets.count, strongOffsets[strongIndex] < range.lowerBound {
+                strongIndex += 1
+            }
+            let full = NSRange(location: 0, length: (token.text as NSString).length)
+            guard runIndex < runs.count,
+                  runs[runIndex].direction == .rightToLeft,
+                  range.upperBound <= runs[runIndex].range.upperBound,
+                  plainNumber?.firstMatch(in: token.text, range: full) != nil
+            else { return true }
+            // A plain number contains no strong character, so the neighbors of
+            // `strongIndex` are the nearest RTL letters on each side.
+            let run = runs[runIndex].range
+            let before = strongIndex > 0 && strongOffsets[strongIndex - 1] >= run.lowerBound
+            let after = strongIndex < strongOffsets.count
+                && strongOffsets[strongIndex] < run.upperBound
+            return !(before && after)
+        }
     }
 
     private struct DirectionalRun {
@@ -580,9 +640,9 @@ public enum BidiAnalyzer {
         ))
     }
 
-    private static let hardFragmentSeparators: Set<UInt32> = [
-        0x2c, 0x060c, 0x3b, 0x061b, 0x3a, 0x21, 0x3f, 0x061f, 0x7c,
-    ]
+    /// RTL punctuation separates LTR fragments of an RTL sentence. ASCII
+    /// punctuation inside a natural phrase stays in it, as in UAX #9.
+    private static let hardFragmentSeparators: Set<UInt32> = [0x060c, 0x061b, 0x061f, 0x7c]
 
     private static func normalizeIsolationPlan(
         _ text: String,
@@ -590,7 +650,8 @@ public enum BidiAnalyzer {
     ) -> [BidiIsolation] {
         var split: [BidiIsolation] = []
         for isolation in isolations {
-            guard isolation.kind == .oppositeDirectionRun else {
+            // An RTL phrase in an LTR block is never split; its own order is RTL.
+            guard isolation.kind == .oppositeDirectionRun, isolation.direction != .rightToLeft else {
                 split.append(isolation)
                 continue
             }

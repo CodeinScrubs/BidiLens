@@ -31,6 +31,12 @@ whose segments are all outside the technical vocabulary counts as natural
 language. Both boundaries are addressable with `technicalIdentifiers` or an
 explicit direction.
 
+An unquoted command such as `npm install react` ends at the first English
+function word (`to`, `the`, `before`). Prose in another Latin-script language,
+or English without a function word, can still be absorbed into the command.
+In an RTL block, ASCII punctuation next to a technical token (`IgM: complement`)
+separates two isolates, while punctuation inside an ordinary phrase does not.
+
 The scanner identifies suspicious structure, not malicious intent. It does
 not implement whole-script confusable analysis or language-specific source
 parsing.

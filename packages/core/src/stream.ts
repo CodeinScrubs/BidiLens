@@ -1,7 +1,7 @@
 import { DEFAULT_TECHNICAL_IDENTIFIERS, countStrongCharacters, detectDirection } from './detect.js';
 import { classifyBidiStrongCharacter, classifyCharacter } from './classify.js';
 import { boundedNumberOption } from './options.js';
-import { isCommandArgument } from './commands.js';
+import { isCommandArgument, isCommandProse } from './commands.js';
 import {
   DEFAULT_PARAGRAPH_SEPARATOR_SOURCE,
   isDefaultParagraphBoundaryCharacter
@@ -1229,6 +1229,18 @@ export class BidiStream {
         return;
       }
       this.#policyCommandPreviousWasBackslash = false;
+      if (this.#policyCommandInUnquotedArgument
+        && !/[@./\\A-Za-z0-9_:=+-]/u.test(character)
+        && isCommandProse(this.#policyCommandArgumentPrefix)) {
+        // The batch policy ends the command before this word, so return its
+        // letters to the natural-language evidence and resume plain text.
+        this.#policyLtr += this.#policyCommandArgumentPrefix.replace(/[^A-Za-z]/gu, '').length;
+        if (this.#policyFirstStrong === 'neutral') this.#policyFirstStrong = 'ltr';
+        this.#resetPolicyStructure();
+        this.#refreshPolicyDirection();
+        this.#processPolicyCharacter(character);
+        return;
+      }
       if (this.#policyCommandQuote !== null) {
         if (character === this.#policyCommandQuote) {
           this.#removePolicyStructureEvidence();
@@ -1282,6 +1294,7 @@ export class BidiStream {
         if (this.#policyCommandArgumentPrefix.length < 12) {
           this.#policyCommandArgumentPrefix += character;
         }
+        if (isCommandProse(this.#policyCommandArgumentPrefix)) this.#exactLiveAnalysisDue = true;
         if (/[:/@\\.]/u.test(character)) this.#policyCommandArgumentHasTechnicalSyntax = true;
         this.#policyCommandPreviousWasBackslash = character === '\\';
         return;

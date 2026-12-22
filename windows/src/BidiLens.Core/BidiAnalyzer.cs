@@ -28,7 +28,7 @@ public static partial class BidiAnalyzer
         (Pattern(@"(?<![\p{L}\p{N}_])(?:[A-Za-z]:[\\/]|\.{0,2}/|~/)[^\s<>()\[\]{}""'“”‘’«»]+"), TechnicalTokenKind.Path),
         (Pattern(@"(?<![A-Za-z0-9_@])@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*", RegexOptions.IgnoreCase), TechnicalTokenKind.Identifier),
         (Pattern(@"(?:\$\{?[A-Z_][A-Z0-9_]*\}?|%[A-Z_][A-Z0-9_]*%)"), TechnicalTokenKind.Identifier),
-        (Pattern(@"(?<![A-Za-z0-9_])(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)(?:[ \t]+(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|""[^""\r\n]*""))+"), TechnicalTokenKind.Command),
+        (Pattern(@"(?<![A-Za-z0-9_])(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)(?:[ \t]+(?!(?:" + TechnicalCommands.ProsePattern + @")[.:]*(?![@./\\A-Za-z0-9_:=+-]))(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|""[^""\r\n]*""))+"), TechnicalTokenKind.Command),
         (Pattern(@"(?<![A-Za-z0-9_])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![A-Za-z0-9_])"), TechnicalTokenKind.Number),
         (Pattern(@"(?<![\p{L}\p{N}_])\+?[0-9][0-9 ()-]{6,}[0-9](?![\p{L}\p{N}_])"), TechnicalTokenKind.Number),
         (Pattern(@"(?<![A-Za-z0-9_])[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}(?:[T ][0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:Z|[+-][0-9]{2}:?[0-9]{2})?)?(?![A-Za-z0-9_])"), TechnicalTokenKind.Number),
@@ -40,6 +40,13 @@ public static partial class BidiAnalyzer
         (Pattern(@"(?<![A-Za-z0-9_])[0-9a-f]{7,40}(?![A-Za-z0-9_])", RegexOptions.IgnoreCase), TechnicalTokenKind.Hash),
         (Pattern(@"(?<![\p{L}\p{N}_])[+-]?" + NumericValue + @"(?![\p{L}\p{N}_])"), TechnicalTokenKind.Number),
     ];
+
+    // UAX #9 W4 keeps "10:30", "3:1", and Persian or Arabic slash dates as one
+    // number. Isolating each side separately reverses them in RTL paragraphs.
+    private static readonly Regex DigitSequence = Pattern(
+        @"[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*");
+    private static readonly Regex PlainNumber = Pattern(
+        @"\A[%\u066A]?[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*[%\u066A]?\z");
 
     private static Regex Pattern(string value, RegexOptions options = RegexOptions.None) =>
         new(value, options | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
@@ -155,6 +162,11 @@ public static partial class BidiAnalyzer
                     AddStandaloneFenceDelimiters(text, match.Index, length, ranges);
             }
         }
+        foreach (Match match in DigitSequence.Matches(text))
+        {
+            if (match.Value.AsSpan().IndexOfAny(':', '/', '\u2044') >= 0)
+                ranges.Add(new(match.Value, match.Index, match.Index + match.Length, TechnicalTokenKind.Number));
+        }
         var uppercaseProse = UsesUppercaseProse(text);
         foreach (Match match in IdentifierPattern().Matches(text))
         {
@@ -174,13 +186,9 @@ public static partial class BidiAnalyzer
                     && token.All(character => character is >= 'A' and <= 'Z'));
             if (technical) ranges.Add(new(token, match.Index, match.Index + match.Length, TechnicalTokenKind.Identifier));
         }
-        ranges.Sort((left, right) =>
-        {
-            var byStart = left.Start.CompareTo(right.Start);
-            return byStart != 0 ? byStart : right.End.CompareTo(left.End);
-        });
+        // LINQ ordering is stable, so equal ranges keep the first recognizer's kind.
         var merged = new List<TechnicalTokenRange>();
-        foreach (var range in ranges)
+        foreach (var range in ranges.OrderBy(value => value.Start).ThenByDescending(value => value.End))
         {
             var previous = merged.LastOrDefault();
             if (previous is not null && range.Start <= previous.End)
@@ -444,6 +452,8 @@ public static partial class BidiAnalyzer
         // followed by combining marks (including an emoji keycap's VS16/Me).
         // Keep those marks inside the display isolate and subtract the same
         // extended ranges when planning opposite runs to avoid overlaps.
+        var runs = SegmentDirectionalRuns(text);
+        if (blockDirection == BidiDirection.LeftToRight) technical = WithoutEnclosedNumbers(text, technical, runs);
         var displayTechnical = technical.Select(range =>
         {
             var end = range.End;
@@ -466,7 +476,7 @@ public static partial class BidiAnalyzer
             .ToList();
 
         var technicalIndex = 0;
-        foreach (var run in SegmentDirectionalRuns(text))
+        foreach (var run in runs)
         {
             if (run.Direction is BidiDirection.Neutral || run.Direction == blockDirection) continue;
             while (technicalIndex < displayTechnical.Length && displayTechnical[technicalIndex].End <= run.Start)
@@ -490,6 +500,51 @@ public static partial class BidiAnalyzer
             AddOppositeRun(text, result, run.Direction, cursor, run.End);
         }
         return NormalizeIsolationPlan(text, result);
+    }
+
+    /// <summary>
+    /// Drops plain numbers that an RTL phrase encloses. In an LTR block, isolating
+    /// them would cut one RTL phrase into siblings laid out left to right.
+    /// </summary>
+    private static IReadOnlyList<TechnicalTokenRange> WithoutEnclosedNumbers(
+        string text,
+        IReadOnlyList<TechnicalTokenRange> technical,
+        IReadOnlyList<DirectionalRun> runs)
+    {
+        var kept = new List<TechnicalTokenRange>(technical.Count);
+        var runIndex = 0;
+        var measured = -1;
+        var first = 0;
+        var last = 0;
+        foreach (var range in technical)
+        {
+            while (runIndex < runs.Count && runs[runIndex].End <= range.Start) runIndex++;
+            var run = runIndex < runs.Count ? runs[runIndex] : null;
+            if (run is null || run.Direction != BidiDirection.RightToLeft || range.End > run.End
+                || !PlainNumber.IsMatch(range.Text))
+            {
+                kept.Add(range);
+                continue;
+            }
+            if (measured != runIndex)
+            {
+                measured = runIndex;
+                first = run.End;
+                last = run.Start;
+                for (var index = run.Start; index < run.End;)
+                {
+                    var rune = UnicodeClassifier.RuneAt(text, index);
+                    if (UnicodeClassifier.ClassifyNatural(rune.Value) == BidiDirection.RightToLeft)
+                    {
+                        first = Math.Min(first, index);
+                        last = index;
+                    }
+                    index += rune.Utf16SequenceLength;
+                }
+            }
+            if (first >= range.Start || last < range.End) kept.Add(range);
+        }
+        return kept;
     }
 
     private sealed record DirectionalRun(BidiDirection Direction, int Start, int End);
@@ -606,9 +661,6 @@ public static partial class BidiAnalyzer
             BidiIsolationKind.OppositeDirectionRun));
     }
 
-    private static readonly HashSet<char> HardFragmentSeparators =
-        [',', '\u060c', ';', '\u061b', ':', '!', '?', '\u061f', '|'];
-
     private static IReadOnlyList<BidiIsolation> NormalizeIsolationPlan(
         string text,
         IReadOnlyList<BidiIsolation> isolations)
@@ -616,7 +668,11 @@ public static partial class BidiAnalyzer
         var split = new List<BidiIsolation>();
         foreach (var isolation in isolations)
         {
-            if (isolation.Kind != BidiIsolationKind.OppositeDirectionRun)
+            // RTL punctuation separates LTR fragments of an RTL sentence. ASCII
+            // punctuation inside a natural phrase stays in it, as in UAX #9, and
+            // an RTL phrase in an LTR block is never split.
+            if (isolation.Kind != BidiIsolationKind.OppositeDirectionRun
+                || isolation.Direction == BidiDirection.RightToLeft)
             {
                 split.Add(isolation);
                 continue;
@@ -627,8 +683,7 @@ public static partial class BidiAnalyzer
             {
                 var rune = UnicodeClassifier.RuneAt(text, cursor);
                 var end = cursor + rune.Utf16SequenceLength;
-                if (rune.IsAscii && HardFragmentSeparators.Contains((char)rune.Value)
-                    || rune.Value is 0x060c or 0x061b or 0x061f)
+                if (rune.Value is 0x060c or 0x061b or 0x061f or '|')
                 {
                     AddNormalizedPiece(text, split, isolation, pieceStart, cursor);
                     pieceStart = end;

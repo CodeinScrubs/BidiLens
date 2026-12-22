@@ -4429,9 +4429,7 @@ internal val generatedCorpusFixtures = listOf(
             text = "التاريخ هو ١٤/٥/٢٠٢٦.",
             expected = BidiDirection.RTL,
             isolations = listOf(
-            ExpectedIsolation("١٤", BidiDirection.LTR, BidiIsolationKind.NUMBER),
-            ExpectedIsolation("٥", BidiDirection.LTR, BidiIsolationKind.NUMBER),
-            ExpectedIsolation("٢٠٢٦", BidiDirection.LTR, BidiIsolationKind.NUMBER)
+            ExpectedIsolation("١٤/٥/٢٠٢٦", BidiDirection.LTR, BidiIsolationKind.NUMBER)
             ),
         ),
         CorpusFixture(
@@ -4789,9 +4787,7 @@ internal val generatedCorpusFixtures = listOf(
             isolations = listOf(
             ExpectedIsolation("2026/04/25", BidiDirection.LTR, BidiIsolationKind.PATH),
             ExpectedIsolation("یا", BidiDirection.RTL, BidiIsolationKind.OPPOSITE_DIRECTION_RUN),
-            ExpectedIsolation("۱۴۰۴", BidiDirection.LTR, BidiIsolationKind.NUMBER),
-            ExpectedIsolation("۰۴", BidiDirection.LTR, BidiIsolationKind.NUMBER),
-            ExpectedIsolation("۲۵", BidiDirection.LTR, BidiIsolationKind.NUMBER)
+            ExpectedIsolation("۱۴۰۴/۰۴/۲۵", BidiDirection.LTR, BidiIsolationKind.NUMBER)
             ),
         ),
         CorpusFixture(
@@ -4801,8 +4797,7 @@ internal val generatedCorpusFixtures = listOf(
             isolations = listOf(
             ExpectedIsolation("Time", BidiDirection.LTR, BidiIsolationKind.OPPOSITE_DIRECTION_RUN),
             ExpectedIsolation("9:00am", BidiDirection.LTR, BidiIsolationKind.NUMBER),
-            ExpectedIsolation("٩", BidiDirection.LTR, BidiIsolationKind.NUMBER),
-            ExpectedIsolation("٠٠", BidiDirection.LTR, BidiIsolationKind.NUMBER)
+            ExpectedIsolation("٩:٠٠", BidiDirection.LTR, BidiIsolationKind.NUMBER)
             ),
         ),
         CorpusFixture(
@@ -5400,9 +5395,7 @@ internal val generatedCorpusFixtures = listOf(
             text = "تاریخ امروز ۱۴۰۴/۰۴/۲۵ است.",
             expected = BidiDirection.RTL,
             isolations = listOf(
-            ExpectedIsolation("۱۴۰۴", BidiDirection.LTR, BidiIsolationKind.NUMBER),
-            ExpectedIsolation("۰۴", BidiDirection.LTR, BidiIsolationKind.NUMBER),
-            ExpectedIsolation("۲۵", BidiDirection.LTR, BidiIsolationKind.NUMBER)
+            ExpectedIsolation("۱۴۰۴/۰۴/۲۵", BidiDirection.LTR, BidiIsolationKind.NUMBER)
             ),
         ),
         CorpusFixture(

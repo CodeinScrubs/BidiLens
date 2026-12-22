@@ -385,6 +385,31 @@ class BidiCoreTest {
         assertTrue(analysis.interventionRequired)
     }
 
+    /** The same table is checked by the TypeScript, Rust, Swift, and .NET suites. */
+    @Test
+    fun numbersPhrasesAndCommandProseKeepReadingOrder() {
+        val cases = listOf(
+            Triple("جلسه ساعت ۱۰:۳۰ است", BidiDirection.RTL, listOf("۱۰:۳۰")),
+            Triple("تاریخ ۱۴۰۵/۰۱/۰۲ است", BidiDirection.RTL, listOf("۱۴۰۵/۰۱/۰۲")),
+            Triple("التاريخ هو ٢٠٢٦/١٢/٢٢ اليوم", BidiDirection.RTL, listOf("٢٠٢٦/١٢/٢٢")),
+            Triple("نسبت 3:1 و 16:9 است", BidiDirection.RTL, listOf("3:1", "16:9")),
+            Triple("او گفت hello, world و رفت و دوباره آمد", BidiDirection.RTL, listOf("hello, world")),
+            Triple("Meeting notes say שלום 10:30 שלום today", BidiDirection.LTR, listOf("שלום 10:30 שלום")),
+            Triple("The phrase سلام، دنیا is Persian", BidiDirection.LTR, listOf("سلام، دنیا")),
+            Triple("Run git status to see what changed in the project یعنی وضعیت", BidiDirection.LTR, listOf("git status", "یعنی وضعیت")),
+            Triple("برای نصب npm install react را اجرا کنید", BidiDirection.RTL, listOf("npm install react")),
+        )
+        for ((source, direction, isolations) in cases) {
+            val analysis = analyzeBidi(source)
+            assertEquals(source, direction, analysis.direction)
+            assertEquals(source, isolations, analysis.isolations.map { it.text })
+        }
+        assertEquals(
+            listOf("npm install", "pnpm test"),
+            findTechnicalTokenRanges("Run npm install and then pnpm test to check it.").map { it.text },
+        )
+    }
+
     @Test
     fun allCanonicalCorpusDirectionsAndIsolationPlansMatch() {
         val failures = mutableListOf<String>()

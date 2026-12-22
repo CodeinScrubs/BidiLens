@@ -3,6 +3,9 @@ package io.github.codeinscrubs.bidilens.core
 import io.github.codeinscrubs.bidilens.core.generated.TechnicalCommands
 
 private val commandPrefix = Regex("""^([a-z]+)[ \t]+('[^']*'|"[^"]*"|[^ \t]+)""")
+private val digitSequence = Regex(
+    "[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*",
+)
 private val boundaryQueryPatterns = listOf(
     Regex("""\\b[A-Za-z0-9_-]+\\b"""),
     Regex("""\[\[:<:\]\][A-Za-z0-9_-]+\[\[:>:\]\]"""),
@@ -371,7 +374,8 @@ fun findTechnicalTokenRanges(
         text,
         Regex(
             "\\b(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)" +
-                "(?:[ \\t]+(?:--?[A-Za-z0-9_-]+|[@./\\\\A-Za-z0-9_:=+-]+|'[^'\\r\\n]*'|\"[^\"\\r\\n]*\"))+",
+                "(?:[ \\t]+(?!(?:${TechnicalCommands.PROSE_PATTERN})[.:]*(?![@./\\\\A-Za-z0-9_:=+-]))" +
+                "(?:--?[A-Za-z0-9_-]+|[@./\\\\A-Za-z0-9_:=+-]+|'[^'\\r\\n]*'|\"[^\"\\r\\n]*\"))+",
         ),
         TechnicalTokenKind.COMMAND,
         validate = ::isRecognizableCommand,
@@ -417,6 +421,14 @@ fun findTechnicalTokenRanges(
         text,
         Regex("(?<![\\p{L}\\p{N}_])[+-]?$numericValue(?![\\p{L}\\p{N}_])"),
         TechnicalTokenKind.NUMBER,
+    )
+    // UAX #9 W4 keeps `10:30`, `3:1`, and `۱۴۰۵/۰۱/۰۲` as one number. Isolating
+    // each side separately would reverse them in an RTL paragraph.
+    ranges.addMatches(
+        text,
+        digitSequence,
+        TechnicalTokenKind.NUMBER,
+        validate = { value -> value.any { it == ':' || it == '/' || it == '\u2044' } },
     )
 
     val custom = technicalIdentifiers

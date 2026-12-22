@@ -42,7 +42,9 @@ const DIST_BUDGETS = new Map<string, number>([
   // uppercase prose), and the streaming classifier. Full pinned Unicode 17
   // extended-grapheme data/rules add ~14 KiB to the
   // previous facade; retain bounded unminified and compressed ceilings.
-  ['@bidilens/core', 145 * 1024],
+  // Reading-order rules for dates, times, enclosed numbers and command prose
+  // add ~1.5 KiB.
+  ['@bidilens/core', 147 * 1024],
   // Ownership-aware live direction/style restoration adds deliberate DOM
   // integration code; keep a tight but realistic unminified ceiling.
   // Cross-format isolation, source-selection retention and fresh CSS cascade

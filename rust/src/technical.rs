@@ -4,7 +4,7 @@ use std::sync::{LazyLock, Mutex};
 
 use regex::Regex;
 
-use crate::generated::technical_commands::is_command_argument;
+use crate::generated::technical_commands::{is_command_argument, is_command_prose};
 use crate::{Direction, SourceRange, classify_natural};
 
 /// Technical token family used by direction evidence and isolation planning.
@@ -241,6 +241,38 @@ fn recognizable_command(value: &str) -> bool {
     expression
         .captures(value)
         .is_some_and(|parts| is_command_argument(&parts[1], &parts[2]))
+}
+
+/// Digits joined only by separators that UAX #9 W4 keeps in one number.
+pub(crate) fn is_plain_number(value: &str) -> bool {
+    let expression = built_in_regex(r"^[%٪]?[0-9٠-٩۰-۹]+(?:[.,:/⁄٫٬][0-9٠-٩۰-۹]+)*[%٪]?$");
+    expression.is_match(value)
+}
+
+/// Rust regexes have no lookahead, so walk the arguments and end the command
+/// before the first English function word.
+fn add_command_ranges(source: &str, ranges: &mut Vec<RawTechnicalTokenRange>) {
+    let starter = built_in_regex(
+        r"(?-u:\b)(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)[ \t]",
+    );
+    let argument = built_in_regex(
+        r#"^[ \t]+(--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|"[^"\r\n]*")"#,
+    );
+    let mut cursor = 0;
+    while let Some(found) = starter.find_at(source, cursor) {
+        let start = found.start();
+        let mut end = found.end() - 1;
+        while let Some(captures) = argument.captures(&source[end..]) {
+            if is_command_prose(&captures[1]) {
+                break;
+            }
+            end += captures[0].len();
+        }
+        if recognizable_command(&source[start..end]) {
+            add_range(ranges, start..end, TechnicalTokenKind::Command);
+        }
+        cursor = end;
+    }
 }
 
 fn is_ipv4(value: &str) -> bool {
@@ -653,15 +685,7 @@ pub fn find_technical_token_ranges(
         |value| value,
         |_| true,
     );
-    add_matches(
-        text,
-        &mut ranges,
-        r#"(?-u:\b)(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)(?:[ \t]+(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|\"[^\"\r\n]*\"))+"#,
-        TechnicalTokenKind::Command,
-        0,
-        |value| value,
-        recognizable_command,
-    );
+    add_command_ranges(text, &mut ranges);
     add_matches(
         text,
         &mut ranges,
@@ -745,6 +769,17 @@ pub fn find_technical_token_ranges(
         |_| true,
     );
     add_plain_numeric_ranges(text, &mut ranges);
+    // UAX #9 W4 keeps `10:30`, `3:1`, and Persian or Arabic slash dates as one
+    // number. Isolating each side separately reverses them in RTL paragraphs.
+    add_matches(
+        text,
+        &mut ranges,
+        r"[0-9٠-٩۰-۹]+(?:[.,:/⁄٫٬][0-9٠-٩۰-۹]+)*",
+        TechnicalTokenKind::Number,
+        0,
+        |value| value,
+        |value| value.contains([':', '/', '⁄']),
+    );
 
     let custom: HashSet<String> = technical_identifiers
         .iter()

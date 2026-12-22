@@ -433,6 +433,30 @@ const importedPolicyOverrides = new Map<string, Pick<ReviewedSiblingSeed, 'expec
   ['v13-fa-persian-numeral-004', {
     expected: 'rtl', expectedIsolations: [{ text: '۹۹٬۰۰۰', direction: 'ltr', kind: 'number' }]
   }],
+  // Slash dates and clock times are one number under UAX #9 W4. Separate
+  // isolates showed `۱۴۰۴/۰۴/۲۵` in reverse field order in RTL paragraphs.
+  ['v13-ar-arabic-numeral-002', {
+    expected: 'rtl', expectedIsolations: [{ text: '١٤/٥/٢٠٢٦', direction: 'ltr', kind: 'number' }]
+  }],
+  ['v13-fa-persian-numeral-002', {
+    expected: 'rtl', expectedIsolations: [{ text: '۱۴۰۴/۰۴/۲۵', direction: 'ltr', kind: 'number' }]
+  }],
+  ['v13-edge-mixed-numerals-001', {
+    expected: 'ltr',
+    expectedIsolations: [
+      { text: '2026/04/25', direction: 'ltr', kind: 'path' },
+      { text: 'یا', direction: 'rtl', kind: 'opposite-direction-run' },
+      { text: '۱۴۰۴/۰۴/۲۵', direction: 'ltr', kind: 'number' }
+    ]
+  }],
+  ['v13-edge-mixed-numerals-002', {
+    expected: 'rtl',
+    expectedIsolations: [
+      { text: 'Time', direction: 'ltr', kind: 'opposite-direction-run' },
+      { text: '9:00am', direction: 'ltr', kind: 'number' },
+      { text: '٩:٠٠', direction: 'ltr', kind: 'number' }
+    ]
+  }],
   // "npm package" is a descriptive LTR phrase, not a recognizable command.
   ['v13-fa-mixed-en-fa-005', {
     expected: 'rtl',

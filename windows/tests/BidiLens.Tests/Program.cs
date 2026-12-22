@@ -59,6 +59,33 @@ internal static class Program
                 && value.Kind == BidiIsolationKind.OppositeDirectionRun),
             "combining mark detached from opposite-direction isolate");
 
+        // The same table is checked by the TypeScript, Kotlin, Rust, and Swift suites.
+        foreach (var (source, direction, isolations) in new[]
+        {
+            ("جلسه ساعت ۱۰:۳۰ است", BidiDirection.RightToLeft, new[] { "۱۰:۳۰" }),
+            ("تاریخ ۱۴۰۵/۰۱/۰۲ است", BidiDirection.RightToLeft, new[] { "۱۴۰۵/۰۱/۰۲" }),
+            ("التاريخ هو ٢٠٢٦/١٢/٢٢ اليوم", BidiDirection.RightToLeft, new[] { "٢٠٢٦/١٢/٢٢" }),
+            ("نسبت 3:1 و 16:9 است", BidiDirection.RightToLeft, new[] { "3:1", "16:9" }),
+            ("او گفت hello, world و رفت و دوباره آمد", BidiDirection.RightToLeft, new[] { "hello, world" }),
+            ("Meeting notes say שלום 10:30 שלום today", BidiDirection.LeftToRight, new[] { "שלום 10:30 שלום" }),
+            ("The phrase سلام، دنیا is Persian", BidiDirection.LeftToRight, new[] { "سلام، دنیا" }),
+            ("Run git status to see what changed in the project یعنی وضعیت", BidiDirection.LeftToRight, new[] { "git status", "یعنی وضعیت" }),
+            ("برای نصب npm install react را اجرا کنید", BidiDirection.RightToLeft, new[] { "npm install react" }),
+        })
+        {
+            var analysis = BidiAnalyzer.Analyze(source);
+            Equal(direction, analysis.Direction, $"reading-order direction: {source}");
+            Equal(
+                string.Join('\n', isolations),
+                string.Join('\n', analysis.Isolations.Select(range => range.Text)),
+                $"reading-order isolations: {source}");
+        }
+        Equal(
+            "npm install\npnpm test",
+            string.Join('\n', BidiAnalyzer.FindTechnicalTokenRanges(
+                "Run npm install and then pnpm test to check it.").Select(range => range.Text)),
+            "command prose boundary");
+
         const string compounds = "The well-known state-of-the-art open-source کتابخانه";
         Equal(BidiDirection.LeftToRight, BidiAnalyzer.DetectDirection(compounds), "hyphenated prose direction");
         Equal(0, BidiAnalyzer.FindTechnicalTokenRanges(compounds).Count, "hyphenated prose technical ranges");

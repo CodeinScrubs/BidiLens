@@ -8,6 +8,39 @@ use bidilens_core::{
 };
 use serde::Deserialize;
 
+/// The same table is checked by the TypeScript, Kotlin, Swift, and .NET suites.
+#[test]
+fn numbers_phrases_and_command_prose_keep_reading_order() {
+    #[rustfmt::skip]
+    let cases = [
+        ("جلسه ساعت ۱۰:۳۰ است", Direction::Rtl, vec!["۱۰:۳۰"]),
+        ("تاریخ ۱۴۰۵/۰۱/۰۲ است", Direction::Rtl, vec!["۱۴۰۵/۰۱/۰۲"]),
+        ("التاريخ هو ٢٠٢٦/١٢/٢٢ اليوم", Direction::Rtl, vec!["٢٠٢٦/١٢/٢٢"]),
+        ("نسبت 3:1 و 16:9 است", Direction::Rtl, vec!["3:1", "16:9"]),
+        ("او گفت hello, world و رفت و دوباره آمد", Direction::Rtl, vec!["hello, world"]),
+        ("Meeting notes say שלום 10:30 שלום today", Direction::Ltr, vec!["שלום 10:30 שלום"]),
+        ("The phrase سلام، دنیا is Persian", Direction::Ltr, vec!["سلام، دنیا"]),
+        ("Run git status to see what changed in the project یعنی وضعیت", Direction::Ltr, vec!["git status", "یعنی وضعیت"]),
+        ("برای نصب npm install react را اجرا کنید", Direction::Rtl, vec!["npm install react"]),
+    ];
+    for (source, direction, isolations) in cases {
+        let analysis = analyze(source, &AnalysisOptions::default()).expect("valid defaults");
+        assert_eq!(analysis.direction, direction, "{source}");
+        let actual: Vec<_> = analysis
+            .isolations
+            .iter()
+            .map(|range| range.text.as_str())
+            .collect();
+        assert_eq!(actual, isolations, "{source}");
+    }
+    let commands = "Run npm install and then pnpm test to check it.";
+    let actual: Vec<_> = find_technical_token_ranges(commands, &[])
+        .into_iter()
+        .map(|range| range.text)
+        .collect();
+    assert_eq!(actual, ["npm install", "pnpm test"]);
+}
+
 #[test]
 fn boundary_queries_and_additive_phrases_remain_whole() {
     for literal in [r"\bTB\b", "[[:<:]]TB[[:>:]]"] {

@@ -2,6 +2,46 @@ import { describe, expect, it } from 'vitest';
 import { analyzeBlock, createBidiStream, detectDirection, findTechnicalTokenRanges, isolateDirectionalRuns, isolateText, planInlineIsolation, scanBidiSecurity } from './index.js';
 
 describe('direction and recognition audit regressions', () => {
+  // The same table is checked by the Kotlin, Rust, Swift, and .NET suites.
+  it.each([
+    ['جلسه ساعت ۱۰:۳۰ است', 'rtl', ['۱۰:۳۰']],
+    ['تاریخ ۱۴۰۵/۰۱/۰۲ است', 'rtl', ['۱۴۰۵/۰۱/۰۲']],
+    ['التاريخ هو ٢٠٢٦/١٢/٢٢ اليوم', 'rtl', ['٢٠٢٦/١٢/٢٢']],
+    ['نسبت 3:1 و 16:9 است', 'rtl', ['3:1', '16:9']],
+    ['او گفت hello, world و رفت و دوباره آمد', 'rtl', ['hello, world']],
+    ['Meeting notes say שלום 10:30 שלום today', 'ltr', ['שלום 10:30 שלום']],
+    ['The phrase سلام، دنیا is Persian', 'ltr', ['سلام، دنیا']],
+    ['Run git status to see what changed in the project یعنی وضعیت', 'ltr', ['git status', 'یعنی وضعیت']],
+    ['برای نصب npm install react را اجرا کنید', 'rtl', ['npm install react']]
+  ] as const)('keeps numbers, phrases, and command prose in reading order: %s', (source, direction, isolations) => {
+    const analysis = analyzeBlock(source);
+    expect(analysis.direction).toBe(direction);
+    expect(analysis.isolations.map((range) => range.text)).toEqual(isolations);
+    const stream = createBidiStream({ strategy: 'majority', fallback: 'neutral' });
+    let prefix = '';
+    for (const character of source) {
+      prefix += character;
+      expect(stream.push(character).direction, prefix).toBe(detectDirection(prefix, { fallback: 'neutral' }));
+    }
+    expect(stream.finish().direction).toBe(direction);
+  });
+
+  it('ends a command at prose and resumes recognition after it', () => {
+    expect(findTechnicalTokenRanges('Run npm install and then pnpm test to check it.').map((range) => range.text))
+      .toEqual(['npm install', 'pnpm test']);
+    // A prose word is only a boundary when it is the complete argument.
+    expect(findTechnicalTokenRanges('git add to.txt the-file.md').map((range) => range.text))
+      .toEqual(['git add to.txt the-file.md']);
+  });
+
+  it('scans long separator-free and slash-dense numbers in linear time', () => {
+    for (const source of ['1'.repeat(100_000), '1/'.repeat(50_000), '1,'.repeat(50_000), 'git '.repeat(25_000) + 'to']) {
+      const started = performance.now();
+      planInlineIsolation(`سلام ${source} دنیا`, 'rtl');
+      expect(performance.now() - started).toBeLessThan(2_000);
+    }
+  });
+
   it.each([
     ['\u2067שלום\u2069 Hello world.', 'ltr'],
     ['\u2066Hello\u2069 سلام دنیا', 'rtl'],

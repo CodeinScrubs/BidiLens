@@ -3497,11 +3497,15 @@ var COMMAND_SUBCOMMANDS = {
   docker: "run build compose pull push images image ps exec stop start rm rmi logs inspect",
   kubectl: "get describe apply delete create edit logs exec config rollout scale version"
 };
+var COMMAND_PROSE_WORDS = "a an the to of and or but is are was were be been it its this that these those you your we our they their he she his her before after when while with without from for in into on at by as so then than if because which who what how why where can could should will would must may might does did has have had not";
+var PROSE = COMMAND_PROSE_WORDS.split(" ");
+var COMMAND_PROSE_PATTERN = ["I", ...PROSE, ...PROSE.map((word) => word[0].toUpperCase() + word.slice(1))].join("|");
+var COMMAND_PROSE = new RegExp(`^(?:${COMMAND_PROSE_PATTERN})[.:]*$`, "u");
 var SUBCOMMANDS = Object.fromEntries(
   Object.entries(COMMAND_SUBCOMMANDS).map(([executable, words]) => [executable, new Set(words.split(" ").filter(Boolean))])
 );
 function isCommandArgument(executable, argument) {
-  if (!(executable in SUBCOMMANDS)) return false;
+  if (!Object.hasOwn(SUBCOMMANDS, executable)) return false;
   return SUBCOMMANDS[executable].has(argument) || /^--?[A-Za-z0-9_-]+$/u.test(argument) || /[./\\@:=]/u.test(argument) || /^(['"]).*\1$/u.test(argument);
 }
 
@@ -3611,6 +3615,11 @@ var NUMERIC_CANDIDATE = new RegExp("(?<!" + NUMERIC_ADJACENT + ")[+-]?" + NUMERI
 var NUMBER_RANGE_SUFFIX = new RegExp("[-\u2013][+-]?" + NUMERIC_VALUE + "(?!" + NUMERIC_ADJACENT + ")", "uy");
 var NUMERIC_BOUNDARY = new RegExp(NUMERIC_ADJACENT, "u");
 var NUMERIC_SYMBOL = new RegExp("[" + unicodeClassRanges(CURRENCY_SYMBOL_RANGES) + "%\u066A]", "u");
+var DIGIT_SEQUENCE = /[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*/gu;
+var COMMAND = new RegExp(
+  `\\b(npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)((?:[ \\t]+(?!(?:${COMMAND_PROSE_PATTERN})[.:]*(?![@./\\\\A-Za-z0-9_:=+-]))(?:--?[A-Za-z0-9_-]+|[@./\\\\A-Za-z0-9_:=+-]+|'[^'\\r\\n]*'|"[^"\\r\\n]*"))+)`,
+  "gu"
+);
 var CUSTOM_TECHNICAL_IDENTIFIER_CACHE = /* @__PURE__ */ new WeakMap();
 function normalizeOptions(options = {}) {
   const strategy = options.strategy ?? DEFAULT_OPTIONS.strategy;
@@ -3998,7 +4007,7 @@ function findTechnicalTokenRanges(text, technicalIdentifiers = []) {
   );
   addMatches(text, ranges, /(?<![\w@])@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*/giu, "identifier");
   addMatches(text, ranges, /(?:\$\{?[A-Z_][A-Z0-9_]*\}?|%[A-Z_][A-Z0-9_]*%)/gu, "identifier");
-  for (const match2 of text.matchAll(/\b(npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)((?:[ \t]+(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|"[^"\r\n]*"))+)/gu)) {
+  for (const match2 of text.matchAll(COMMAND)) {
     const argument = /^[ \t]+('[^']*'|"[^"]*"|[^ \t]+)/u.exec(match2[2])?.[1] ?? "";
     if (isCommandArgument(match2[1], argument)) addRange(ranges, text, match2.index, match2.index + match2[0].length, "command");
   }
@@ -4017,6 +4026,7 @@ function findTechnicalTokenRanges(text, technicalIdentifiers = []) {
   addMatches(text, ranges, /\bv?\d+(?:\.\d+){1,}\b/gu, "version");
   addMatches(text, ranges, /\b[0-9a-f]{7,40}\b/giu, "hash");
   for (const range of numericRanges) ranges.push(range);
+  addValidatedMatches(text, ranges, DIGIT_SEQUENCE, "number", (value) => /[:/\u2044]/u.test(value));
   addMatches(text, ranges, /\b[A-Z]{1,4}\s+(?:[IVXLCDM]{1,8}|\d{1,3})\b/gu, "identifier");
   addMatches(text, ranges, /\b[A-Z]{1,4}\/[A-Z]{1,4}\b/gu, "identifier");
   addMatches(text, ranges, /\b[A-Z]\b(?=\s*(?:=|:|→|->))/gu, "identifier");
@@ -4693,7 +4703,7 @@ function graphemeSafePlan(text, plans) {
   }
   return result;
 }
-var HARD_FRAGMENT_SEPARATOR = /[,،;؛:!?؟|]/u;
+var HARD_FRAGMENT_SEPARATOR = /[،؛؟|]/u;
 var PARAGRAPH_SEPARATOR = new RegExp(
   `[\\r\\n\\u0085${String.fromCodePoint(28)}-${String.fromCodePoint(30)}\\u2029]`,
   "gu"
@@ -4701,7 +4711,7 @@ var PARAGRAPH_SEPARATOR = new RegExp(
 function normalizeIsolationPlan(text, isolations) {
   const split = [];
   for (const isolation of isolations) {
-    if (isolation.kind !== "opposite-direction-run") {
+    if (isolation.kind !== "opposite-direction-run" || isolation.direction === "rtl") {
       split.push(isolation);
       continue;
     }
@@ -4760,6 +4770,32 @@ function normalizeIsolationPlan(text, isolations) {
     return pieces;
   });
 }
+var PLAIN_NUMBER = /^[%\u066A]?[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*[%\u066A]?$/u;
+function withoutEnclosedNumbers(technical, runs) {
+  let runIndex = 0;
+  let measured = -1;
+  let first = 0;
+  let last = 0;
+  return technical.filter((range) => {
+    while (runIndex < runs.length && runs[runIndex].end <= range.start) runIndex += 1;
+    const run = runs[runIndex];
+    if (run?.direction !== "rtl" || range.end > run.end || !PLAIN_NUMBER.test(range.text)) return true;
+    if (measured !== runIndex) {
+      measured = runIndex;
+      first = run.end;
+      last = run.start;
+      let index = run.start;
+      for (const character of run.text) {
+        if (classifyCharacter(character) === "rtl") {
+          first = Math.min(first, index);
+          last = index;
+        }
+        index += character.length;
+      }
+    }
+    return first >= range.start || last < range.end;
+  });
+}
 function segmentDirectionalRuns(text) {
   if (!text) return [];
   const runs = [];
@@ -4793,7 +4829,9 @@ function planInlineIsolation(text, blockDirection, options = {}) {
     intervention: options.intervention,
     inheritedDirection: blockDirection
   })) return [];
-  const technical = options.excludeTechnicalTokens === false ? [] : findTechnicalTokenRanges(text, options.technicalIdentifiers);
+  const runs = options.isolateOppositeRuns === false ? [] : segmentDirectionalRuns(text);
+  const recognized = options.excludeTechnicalTokens === false ? [] : findTechnicalTokenRanges(text, options.technicalIdentifiers);
+  const technical = blockDirection === "ltr" ? withoutEnclosedNumbers(recognized, runs) : recognized;
   const isolations = technical.map((range) => ({
     text: range.text,
     direction: "ltr",
@@ -4805,7 +4843,7 @@ function planInlineIsolation(text, blockDirection, options = {}) {
     return attachSourceRanges(text, graphemeSafePlan(text, normalizeIsolationPlan(text, isolations)));
   }
   let technicalIndex = 0;
-  for (const run of segmentDirectionalRuns(text)) {
+  for (const run of runs) {
     if (run.direction === "neutral" || run.direction === blockDirection) continue;
     while (technicalIndex < technical.length && technical[technicalIndex].end <= run.start) {
       technicalIndex += 1;

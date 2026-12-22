@@ -108,11 +108,55 @@ private fun String.sourceRange(start: Int, end: Int) = BidiSourceRange(
     codePointEnd = codePointOffsetAt(end),
 )
 
-private val hardFragmentSeparators = setOf(',', '،', ';', '؛', ':', '!', '?', '؟', '|')
+// Code points, not chars: truncating an astral code point could otherwise
+// produce a false separator.
+private val hardFragmentSeparators = setOf(0x060C, 0x061B, 0x061F, '|'.code)
+
+/** Digits joined only by separators that UAX #9 W4 keeps in one number. */
+private val plainNumber = Regex(
+    "[%\u066A]?[0-9\u0660-\u0669\u06F0-\u06F9]+" +
+        "(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*[%\u066A]?",
+)
 
 /**
- * Keeps whitespace-separated LTR phrases in source order while leaving hard
+ * Drops plain numbers that an RTL phrase encloses. In an LTR block, isolating
+ * them would cut one RTL phrase into siblings laid out left to right.
+ */
+private fun withoutEnclosedNumbers(
+    text: String,
+    technical: List<TechnicalTokenRange>,
+    runs: List<DirectionalRun>,
+): List<TechnicalTokenRange> {
+    var runIndex = 0
+    var measured = -1
+    var first = 0
+    var last = 0
+    return technical.filter { range ->
+        while (runIndex < runs.size && runs[runIndex].end <= range.start) runIndex += 1
+        val run = runs.getOrNull(runIndex)
+        if (run == null || run.direction != BidiDirection.RTL || range.end > run.end ||
+            !plainNumber.matches(range.text)
+        ) return@filter true
+        if (measured != runIndex) {
+            measured = runIndex
+            first = run.end
+            last = run.start
+            run.text.forEachCodePoint { codePoint, utf16Index, _ ->
+                if (classifyNaturalCodePoint(codePoint) == BidiDirection.RTL) {
+                    first = minOf(first, run.start + utf16Index)
+                    last = run.start + utf16Index
+                }
+            }
+        }
+        first >= range.start || last < range.end
+    }
+}
+
+/**
+ * Keeps whitespace-separated LTR phrases in source order while leaving RTL
  * punctuation between independently ordered fragments outside the isolates.
+ * ASCII punctuation inside a natural phrase stays in it, as in UAX #9, and an
+ * RTL phrase in an LTR block is never split.
  */
 private fun normalizeIsolationPlan(
     text: String,
@@ -120,7 +164,9 @@ private fun normalizeIsolationPlan(
 ): List<BidiIsolation> {
     val split = mutableListOf<BidiIsolation>()
     for (isolation in isolations) {
-        if (isolation.kind != BidiIsolationKind.OPPOSITE_DIRECTION_RUN) {
+        if (isolation.kind != BidiIsolationKind.OPPOSITE_DIRECTION_RUN ||
+            isolation.direction == BidiDirection.RTL
+        ) {
             split += isolation
             continue
         }
@@ -129,7 +175,7 @@ private fun normalizeIsolationPlan(
         while (cursor < isolation.end) {
             val codePoint = Character.codePointAt(text, cursor)
             val charEnd = cursor + Character.charCount(codePoint)
-            if (codePoint.toChar() in hardFragmentSeparators) {
+            if (codePoint in hardFragmentSeparators) {
                 val trimmed = trimNeutralBoundaries(text, pieceStart, cursor)
                 if (!trimmed.isEmpty()) {
                     val start = trimmed.first
@@ -211,10 +257,16 @@ fun planInlineIsolation(
 ): List<BidiIsolation> {
     require(blockDirection != BidiDirection.NEUTRAL)
     if (!needsBidiIntervention(text, options.copy(inheritedDirection = blockDirection))) return emptyList()
-    val technical = if (options.excludeTechnicalTokens) {
+    val runs = segmentDirectionalRuns(text)
+    val recognized = if (options.excludeTechnicalTokens) {
         findTechnicalTokenRanges(text, options.technicalIdentifiers)
     } else {
         emptyList()
+    }
+    val technical = if (blockDirection == BidiDirection.LTR) {
+        withoutEnclosedNumbers(text, recognized, runs)
+    } else {
+        recognized
     }
     val isolations = technical.mapTo(mutableListOf()) { range ->
         BidiIsolation(
@@ -228,7 +280,7 @@ fun planInlineIsolation(
     }
 
     var technicalIndex = 0
-    for (run in segmentDirectionalRuns(text)) {
+    for (run in runs) {
         if (run.direction == BidiDirection.NEUTRAL || run.direction == blockDirection) continue
         while (technicalIndex < technical.size && technical[technicalIndex].end <= run.start) {
             technicalIndex += 1
