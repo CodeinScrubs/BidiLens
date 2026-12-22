@@ -110,7 +110,9 @@ price prose and dense delimiter regression tests pass. Batch input where
 possible, limit untrusted response length, and reconcile at `finish()`.
 Open bracketed display math also requires exact analysis at push boundaries
 until it closes. Long unclosed spans with tiny chunks can therefore perform
-quadratic total work. This correctness-first fallback is not active for
+quadratic total work. On one development machine, 2,000 characters of an open
+`\[` formula pushed one at a time took about 1.6 seconds in total, and 4,000 took
+6.4; a line break ends the cost. This correctness-first fallback is not active for
 ordinary plain-text streams.
 An external 11.8x BMP lookup microbenchmark targets a different implementation;
 it is not an end-to-end BidiLens speedup and is not used as a product claim.

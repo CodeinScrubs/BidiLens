@@ -3473,6 +3473,14 @@ function classifyCharacter(character) {
   return containsCodePoint(NATURAL_LETTER_RANGES, codePoint) ? classifyBidiStrongCharacter(character) : "neutral";
 }
 
+// packages/core/src/letters.ts
+function directionFromLetters(counts, options) {
+  if (counts.total < options.minimumStrongCharacters) return options.fallback;
+  if (counts.rtl > counts.ltr && counts.rtl / counts.total >= options.majorityThreshold) return "rtl";
+  if (counts.ltr > counts.rtl && counts.ltr / counts.total >= options.majorityThreshold) return "ltr";
+  return counts.firstStrong === "neutral" ? options.fallback : counts.firstStrong;
+}
+
 // packages/core/src/options.ts
 function boundedNumberOption(name, value, defaultValue, minimum, maximum) {
   const resolved = value ?? defaultValue;
@@ -4220,9 +4228,7 @@ function directionFromCounts(text, counts, normalized) {
     return counts.firstStrong === "neutral" ? fallbackDirection(normalized) : counts.firstStrong;
   }
   if (hasRtlSentenceGrammar(text, counts, normalized)) return "rtl";
-  if (counts.rtl > counts.ltr && counts.rtl / counts.total >= normalized.majorityThreshold) return "rtl";
-  if (counts.ltr > counts.rtl && counts.ltr / counts.total >= normalized.majorityThreshold) return "ltr";
-  return counts.firstStrong === "neutral" ? fallbackDirection(normalized) : counts.firstStrong;
+  return directionFromLetters(counts, normalized);
 }
 function confidenceFor(counts, direction) {
   if (counts.total === 0 || direction === "neutral") return 0;
