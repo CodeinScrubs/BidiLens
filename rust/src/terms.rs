@@ -214,10 +214,7 @@ pub(crate) fn joins_terms(text: &str, start: usize, end: usize) -> bool {
             return true;
         }
     }
-    if matches!(
-        trimmed,
-        "==" | "<=" | ">=" | "!=" | "->" | "<-" | "=>"
-    ) {
+    if matches!(trimmed, "==" | "<=" | ">=" | "!=" | "->" | "<-" | "=>") {
         return true;
     }
     if gap.is_empty() || trimmed.len() != gap.len() {
