@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import process from 'node:process';
 import { analyzeBlock } from '../packages/core/src/index.js';
+import { CHATGPT_PERSIAN_LINES } from './fixtures/chatgpt-persian-lines.js';
 
 // The four native ports implement the core planner by hand. Every suite reads
 // this file, so a rule changed in one language and forgotten in another fails
@@ -91,6 +92,12 @@ while (rows.size < authored.length + SEEDED_ROWS) {
     text += words[random(words.length)]! + (count > 1 ? joiners[random(joiners.length)]! : '');
   }
   if (!rows.has(text)) rows.set(text, row(text));
+}
+
+for (const [direction, text] of CHATGPT_PERSIAN_LINES) {
+  const actual = analyzeBlock(text).direction;
+  if (actual !== direction) throw new Error(`Expected ${direction}, received ${actual}: ${text}`);
+  rows.set(text, row(text));
 }
 
 // Emoji and every single-line official grapheme vector, placed next to words of

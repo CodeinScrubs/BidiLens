@@ -1553,6 +1553,30 @@ WARNING) -5، fe80::1:2 ה- 👩🏽‍💻 anemia — naïve	rtl	0-7:ltr:opposi
 x‍ — 2026-12-22T10:30Z a 10:30	ltr	
 ../src/x.tsund، C# “/``a`b``؛ APÍ - {x}	ltr	0-14:ltr:path,20-28:ltr:path,30-34:ltr:identifier
 is, ميشود	rtl	0-2:ltr:oppositedirectionrun
+یک کودک دارد: Hb 8.5، retic 12%، indirect bilirubin↑، haptoglobin↓، DAT−، splenomegaly، no spherocytes.	rtl	14-20:ltr:oppositedirectionrun,22-31:ltr:oppositedirectionrun,33-51:ltr:oppositedirectionrun,54-65:ltr:oppositedirectionrun,68-72:ltr:identifier,74-86:ltr:oppositedirectionrun,88-102:ltr:oppositedirectionrun
+bacteremia میتواند خیلی سریع بالا برود → sepsis / meningitis / OPSI	rtl	0-10:ltr:oppositedirectionrun,41-60:ltr:oppositedirectionrun,63-67:ltr:identifier
+🔴 Bottom line:	ltr	
+PK deficiency = anemia، ولی tissue oxygen delivery نسبتاً بهتر بهخاطر 2,3-BPG↑	rtl	0-22:ltr:oppositedirectionrun,28-50:ltr:oppositedirectionrun,70-77:ltr:oppositedirectionrun
+Capsule مثل یک روکش لیز و ضدچسب دور باکتری است.	rtl	0-7:ltr:oppositedirectionrun
+Unexplained chronic nonimmune hemolytic anemia	ltr	
+2,3-BPG پرتکننده O₂	rtl	0-7:ltr:oppositedirectionrun,17-19:ltr:oppositedirectionrun
+باکتریهای encapsulated از قبل هم میتوانند عفونت بدهند؛ تفاوت این است که spleen یکی از مهمترین جاهایی است که وقتی این باکتریها وارد خون میشوند، آنها را سریع گیر میاندازد و پاک میکند. بعد از splenectomy این خط دفاعی حذف میشود.	rtl	10-22:ltr:oppositedirectionrun,72-78:ltr:oppositedirectionrun,189-200:ltr:oppositedirectionrun
+PEP + ADP → Pyruvate + ATP	ltr	
+IgG / IgM + C3b → phagocytosis ↑	ltr	
+Macrophage برای بلعیدن باکتری خیلی بهتر عمل میکند وقتی باکتری با opsonin پوشانده شده باشد، مخصوصاً:	rtl	0-10:ltr:oppositedirectionrun,65-72:ltr:oppositedirectionrun
+Marginal-zone B cells اینها به polysaccharide capsule خیلی سریع پاسخ میدهند و عمدتاً IgM تولید میکنند.	rtl	0-21:ltr:oppositedirectionrun,31-53:ltr:oppositedirectionrun,85-88:ltr:identifier
+🧠 تصویر ذهنی	rtl	
+Strep pneumo	ltr	
+glucose → glycolysis → mitochondria → lots of ATP	ltr	
+Pyruvate kinase یکی از آن enzymeهایی است که برای RBC حیاتی است چون RBC mitochondria ندارد و تقریباً برای ATP به glycolysis وابسته است.	rtl	0-15:ltr:oppositedirectionrun,26-32:ltr:oppositedirectionrun,49-52:ltr:identifier,67-83:ltr:oppositedirectionrun,105-108:ltr:identifier,112-122:ltr:oppositedirectionrun
+«پس قبلش چرا مشکل ایجاد نمیکنند؟»	rtl	
+«این آشغالِ بیبرق دیگه رد نمیشه.»	rtl	
+✅ واقعیت: ATP deficiency باعث کاهش بقای RBC و splenic destruction میشود.	rtl	10-24:ltr:oppositedirectionrun,40-43:ltr:identifier,46-65:ltr:oppositedirectionrun
+Reticulocyteها enzyme activity بیشتری نسبت به RBC پیر دارند.	rtl	0-12:ltr:oppositedirectionrun,15-30:ltr:oppositedirectionrun,46-49:ltr:identifier
+1) Splenic macrophages خون از spleen عبور میکند و macrophageها باکتریهای opsonized را میگیرند.	rtl	0-1:ltr:number,3-22:ltr:oppositedirectionrun,30-36:ltr:oppositedirectionrun,50-60:ltr:oppositedirectionrun,73-82:ltr:oppositedirectionrun
+spherocytes ولی DAT+	rtl	0-11:ltr:oppositedirectionrun,16-20:ltr:identifier
+🔑 Take-home:	ltr	
+target-cell pattern تیپیک thalassemia ندارد	rtl	0-19:ltr:oppositedirectionrun,26-37:ltr:oppositedirectionrun
 این API👨‍👩‍👧 است	rtl	4-7:ltr:identifier
 این hello 👨‍👩‍👧 است	rtl	4-9:ltr:oppositedirectionrun
 سلام👨‍👩‍👧API است	rtl	12-15:ltr:identifier
