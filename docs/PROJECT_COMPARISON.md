@@ -186,7 +186,7 @@ lockfile install:
   pin in the security self-scan job prevents that job from reaching its scan;
 - the declared GitHub repository does not exist and npm returns `E404` for
   both `@bidiguard/core` and `@bidiguard/react-native`. Canonical BidiLens is
-  public; its current verified 12-package release is `0.3.3` (2026-09-02).
+  public; its current verified 12-package release is `0.5.0` (2026-12-03).
   This publication update does not redate the sibling-source audit above.
 
 Passing tests also miss release- and behavior-critical defects reproduced

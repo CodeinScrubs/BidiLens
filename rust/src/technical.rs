@@ -4,7 +4,7 @@ use std::sync::{LazyLock, Mutex};
 
 use regex::Regex;
 
-use crate::generated::technical_commands::is_command_argument;
+use crate::generated::technical_commands::{is_command_argument, is_command_prose};
 use crate::{Direction, SourceRange, classify_natural};
 
 /// Technical token family used by direction evidence and isolation planning.
@@ -100,17 +100,18 @@ const DEFAULT_TECHNICAL_IDENTIFIERS: &[&str] = &[
     "vitest",
 ];
 
-static REGEX_CACHE: LazyLock<Mutex<HashMap<&'static str, Regex>>> =
+static REGEX_CACHE: LazyLock<Mutex<HashMap<&'static str, &'static Regex>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-fn built_in_regex(pattern: &'static str) -> Regex {
+/// The fixed set of built-in patterns lives for the whole process. Cloning a
+/// `Regex` instead would discard its scratch space and rebuild it on each call.
+fn built_in_regex(pattern: &'static str) -> &'static Regex {
     let mut cache = REGEX_CACHE.lock().expect("regex cache lock");
-    cache
-        .entry(pattern)
-        .or_insert_with(|| {
-            Regex::new(pattern).expect("built-in technical-token regex must compile")
-        })
-        .clone()
+    cache.entry(pattern).or_insert_with(|| {
+        Box::leak(Box::new(
+            Regex::new(pattern).expect("built-in technical-token regex must compile"),
+        ))
+    })
 }
 
 fn add_range(
@@ -134,8 +135,20 @@ fn add_matches(
     validate: impl Fn(&str) -> bool,
 ) {
     let expression = built_in_regex(pattern);
-    for captures in expression.captures_iter(source) {
-        let Some(found) = captures.get(group) else {
+    let mut cursor = 0;
+    while let Some(captures) = expression.captures_at(source, cursor) {
+        // A pattern without lookahead consumes the character after its token.
+        // Resume at the token's end so that character can start the next match.
+        let whole = captures.get(0).expect("whole match");
+        let found = captures.get(group);
+        cursor = found
+            .map(|value| value.end())
+            .filter(|end| *end > cursor)
+            .unwrap_or(whole.end());
+        let Some(found) = found.filter(|value| !value.is_empty()) else {
+            if whole.is_empty() {
+                break;
+            }
             continue;
         };
         if !validate(found.as_str()) {
@@ -174,6 +187,28 @@ fn add_matches_with_unicode_end_boundary(
             });
         if !followed_by_word {
             add_range(ranges, found.range(), kind);
+        }
+    }
+}
+
+/// A spaced number such as `+98 912 345 6789`. Rust regexes do not backtrack,
+/// so step back to the last complete group when a word follows the match.
+fn add_spaced_number_ranges(source: &str, ranges: &mut Vec<RawTechnicalTokenRange>) {
+    let expression = built_in_regex(r"(?:^|[^\p{L}\p{N}_])(\+?[0-9][0-9 ()-]{6,}[0-9])");
+    let unicode_word = built_in_regex(r"^[\p{L}\p{N}_]");
+    for captures in expression.captures_iter(source) {
+        let Some(found) = captures.get(1) else {
+            continue;
+        };
+        let mut value = found.as_str();
+        if unicode_word.is_match(&source[found.end()..]) {
+            value = value
+                .trim_end_matches(|character: char| character.is_ascii_digit())
+                .trim_end_matches([' ', '(', ')', '-']);
+        }
+        if value.trim_start_matches('+').len() >= 8 {
+            let end = found.start() + value.len();
+            add_range(ranges, found.start()..end, TechnicalTokenKind::Number);
         }
     }
 }
@@ -243,6 +278,38 @@ fn recognizable_command(value: &str) -> bool {
         .is_some_and(|parts| is_command_argument(&parts[1], &parts[2]))
 }
 
+/// Digits joined only by separators that UAX #9 W4 keeps in one number.
+pub(crate) fn is_plain_number(value: &str) -> bool {
+    let expression = built_in_regex(r"^[%٪]?[0-9٠-٩۰-۹]+(?:[.,:/⁄٫٬][0-9٠-٩۰-۹]+)*[%٪]?$");
+    expression.is_match(value)
+}
+
+/// Rust regexes have no lookahead, so walk the arguments and end the command
+/// before the first English function word.
+fn add_command_ranges(source: &str, ranges: &mut Vec<RawTechnicalTokenRange>) {
+    let starter = built_in_regex(
+        r"(?-u:\b)(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)[ \t]",
+    );
+    let argument = built_in_regex(
+        r#"^[ \t]+(--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|"[^"\r\n]*")"#,
+    );
+    let mut cursor = 0;
+    while let Some(found) = starter.find_at(source, cursor) {
+        let start = found.start();
+        let mut end = found.end() - 1;
+        while let Some(captures) = argument.captures(&source[end..]) {
+            if is_command_prose(&captures[1]) {
+                break;
+            }
+            end += captures[0].len();
+        }
+        if recognizable_command(&source[start..end]) {
+            add_range(ranges, start..end, TechnicalTokenKind::Command);
+        }
+        cursor = end;
+    }
+}
+
 fn is_ipv4(value: &str) -> bool {
     let parts: Vec<_> = value.split('.').collect();
     parts.len() == 4
@@ -265,7 +332,8 @@ fn is_ipv6(value: &str) -> bool {
     let compressed = value.contains("::");
     let groups: Vec<_> = value
         .split("::")
-        .flat_map(|side| side.split(':').filter(|group| !group.is_empty()))
+        .filter(|side| !side.is_empty())
+        .flat_map(|side| side.split(':'))
         .collect();
     groups.iter().all(|group| {
         (1..=4).contains(&group.len()) && group.chars().all(|value| value.is_ascii_hexdigit())
@@ -325,9 +393,18 @@ fn add_code_ranges(source: &str, ranges: &mut Vec<RawTechnicalTokenRange>) {
         line_start = next_line;
     }
 
+    let mut fence_index = 0;
     let has_outside_natural = source.char_indices().any(|(index, character)| {
-        !closed_fences.iter().any(|range| range.contains(&index))
-            && classify_natural(character) != Direction::Neutral
+        while closed_fences
+            .get(fence_index)
+            .is_some_and(|range| index >= range.end)
+        {
+            fence_index += 1;
+        }
+        let inside = closed_fences
+            .get(fence_index)
+            .is_some_and(|range| range.contains(&index));
+        !inside && classify_natural(character) != Direction::Neutral
     });
     if has_outside_natural {
         for range in closed_fences {
@@ -653,15 +730,7 @@ pub fn find_technical_token_ranges(
         |value| value,
         |_| true,
     );
-    add_matches(
-        text,
-        &mut ranges,
-        r#"(?-u:\b)(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)(?:[ \t]+(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|\"[^\"\r\n]*\"))+"#,
-        TechnicalTokenKind::Command,
-        0,
-        |value| value,
-        recognizable_command,
-    );
+    add_command_ranges(text, &mut ranges);
     add_matches(
         text,
         &mut ranges,
@@ -680,13 +749,7 @@ pub fn find_technical_token_ranges(
         |value| value,
         is_ipv6,
     );
-    add_matches_with_unicode_end_boundary(
-        text,
-        &mut ranges,
-        r"(?:^|[^\p{L}\p{N}_])(\+?[0-9][0-9 ()-]{6,}[0-9])",
-        TechnicalTokenKind::Number,
-        1,
-    );
+    add_spaced_number_ranges(text, &mut ranges);
     add_matches(
         text,
         &mut ranges,
@@ -731,6 +794,13 @@ pub fn find_technical_token_ranges(
     add_matches_with_unicode_end_boundary(
         text,
         &mut ranges,
+        r"(?:^|[^\p{L}\p{N}_])([\p{Sc}%٪][+-]?[0-9٠-٩۰-۹]+(?:[.,٫٬][0-9٠-٩۰-۹]+)*[\p{Sc}%٪])",
+        TechnicalTokenKind::Number,
+        1,
+    );
+    add_matches_with_unicode_end_boundary(
+        text,
+        &mut ranges,
         r"(?:^|[^\p{L}\p{N}_])([+-]?[0-9٠-٩۰-۹]+(?:[.,٫٬][0-9٠-٩۰-۹]+)*[-–][+-]?[0-9٠-٩۰-۹]+(?:[.,٫٬][0-9٠-٩۰-۹]+)*)",
         TechnicalTokenKind::Number,
         1,
@@ -745,6 +815,47 @@ pub fn find_technical_token_ranges(
         |_| true,
     );
     add_plain_numeric_ranges(text, &mut ranges);
+    // UAX #9 W4 keeps `10:30`, `3:1`, and Persian or Arabic slash dates as one
+    // number. Isolating each side separately reverses them in RTL paragraphs.
+    add_matches(
+        text,
+        &mut ranges,
+        r"[0-9٠-٩۰-۹]+(?:[.,:/⁄٫٬][0-9٠-٩۰-۹]+)*",
+        TechnicalTokenKind::Number,
+        0,
+        |value| value,
+        |value| value.contains([':', '/', '⁄']),
+    );
+
+    // Compact labels such as `CN IX`, `API 2`, and `RNA/DNA` are one LTR unit, and
+    // a capital that introduces a formula (`A:`, `X =`) is not English prose.
+    add_matches(
+        text,
+        &mut ranges,
+        r"(?-u:\b)[A-Z]{1,4}\s+(?:[IVXLCDM]{1,8}|[0-9]{1,3})(?-u:\b)",
+        TechnicalTokenKind::Identifier,
+        0,
+        |value| value,
+        |_| true,
+    );
+    add_matches(
+        text,
+        &mut ranges,
+        r"(?-u:\b)[A-Z]{1,4}/[A-Z]{1,4}(?-u:\b)",
+        TechnicalTokenKind::Identifier,
+        0,
+        |value| value,
+        |_| true,
+    );
+    add_matches(
+        text,
+        &mut ranges,
+        r"(?-u:\b)([A-Z])(?-u:\b)\s*(?:=|:|→|->)",
+        TechnicalTokenKind::Identifier,
+        1,
+        |value| value,
+        |_| true,
+    );
 
     let custom: HashSet<String> = technical_identifiers
         .iter()

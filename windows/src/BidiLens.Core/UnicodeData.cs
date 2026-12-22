@@ -43,6 +43,14 @@ internal static class UnicodeClassifier
     internal static bool IsCombiningMark(int value) =>
         Contains(GeneratedBidiRanges.CombiningMarks, value);
 
+    /// <summary>Scalars that stay in the grapheme of the character before them.</summary>
+    internal static bool ExtendsGrapheme(int value) =>
+        value is 0x200c or 0x200d or (>= 0x1f3fb and <= 0x1f3ff) || IsCombiningMark(value);
+
+    /// <summary>Arabic and Syriac number signs, which join the character after them.</summary>
+    internal static bool PrependsGrapheme(int value) =>
+        value is (>= 0x0600 and <= 0x0605) or 0x06dd or 0x070f or 0x0890 or 0x0891 or 0x08e2;
+
     // Mirror EnumerateRunes: malformed UTF-16 is one neutral replacement scalar
     // for classification, without replacing any code units in the source string.
     internal static Rune RuneAt(string text, int index) =>
@@ -58,19 +66,5 @@ internal static class UnicodeClassifier
             utf16 += rune.Utf16SequenceLength;
             codePoint++;
         }
-    }
-
-    internal static int CodePointOffset(string text, int utf16Offset)
-    {
-        if (utf16Offset < 0 || utf16Offset > text.Length) throw new ArgumentOutOfRangeException(nameof(utf16Offset));
-        var count = 0;
-        var consumed = 0;
-        foreach (var rune in text.EnumerateRunes())
-        {
-            if (consumed >= utf16Offset) break;
-            consumed += rune.Utf16SequenceLength;
-            count++;
-        }
-        return count;
     }
 }

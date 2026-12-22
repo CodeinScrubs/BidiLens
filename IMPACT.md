@@ -11,6 +11,7 @@ snapshot below is preserved rather than presented as a new publication.
 
 The December integration candidate expands the corpus to 947 cases, including
 six curated regressions inspired by reported Persian/English rendering failures.
+The source after npm `0.5.0` has 948.
 See the [release review](docs/release-review-2026-12-03.md) for the distinction
 between candidate, publication, and downstream evidence.
 

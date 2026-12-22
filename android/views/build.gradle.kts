@@ -26,6 +26,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The JVM and Android use different regex engines, so the shared parity
+    // corpus also runs on a device.
+    sourceSets {
+        named("androidTest") { resources.directories.add("../../corpus") }
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }

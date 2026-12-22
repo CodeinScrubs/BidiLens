@@ -1,13 +1,12 @@
 {
   "id": "mobile-explicit-intent",
-  "title": "Known Persian intent despite Latin character majority",
-  "capturedAt": "2026-12-03T14:35:23.823Z",
-  "renderer": "Chromium 153.0.8010.12",
+  "title": "Persian grammar despite Latin character majority",
+  "capturedAt": "2026-12-22T15:59:16.292Z",
+  "renderer": "Chromium 161.0.8219.4",
   "artifactStatus": "unreleased source checkout; not a deployed host integration",
   "baseline": "auto",
   "alignment": "left",
-  "explanation": "The default character majority is LTR for this domain-heavy sentence. The host explicitly declares Persian paragraph intent with strategy:rtl. Inline English terms and IgM + complement remain LTR units; the host still owns alignment.",
-  "strategy": "rtl",
+  "explanation": "Most letters in this domain-heavy sentence are Latin. The default policy selects RTL because its verb and connecting words are Persian; no direction is passed. Inline English terms and IgM + complement remain LTR units; the host still owns alignment.",
   "viewport": {
     "width": 390,
     "height": 1000

@@ -1,10 +1,12 @@
 import { classifyCharacter } from './classify.js';
 import { isolateText } from './controls.js';
 import { findTechnicalTokenRanges } from './detect.js';
+import type { TechnicalTokenRange } from './detect.js';
 import { COMBINING_MARK_RANGES } from './generated/bidi-ranges.js';
 import { needsBidiIntervention } from './intervention.js';
 import { graphemeRangeExpander } from './graphemes.js';
 import type { BidiInterventionMode } from './intervention.js';
+import { joinsTerms, pairedMarks, termEnd, termStart } from './terms.js';
 import type { Direction, DirectionalRun, InlineIsolation } from './types.js';
 import { containsCodePoint } from './unicode-ranges.js';
 
@@ -77,8 +79,26 @@ function mergeAdjacent(runs: DirectionalRun[]): DirectionalRun[] {
   return merged;
 }
 
-function trimNeutralBoundaries(text: string, start: number, end: number): { start: number; end: number } {
+type PairMap = Int32Array | null;
+
+/**
+ * Trims neutral characters, but keeps a bracket or quote whose partner is
+ * inside: `f(x)` is one term. A pair around the whole range stays outside.
+ */
+function trimNeutralBoundaries(text: string, from: number, to: number, pairs: PairMap): { start: number; end: number } {
+  let start = from;
+  let end = to;
+  for (;;) {
+    ({ start, end } = trimOnce(text, start, end, pairs));
+    if (!pairs || end - start < 2 || pairs[start] !== end - 1) return { start, end };
+    start += 1;
+    end -= 1;
+  }
+}
+
+function trimOnce(text: string, start: number, end: number, pairs: PairMap): { start: number; end: number } {
   while (start < end) {
+    if (pairs && pairs[start]! > start && pairs[start]! < end) break;
     const character = String.fromCodePoint(text.codePointAt(start)!);
     // Combining marks are bidi-neutral, but they are part of the preceding
     // grapheme. Trimming one from an isolate changes the visible word (for
@@ -93,6 +113,7 @@ function trimNeutralBoundaries(text: string, start: number, end: number): { star
     start += character.length;
   }
   while (end > start) {
+    if (pairs && pairs[end - 1]! >= start && pairs[end - 1]! < end) break;
     const last = text.charCodeAt(end - 1);
     const before = text.charCodeAt(end - 2);
     const width = last >= 0xdc00 && last <= 0xdfff && before >= 0xd800 && before <= 0xdbff ? 2 : 1;
@@ -132,74 +153,120 @@ function graphemeSafePlan(text: string, plans: PlannedIsolation[]): PlannedIsola
   return result;
 }
 
-const HARD_FRAGMENT_SEPARATOR = /[,،;؛:!?؟|]/u;
+// RTL punctuation, unlike an ASCII comma or colon, shows that the surrounding
+// sentence continues around an LTR fragment.
+const HARD_FRAGMENT_SEPARATOR = /[،؛؟|]/u;
 const PARAGRAPH_SEPARATOR = new RegExp(
   `[\\r\\n\\u0085${String.fromCodePoint(0x1c)}-${String.fromCodePoint(0x1e)}\\u2029]`, 'gu'
 );
 
 /**
- * Punctuation separates semantic LTR fragments in an RTL paragraph, while
+ * Joins a phrase to a bracketed or quoted neighbor of the same direction:
+ * `GPT-4 (Turbo)`. The pair moves inside, so both marks face the right way.
+ */
+function joinPairedPhrases(
+  text: string,
+  phrases: PlannedIsolation[],
+  pairs: Int32Array,
+  joins: (start: number, end: number, direction: Direction) => boolean,
+  absorb: (previous: PlannedIsolation, next: PlannedIsolation) => void,
+  wholeTerms: boolean
+): PlannedIsolation[] {
+  const merged: PlannedIsolation[] = [];
+  const enclosed = (phrase: PlannedIsolation): boolean =>
+    phrase.start > 0 && phrase.end < text.length && pairs[phrase.start - 1] === phrase.end;
+  for (const [index, phrase] of phrases.entries()) {
+    merged.push(phrase);
+    while (merged.length > 1) {
+      const next = merged.at(-1)!;
+      const previous = merged.at(-2)!;
+      if (previous.direction !== next.direction || previous.end > next.start) break;
+      const closes = enclosed(previous);
+      const opens = enclosed(next);
+      let from = previous.end + (closes ? 1 : 0);
+      const to = next.start - (opens ? 1 : 0);
+      if (opens && text[from] === '.') from += 1;
+      if (from > to || !joins(from, to, previous.direction)) break;
+      if (closes) previous.start -= 1;
+      if (opens) {
+        next.end += 1;
+        if (wholeTerms && next.direction === 'ltr') {
+          next.end = termEnd(text, next.end, phrases[index + 1]?.start ?? text.length);
+        }
+      }
+      absorb(previous, next);
+      merged.pop();
+    }
+  }
+  return merged;
+}
+
+/**
+ * RTL punctuation separates semantic LTR fragments in an RTL paragraph, while
  * whitespace joins adjacent fragments into one ordered phrase. Without this
  * normalization, two neighboring isolates such as `page` and `97` are
- * reordered as independent RTL atoms.
+ * reordered as independent RTL atoms. ASCII punctuation inside a natural
+ * phrase (`Hello, world`) belongs to that phrase, exactly as in UAX #9; next
+ * to a technical token (`IgM: complement`) it remains a boundary. An RTL
+ * phrase in an LTR block is never split, because its own order is RTL.
  */
-function normalizeIsolationPlan(text: string, isolations: PlannedIsolation[]): PlannedIsolation[] {
+function normalizeIsolationPlan(
+  text: string,
+  isolations: PlannedIsolation[],
+  blockDirection: Exclude<Direction, 'neutral'>,
+  pairs: PairMap
+): PlannedIsolation[] {
   const split: PlannedIsolation[] = [];
   for (const isolation of isolations) {
     if (isolation.kind !== 'opposite-direction-run') {
       split.push(isolation);
       continue;
     }
+    const append = (from: number, to: number): void => {
+      const { start, end } = trimNeutralBoundaries(text, from, to, pairs);
+      if (start < end) split.push({ ...isolation, text: '', start, end });
+    };
     let pieceStart = isolation.start;
-    let cursor = isolation.start;
-    for (const character of text.slice(isolation.start, isolation.end)) {
-      const index = cursor;
-      cursor += character.length;
-      if (HARD_FRAGMENT_SEPARATOR.test(character)) {
-        const trimmed = trimNeutralBoundaries(text, pieceStart, index);
-        if (trimmed.start < trimmed.end) {
-          split.push({
-            ...isolation,
-            text: text.slice(trimmed.start, trimmed.end),
-            start: trimmed.start,
-            end: trimmed.end
-          });
-        }
-        pieceStart = cursor;
-      }
+    for (let index = isolation.start; index < isolation.end; index += 1) {
+      const partner = pairs ? pairs[index]! : -1;
+      // A bracket that closes beyond this run encloses text of both directions.
+      const crosses = partner >= 0 && (partner < isolation.start || partner >= isolation.end);
+      if (!crosses && (isolation.direction === 'rtl' || !HARD_FRAGMENT_SEPARATOR.test(text[index]!))) continue;
+      append(pieceStart, index);
+      pieceStart = index + 1;
     }
-    const trimmed = trimNeutralBoundaries(text, pieceStart, isolation.end);
-    if (trimmed.start < trimmed.end) {
-      split.push({
-        ...isolation,
-        text: text.slice(trimmed.start, trimmed.end),
-        start: trimmed.start,
-        end: trimmed.end
-      });
-    }
+    append(pieceStart, isolation.end);
   }
 
   const ordered = split.sort((a, b) => a.start - b.start || a.end - b.end);
-  const merged: PlannedIsolation[] = [];
-  for (const isolation of ordered) {
-    const previous = merged.at(-1);
-    if (
-      previous &&
-      previous.direction === isolation.direction &&
-      previous.end <= isolation.start &&
-      (/^\s*$/u.test(text.slice(previous.end, isolation.start))
-        // Keep a compact additive LTR expression (`IgM + complement`) in
-        // source order. Commas/colons/arrows and RTL phrases remain boundaries.
-        || (previous.direction === 'ltr'
-          && /^[ \t]*\+[ \t]*$/u.test(text.slice(previous.end, isolation.start))))
-    ) {
-      previous.end = isolation.end;
-      previous.text = text.slice(previous.start, previous.end);
-      if (previous.kind !== isolation.kind) previous.kind = 'opposite-direction-run';
-    } else {
-      merged.push({ ...isolation });
+  const wholeTerms = blockDirection === 'rtl';
+  if (wholeTerms) {
+    for (const [index, isolation] of ordered.entries()) {
+      if (isolation.direction !== 'ltr') continue;
+      isolation.start = termStart(text, isolation.start, ordered[index - 1]?.end ?? 0);
+      isolation.end = termEnd(text, isolation.end, ordered[index + 1]?.start ?? text.length);
     }
   }
+  const joins = (start: number, end: number, direction: Direction): boolean =>
+    /^\s*$/u.test(text.slice(start, end))
+    // Keep a compact additive LTR expression (`IgM + complement`) in source
+    // order. Commas, colons, spaced arrows and RTL phrases remain boundaries.
+    || (direction === 'ltr' && (wholeTerms
+      ? joinsTerms(text, start, end)
+      : /^[ \t]*\+[ \t]*$/u.test(text.slice(start, end))));
+  const absorb = (previous: PlannedIsolation, next: PlannedIsolation): void => {
+    previous.end = next.end;
+    if (previous.kind !== next.kind) previous.kind = 'opposite-direction-run';
+  };
+  const phrases: PlannedIsolation[] = [];
+  for (const isolation of ordered) {
+    const previous = phrases.at(-1);
+    if (previous && previous.direction === isolation.direction && previous.end <= isolation.start
+      && joins(previous.end, isolation.start, previous.direction)) absorb(previous, isolation);
+    else phrases.push({ ...isolation });
+  }
+  const merged = pairs ? joinPairedPhrases(text, phrases, pairs, joins, absorb, wholeTerms) : phrases;
+  for (const isolation of merged) isolation.text = text.slice(isolation.start, isolation.end);
   // Formatting state ends at every UAX #9 paragraph boundary, including when
   // a technical range or a whitespace merge originally crossed that boundary.
   return merged.flatMap((isolation) => {
@@ -215,6 +282,44 @@ function normalizeIsolationPlan(text: string, isolations: PlannedIsolation[]): P
     }
     append(isolation.end);
     return pieces;
+  });
+}
+
+/** Digits joined only by separators that UAX #9 W4 keeps in one number. */
+const PLAIN_NUMBER = /^[%\u066A]?[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*[%\u066A]?$/u;
+
+/**
+ * Drops plain numbers that an RTL phrase encloses. In an LTR block, isolating
+ * `10:30` in `שלום 10:30 שלום` would cut one RTL phrase into sibling pieces
+ * that the block then lays out left to right. The number needs no help there.
+ */
+function withoutEnclosedNumbers(
+  technical: TechnicalTokenRange[],
+  runs: DirectionalRun[]
+): TechnicalTokenRange[] {
+  let runIndex = 0;
+  let measured = -1;
+  let first = 0;
+  let last = 0;
+  return technical.filter((range) => {
+    while (runIndex < runs.length && runs[runIndex]!.end <= range.start) runIndex += 1;
+    const run = runs[runIndex];
+    if (run?.direction !== 'rtl' || range.end > run.end || !PLAIN_NUMBER.test(range.text)) return true;
+    // Measure each run once: a long run can enclose thousands of numbers.
+    if (measured !== runIndex) {
+      measured = runIndex;
+      first = run.end;
+      last = run.start;
+      let index = run.start;
+      for (const character of run.text) {
+        if (classifyCharacter(character) === 'rtl') {
+          first = Math.min(first, index);
+          last = index;
+        }
+        index += character.length;
+      }
+    }
+    return first >= range.start || last < range.end;
   });
 }
 
@@ -281,9 +386,12 @@ export function planInlineIsolation(
     intervention: options.intervention,
     inheritedDirection: blockDirection
   })) return [];
-  const technical = options.excludeTechnicalTokens === false
+  const runs = options.isolateOppositeRuns === false ? [] : segmentDirectionalRuns(text);
+  const recognized = options.excludeTechnicalTokens === false
     ? []
     : findTechnicalTokenRanges(text, options.technicalIdentifiers);
+  const technical = blockDirection === 'ltr' ? withoutEnclosedNumbers(recognized, runs) : recognized;
+  const pairs = pairedMarks(text);
   const isolations: Omit<InlineIsolation, 'sourceRange'>[] = technical.map((range) => ({
     text: range.text,
     direction: 'ltr',
@@ -293,11 +401,11 @@ export function planInlineIsolation(
   }));
 
   if (options.isolateOppositeRuns === false) {
-    return attachSourceRanges(text, graphemeSafePlan(text, normalizeIsolationPlan(text, isolations)));
+    return attachSourceRanges(text, graphemeSafePlan(text, normalizeIsolationPlan(text, isolations, blockDirection, pairs)));
   }
 
   let technicalIndex = 0;
-  for (const run of segmentDirectionalRuns(text)) {
+  for (const run of runs) {
     if (run.direction === 'neutral' || run.direction === blockDirection) continue;
     while (technicalIndex < technical.length && technical[technicalIndex]!.end <= run.start) {
       technicalIndex += 1;
@@ -309,7 +417,7 @@ export function planInlineIsolation(
       if (range.start >= run.end) break;
       const partEnd = Math.min(range.start, run.end);
       if (cursor < partEnd) {
-        const trimmed = trimNeutralBoundaries(text, cursor, partEnd);
+        const trimmed = trimNeutralBoundaries(text, cursor, partEnd, pairs);
         if (trimmed.start < trimmed.end) isolations.push({
           text: text.slice(trimmed.start, trimmed.end),
           direction: run.direction,
@@ -322,7 +430,7 @@ export function planInlineIsolation(
       if (cursor >= run.end) break;
     }
     if (cursor < run.end) {
-      const trimmed = trimNeutralBoundaries(text, cursor, run.end);
+      const trimmed = trimNeutralBoundaries(text, cursor, run.end, pairs);
       if (trimmed.start < trimmed.end) isolations.push({
         text: text.slice(trimmed.start, trimmed.end),
         direction: run.direction,
@@ -333,5 +441,5 @@ export function planInlineIsolation(
     }
   }
 
-  return attachSourceRanges(text, graphemeSafePlan(text, normalizeIsolationPlan(text, isolations)));
+  return attachSourceRanges(text, graphemeSafePlan(text, normalizeIsolationPlan(text, isolations, blockDirection, pairs)));
 }

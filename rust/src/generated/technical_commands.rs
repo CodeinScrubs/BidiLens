@@ -22,3 +22,12 @@ pub(crate) fn is_command_argument(executable: &str, argument: &str) -> bool {
         || argument.contains(['.', '/', '\\', '@', ':', '='])
         || (argument.len() >= 2 && matches!(argument.as_bytes()[0], b'\'' | b'"') && argument.as_bytes().last() == argument.as_bytes().first())
 }
+
+/// English function words that end an unquoted command.
+#[rustfmt::skip]
+pub(crate) fn is_command_prose(argument: &str) -> bool {
+    matches!(
+        argument.trim_end_matches(['.', ':']),
+        "I" | "a" | "an" | "the" | "to" | "of" | "and" | "or" | "but" | "is" | "are" | "was" | "were" | "be" | "been" | "it" | "its" | "this" | "that" | "these" | "those" | "you" | "your" | "we" | "our" | "they" | "their" | "he" | "she" | "his" | "her" | "before" | "after" | "when" | "while" | "with" | "without" | "from" | "for" | "in" | "into" | "on" | "at" | "by" | "as" | "so" | "then" | "than" | "if" | "because" | "which" | "who" | "what" | "how" | "why" | "where" | "can" | "could" | "should" | "will" | "would" | "must" | "may" | "might" | "does" | "did" | "has" | "have" | "had" | "not" | "A" | "An" | "The" | "To" | "Of" | "And" | "Or" | "But" | "Is" | "Are" | "Was" | "Were" | "Be" | "Been" | "It" | "Its" | "This" | "That" | "These" | "Those" | "You" | "Your" | "We" | "Our" | "They" | "Their" | "He" | "She" | "His" | "Her" | "Before" | "After" | "When" | "While" | "With" | "Without" | "From" | "For" | "In" | "Into" | "On" | "At" | "By" | "As" | "So" | "Then" | "Than" | "If" | "Because" | "Which" | "Who" | "What" | "How" | "Why" | "Where" | "Can" | "Could" | "Should" | "Will" | "Would" | "Must" | "May" | "Might" | "Does" | "Did" | "Has" | "Have" | "Had" | "Not"
+    )
+}

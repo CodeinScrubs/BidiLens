@@ -151,7 +151,7 @@ describe('direction detection', () => {
   it('covers unambiguous tool names and accepts caller-specific identifiers', () => {
     expect(detectDirection('Kubernetes \u062e\u0648\u0628 \u0627\u0633\u062a.')).toBe('rtl');
     expect(detectDirection('Playwright \u062e\u0648\u0628 \u0627\u0633\u062a.')).toBe('rtl');
-    const customSource = 'internalplatform \u062e\u0648\u0628 \u0627\u0633\u062a.';
+    const customSource = 'internalplatform \u062e\u0648\u0628.';
     expect(detectDirection(customSource)).toBe('ltr');
     expect(detectDirection(customSource, { technicalIdentifiers: ['InternalPlatform'] })).toBe('rtl');
     expect(findTechnicalTokenRanges(customSource, ['InternalPlatform']))

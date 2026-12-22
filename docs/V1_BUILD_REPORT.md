@@ -14,7 +14,8 @@ the unpublished audit-branch repairs. See the [latest repair ledger](audit-repai
 and [27-claim review](EXTERNAL_REVIEW_27_CLAIMS_2026_09.md) for current gates.
 
 **December npm `0.5.0`:** 947 canonical cases, including six curated
-Persian/English regressions. See the [verification record](releases/npm-0.5.0.md)
+Persian/English regressions. The current source has 948; the added case is not in
+that package. See the [verification record](releases/npm-0.5.0.md)
 and [release review](release-review-2026-12-03.md) for the evidence boundaries.
 
 ## Historical 0.4.0 release evidence — 2026-09-07

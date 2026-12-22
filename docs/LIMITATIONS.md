@@ -22,6 +22,15 @@ detector. Domain-specific prose dominated by identifiers may need an explicit
 direction or the `technicalIdentifiers` option. Very short or neutral blocks
 use the configured fallback or inherited direction.
 
+A block that mixes scripts is RTL when its Persian, Arabic, Hebrew, or Urdu
+grammar words outnumber its Latin-script function words. The word lists are
+short and closed, and they do not cover every RTL language. A fragment without a
+listed word still follows its letters: `microcytosis شدید + target cells` stays
+LTR. An English sentence that uses RTL words without quoting them can be read as
+RTL. Pass an explicit direction, or use `strategy: 'majority'` to count letters
+only. The native ports have no separate `majority` strategy; pass an explicit
+direction there.
+
 Separating an acronym from an emphasized word is decided by shape and block
 context, not by a dictionary: a short all-capital token is treated as an
 identifier unless capitals are the block's prose style. A block written only in
@@ -30,6 +39,17 @@ style requires at least one longer capitalized word. A hyphenated product name
 whose segments are all outside the technical vocabulary counts as natural
 language. Both boundaries are addressable with `technicalIdentifiers` or an
 explicit direction.
+
+An unquoted command such as `npm install react` ends at the first English
+function word (`to`, `the`, `before`). Prose in another Latin-script language,
+or English without a function word, can still be absorbed into the command.
+In an RTL block, an isolate covers the whole visible term: attached digits and
+symbols (`5mg`, `C++`, `37.5°C`), spaced math operators (`p < 0.05`), and
+bracket or quote pairs that enclose only its direction (`GPT-4 (Turbo)`).
+A spaced comma, colon, or arrow next to a technical token (`IgM: complement`,
+`A → B`) still separates two isolates, which then follow the RTL sentence order.
+Punctuation inside an ordinary phrase does not separate it. `1.API` at the start
+of a paragraph is read as a list number followed by `API`.
 
 The scanner identifies suspicious structure, not malicious intent. It does
 not implement whole-script confusable analysis or language-specific source
@@ -79,8 +99,8 @@ inventing translations or relabeling existing examples would not close that gap.
 
 The current audit branch is not a production certification. The JavaScript
 core now validates full extended-grapheme rules against pinned Unicode 17
-vectors; native engines currently retain combining marks but do not yet share
-those full rules. Do not infer equivalent native cluster boundaries from the
+vectors; native engines keep combining marks, joiners, emoji modifiers, and
+Arabic number signs with their base but do not yet share those full rules. Do not infer equivalent native cluster boundaries from the
 common direction corpus. UIKit multi-paragraph bases/restoration and marked
 composition remain open audit repairs. Plain Android Views and WPF
 `TextBlock`/`TextBox` adapters use a whole-control base; independent paragraph

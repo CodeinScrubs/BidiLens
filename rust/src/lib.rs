@@ -4,8 +4,10 @@
 //! The host renderer remains responsible for Unicode Bidirectional Algorithm
 //! layout, shaping, cursor movement, selection, and font fallback.
 
+mod grammar;
 mod security;
 mod technical;
+mod terms;
 
 pub mod generated;
 
@@ -15,7 +17,9 @@ pub use security::{
     BidiControlCategory, BidiControlFinding, BidiControlRisk, SecurityFinding, SecurityReport,
     scan_bidi_security,
 };
+use technical::is_plain_number;
 pub use technical::{TechnicalTokenKind, TechnicalTokenRange, find_technical_token_ranges};
+use terms::{UNPAIRED, joins_terms, paired_marks, term_end, term_start};
 
 /// Logical base direction. `Neutral` is intentionally unresolved.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -272,15 +276,42 @@ fn is_combining_mark(character: char) -> bool {
     in_ranges(u32::from(character), generated::COMBINING_MARK_RANGES)
 }
 
-fn source_range(text: &str, bytes: Range<usize>) -> SourceRange {
-    let before = &text[..bytes.start];
-    let selected = &text[bytes.clone()];
-    let utf16_start = before.encode_utf16().count();
-    let code_point_start = before.chars().count();
-    SourceRange {
-        bytes,
-        utf16: utf16_start..utf16_start + selected.encode_utf16().count(),
-        code_points: code_point_start..code_point_start + selected.chars().count(),
+/// Converts ordered byte ranges to UTF-16 and code point offsets in one pass.
+struct SourceCursor<'a> {
+    text: &'a str,
+    byte: usize,
+    utf16: usize,
+    code_points: usize,
+}
+
+impl<'a> SourceCursor<'a> {
+    fn new(text: &'a str) -> Self {
+        Self {
+            text,
+            byte: 0,
+            utf16: 0,
+            code_points: 0,
+        }
+    }
+
+    fn advance(&mut self, byte: usize) {
+        for character in self.text[self.byte..byte].chars() {
+            self.utf16 += character.len_utf16();
+            self.code_points += 1;
+        }
+        self.byte = byte;
+    }
+
+    /// Ranges must be passed in source order and must not overlap.
+    fn source_range(&mut self, bytes: Range<usize>) -> SourceRange {
+        self.advance(bytes.start);
+        let (utf16, code_points) = (self.utf16, self.code_points);
+        self.advance(bytes.end);
+        SourceRange {
+            bytes,
+            utf16: utf16..self.utf16,
+            code_points: code_points..self.code_points,
+        }
     }
 }
 
@@ -356,7 +387,7 @@ fn count_strong(text: &str, options: &AnalysisOptions, exclude_technical: bool) 
     }
 }
 
-fn direction_from_counts(result: &CountResult, options: &AnalysisOptions) -> Direction {
+fn direction_from_counts(text: &str, result: &CountResult, options: &AnalysisOptions) -> Direction {
     match options.strategy {
         DetectionStrategy::Ltr => return Direction::Ltr,
         DetectionStrategy::Rtl => return Direction::Rtl,
@@ -377,6 +408,13 @@ fn direction_from_counts(result: &CountResult, options: &AnalysisOptions) -> Dir
         } else {
             result.first_strong
         };
+    }
+    if options.excludes_technical_tokens()
+        && result.counts.rtl > 0
+        && result.counts.ltr > 0
+        && grammar::has_rtl_grammar(text)
+    {
+        return Direction::Rtl;
     }
     let total = result.counts.total() as f64;
     if result.counts.rtl > result.counts.ltr
@@ -420,6 +458,7 @@ pub fn detect_direction(text: &str, options: &AnalysisOptions) -> Result<Directi
     options.validate()?;
     let exclude = options.excludes_technical_tokens();
     Ok(direction_from_counts(
+        text,
         &count_strong(text, options, exclude),
         options,
     ))
@@ -449,7 +488,7 @@ pub fn analyze(text: &str, options: &AnalysisOptions) -> Result<Analysis, Option
     options.validate()?;
     let exclude = options.excludes_technical_tokens();
     let result = count_strong(text, options, exclude);
-    let direction = direction_from_counts(&result, options);
+    let direction = direction_from_counts(text, &result, options);
     let mut raw_options = options.clone();
     raw_options.strategy = DetectionStrategy::ContentMajority;
     raw_options.exclude_technical_tokens = false;
@@ -463,15 +502,17 @@ pub fn analyze(text: &str, options: &AnalysisOptions) -> Result<Analysis, Option
     } else {
         direction
     };
+    let mut cursor = SourceCursor::new(text);
     let paragraphs = split_paragraphs(text)
         .into_iter()
         .map(|range| {
             let paragraph_text = &text[range.clone()];
             let paragraph_result = count_strong(paragraph_text, options, exclude);
-            let paragraph_direction = direction_from_counts(&paragraph_result, options);
+            let paragraph_direction =
+                direction_from_counts(paragraph_text, &paragraph_result, options);
             ParagraphAnalysis {
                 text: paragraph_text.to_owned(),
-                source_range: source_range(text, range),
+                source_range: cursor.source_range(range),
                 direction: paragraph_direction,
                 first_strong: paragraph_result.first_strong,
                 confidence: confidence(paragraph_result.counts, paragraph_direction),
@@ -600,9 +641,37 @@ fn directional_runs(text: &str) -> Vec<DirectionalRun> {
     merged
 }
 
-fn trim_neutral_boundaries(text: &str, mut range: Range<usize>) -> Range<usize> {
+/// Trims neutral characters, but keeps a bracket or quote whose partner is
+/// inside: `f(x)` is one term. A pair around the whole range stays outside.
+fn trim_neutral_boundaries(
+    text: &str,
+    range: Range<usize>,
+    pairs: Option<&[usize]>,
+) -> Range<usize> {
+    let mut trimmed = trim_once(text, range, pairs);
+    while let (Some(pairs), Some(first), Some(last)) = (
+        pairs,
+        text[trimmed.clone()].chars().next(),
+        text[trimmed.clone()].chars().next_back(),
+    ) {
+        let closing = trimmed.end - last.len_utf8();
+        if pairs[trimmed.start] != closing {
+            break;
+        }
+        trimmed = trim_once(text, trimmed.start + first.len_utf8()..closing, Some(pairs));
+    }
+    trimmed
+}
+
+fn trim_once(text: &str, mut range: Range<usize>, pairs: Option<&[usize]>) -> Range<usize> {
+    let pairs_inside = |index: usize, range: &Range<usize>| {
+        pairs.is_some_and(|pairs| range.contains(&pairs[index]))
+    };
     while range.start < range.end {
         let character = text[range.clone()].chars().next().expect("non-empty range");
+        if pairs_inside(range.start, &range) {
+            break;
+        }
         if classify_natural(character) != Direction::Neutral || is_combining_mark(character) {
             break;
         }
@@ -613,6 +682,9 @@ fn trim_neutral_boundaries(text: &str, mut range: Range<usize>) -> Range<usize> 
             .chars()
             .next_back()
             .expect("non-empty range");
+        if pairs_inside(range.end - character.len_utf8(), &range) {
+            break;
+        }
         if classify_natural(character) != Direction::Neutral || is_combining_mark(character) {
             break;
         }
@@ -621,118 +693,331 @@ fn trim_neutral_boundaries(text: &str, mut range: Range<usize>) -> Range<usize> 
     range
 }
 
-fn planned_isolation(
-    text: &str,
-    byte_range: Range<usize>,
+/// Planning works on byte positions only. Text and the other coordinates are
+/// filled in once at the end, so a long message stays linear.
+#[derive(Clone, Debug)]
+struct IsolationSpan {
     direction: Direction,
+    bytes: Range<usize>,
     kind: IsolationKind,
-) -> InlineIsolation {
-    InlineIsolation {
-        text: text[byte_range.clone()].to_owned(),
-        direction,
-        source_range: source_range(text, byte_range),
-        kind,
+}
+
+fn push_opposite_run(
+    text: &str,
+    spans: &mut Vec<IsolationSpan>,
+    direction: Direction,
+    range: Range<usize>,
+    pairs: Option<&[usize]>,
+) {
+    if range.is_empty() {
+        return;
+    }
+    let bytes = trim_neutral_boundaries(text, range, pairs);
+    if !bytes.is_empty() {
+        spans.push(IsolationSpan {
+            direction,
+            bytes,
+            kind: IsolationKind::OppositeDirectionRun,
+        });
     }
 }
 
-fn normalize_isolations(text: &str, isolations: Vec<InlineIsolation>) -> Vec<InlineIsolation> {
+const fn is_paragraph_break(character: char) -> bool {
+    matches!(
+        character,
+        '\r' | '\n' | '\u{0085}' | '\u{001c}'..='\u{001e}' | '\u{2029}'
+    )
+}
+
+/// Drops plain numbers that an RTL phrase encloses. In an LTR block, isolating
+/// them would cut one RTL phrase into siblings laid out left to right.
+fn without_enclosed_numbers(
+    text: &str,
+    mut technical: Vec<TechnicalTokenRange>,
+    runs: &[DirectionalRun],
+) -> Vec<TechnicalTokenRange> {
+    let mut run_index = 0;
+    let mut measured: Option<(usize, usize, usize)> = None;
+    technical.retain(|token| {
+        let range = &token.byte_range;
+        while run_index < runs.len() && runs[run_index].byte_range.end <= range.start {
+            run_index += 1;
+        }
+        let Some(run) = runs.get(run_index) else {
+            return true;
+        };
+        if run.direction != Direction::Rtl
+            || range.end > run.byte_range.end
+            || !is_plain_number(&token.text)
+        {
+            return true;
+        }
+        let (first, last) = match measured {
+            Some((index, first, last)) if index == run_index => (first, last),
+            _ => {
+                let mut first = run.byte_range.end;
+                let mut last = run.byte_range.start;
+                for (offset, character) in text[run.byte_range.clone()].char_indices() {
+                    if classify_natural(character) == Direction::Rtl {
+                        first = first.min(run.byte_range.start + offset);
+                        last = run.byte_range.start + offset;
+                    }
+                }
+                measured = Some((run_index, first, last));
+                (first, last)
+            }
+        };
+        first >= range.start || last < range.end
+    });
+    technical
+}
+
+/// RTL punctuation separates LTR fragments of an RTL sentence. ASCII
+/// punctuation inside a natural phrase stays in it, as in UAX #9, and an RTL
+/// phrase in an LTR block is never split.
+/// Whitespace, and an operator between LTR terms, keep two isolates in one phrase.
+fn joins_phrase(text: &str, gap: Range<usize>, direction: Direction, whole_terms: bool) -> bool {
+    let between = &text[gap.clone()];
+    between.chars().all(char::is_whitespace)
+        || (direction == Direction::Ltr
+            && if whole_terms {
+                joins_terms(text, gap.start, gap.end)
+            } else {
+                between.trim_matches([' ', '\t']) == "+"
+            })
+}
+
+fn absorb(previous: &mut IsolationSpan, next: &IsolationSpan) {
+    previous.bytes.end = next.bytes.end;
+    if previous.kind != next.kind {
+        previous.kind = IsolationKind::OppositeDirectionRun;
+    }
+}
+
+/// The bracket or quote pair directly around a phrase, as `(open, end)`.
+fn enclosing_pair(text: &str, phrase: &IsolationSpan, pairs: &[usize]) -> Option<(usize, usize)> {
+    let open = phrase.bytes.start - text[..phrase.bytes.start].chars().next_back()?.len_utf8();
+    let close = text[phrase.bytes.end..].chars().next()?;
+    (pairs[open] == phrase.bytes.end).then_some((open, phrase.bytes.end + close.len_utf8()))
+}
+
+/// Joins a phrase to a bracketed or quoted neighbor of the same direction:
+/// `GPT-4 (Turbo)`. The pair moves inside, so both marks face the right way.
+fn join_paired_phrases(
+    text: &str,
+    phrases: &[IsolationSpan],
+    pairs: &[usize],
+    whole_terms: bool,
+) -> Vec<IsolationSpan> {
+    let mut merged: Vec<IsolationSpan> = Vec::with_capacity(phrases.len());
+    for (index, phrase) in phrases.iter().enumerate() {
+        let mut next = phrase.clone();
+        while let Some(previous) = merged.last() {
+            if previous.direction != next.direction || previous.bytes.end > next.bytes.start {
+                break;
+            }
+            let closes = enclosing_pair(text, previous, pairs);
+            let opens = enclosing_pair(text, &next, pairs);
+            let mut from = closes.map_or(previous.bytes.end, |(_, end)| end);
+            let to = opens.map_or(next.bytes.start, |(open, _)| open);
+            if opens.is_some() && text[from..].starts_with('.') {
+                from += 1;
+            }
+            if from > to || !joins_phrase(text, from..to, previous.direction, whole_terms) {
+                break;
+            }
+            let mut joined = merged.pop().expect("previous phrase");
+            if let Some((open, _)) = closes {
+                joined.bytes.start = open;
+            }
+            if let Some((_, end)) = opens {
+                next.bytes.end = end;
+                if whole_terms && next.direction == Direction::Ltr {
+                    let limit = phrases
+                        .get(index + 1)
+                        .map_or(text.len(), |following| following.bytes.start);
+                    next.bytes.end = term_end(text, end, limit);
+                }
+            }
+            absorb(&mut joined, &next);
+            next = joined;
+        }
+        merged.push(next);
+    }
+    merged
+}
+
+fn normalize_isolations(
+    text: &str,
+    isolations: Vec<IsolationSpan>,
+    block_direction: Direction,
+    pairs: Option<&[usize]>,
+) -> Vec<IsolationSpan> {
     let mut split = Vec::new();
     for isolation in isolations {
         if isolation.kind != IsolationKind::OppositeDirectionRun {
             split.push(isolation);
             continue;
         }
-        let original = isolation.source_range.bytes.clone();
-        let mut piece_start = original.start;
-        for (relative, character) in text[original.clone()].char_indices() {
-            if matches!(
-                character,
-                ',' | '\u{060C}' | ';' | '\u{061B}' | ':' | '!' | '?' | '\u{061F}' | '|'
-            ) {
-                let index = original.start + relative;
-                let range = trim_neutral_boundaries(text, piece_start..index);
-                if !range.is_empty() {
-                    split.push(planned_isolation(
-                        text,
-                        range,
-                        isolation.direction,
-                        isolation.kind,
-                    ));
-                }
+        // RTL punctuation separates LTR fragments of an RTL sentence, and a
+        // bracket that closes beyond the run encloses both directions.
+        let mut piece_start = isolation.bytes.start;
+        for (relative, character) in text[isolation.bytes.clone()].char_indices() {
+            let index = isolation.bytes.start + relative;
+            let partner = pairs.map_or(UNPAIRED, |pairs| pairs[index]);
+            let crosses = partner != UNPAIRED && !isolation.bytes.contains(&partner);
+            let separates = isolation.direction != Direction::Rtl
+                && matches!(character, '\u{060C}' | '\u{061B}' | '\u{061F}' | '|');
+            if crosses || separates {
+                push_opposite_run(
+                    text,
+                    &mut split,
+                    isolation.direction,
+                    piece_start..index,
+                    pairs,
+                );
                 piece_start = index + character.len_utf8();
             }
         }
-        let range = trim_neutral_boundaries(text, piece_start..original.end);
-        if !range.is_empty() {
-            split.push(planned_isolation(
-                text,
-                range,
-                isolation.direction,
-                isolation.kind,
-            ));
+        push_opposite_run(
+            text,
+            &mut split,
+            isolation.direction,
+            piece_start..isolation.bytes.end,
+            pairs,
+        );
+    }
+    split.sort_by_key(|span| (span.bytes.start, span.bytes.end));
+
+    let whole_terms = block_direction == Direction::Rtl;
+    if whole_terms {
+        let mut previous_end = 0;
+        for index in 0..split.len() {
+            let next_start = split
+                .get(index + 1)
+                .map_or(text.len(), |following| following.bytes.start);
+            let span = &mut split[index];
+            if span.direction == Direction::Ltr {
+                span.bytes.start = term_start(text, span.bytes.start, previous_end);
+                span.bytes.end = term_end(text, span.bytes.end, next_start);
+            }
+            previous_end = span.bytes.end;
         }
     }
-    split.sort_by_key(|value| (value.source_range.bytes.start, value.source_range.bytes.end));
-    let mut merged: Vec<InlineIsolation> = Vec::new();
+
+    let mut phrases: Vec<IsolationSpan> = Vec::new();
     for isolation in split {
-        if let Some(previous) = merged.last_mut() {
-            let gap = previous.source_range.bytes.end..isolation.source_range.bytes.start;
+        if let Some(previous) = phrases.last_mut() {
             if previous.direction == isolation.direction
-                && gap.start <= gap.end
-                && (text[gap.clone()].chars().all(char::is_whitespace)
-                    || (previous.direction == Direction::Ltr
-                        && text[gap].trim_matches([' ', '\t']) == "+"))
-            {
-                let start = previous.source_range.bytes.start;
-                let kind = if previous.kind == isolation.kind {
-                    previous.kind
-                } else {
-                    IsolationKind::OppositeDirectionRun
-                };
-                *previous = planned_isolation(
+                && previous.bytes.end <= isolation.bytes.start
+                && joins_phrase(
                     text,
-                    start..isolation.source_range.bytes.end,
-                    isolation.direction,
-                    kind,
-                );
+                    previous.bytes.end..isolation.bytes.start,
+                    previous.direction,
+                    whole_terms,
+                )
+            {
+                absorb(previous, &isolation);
                 continue;
             }
         }
-        merged.push(isolation);
+        phrases.push(isolation);
     }
+    let merged = match pairs {
+        Some(pairs) => join_paired_phrases(text, &phrases, pairs, whole_terms),
+        None => phrases,
+    };
+
     let mut paragraphs = Vec::new();
     for isolation in merged {
-        let range = isolation.source_range.bytes.clone();
-        let mut start = range.start;
-        for (offset, character) in text[range.clone()].char_indices() {
-            if matches!(
-                character,
-                '\r' | '\n' | '\u{0085}' | '\u{001c}'..='\u{001e}' | '\u{2029}'
-            ) {
-                let end = range.start + offset;
+        let mut start = isolation.bytes.start;
+        for (offset, character) in text[isolation.bytes.clone()].char_indices() {
+            if is_paragraph_break(character) {
+                let end = isolation.bytes.start + offset;
                 if start < end {
-                    paragraphs.push(planned_isolation(
-                        text,
-                        start..end,
-                        isolation.direction,
-                        isolation.kind,
-                    ));
+                    paragraphs.push(IsolationSpan {
+                        bytes: start..end,
+                        ..isolation.clone()
+                    });
                 }
                 start = end + character.len_utf8();
             }
         }
-        if start == range.start {
-            paragraphs.push(isolation);
-        } else if start < range.end {
-            paragraphs.push(planned_isolation(
-                text,
-                start..range.end,
-                isolation.direction,
-                isolation.kind,
-            ));
+        if start < isolation.bytes.end {
+            paragraphs.push(IsolationSpan {
+                bytes: start..isolation.bytes.end,
+                ..isolation
+            });
         }
     }
     paragraphs
+}
+
+/// Scalars that stay in the grapheme of the character before them.
+fn extends_grapheme(character: char) -> bool {
+    matches!(
+        character,
+        '\u{200c}' | '\u{200d}' | '\u{1f3fb}'..='\u{1f3ff}'
+    ) || is_combining_mark(character)
+}
+
+/// Arabic and Syriac number signs, which join the character after them.
+fn prepends_grapheme(character: char) -> bool {
+    matches!(
+        character,
+        '\u{0600}'..='\u{0605}'
+            | '\u{06dd}'
+            | '\u{070f}'
+            | '\u{0890}'..='\u{0891}'
+            | '\u{08e2}'
+    )
+}
+
+/// Widens isolates to whole graphemes. Mirrors `graphemeSafePlan` in the web core.
+fn grapheme_safe_plan(text: &str, plan: Vec<IsolationSpan>) -> Vec<IsolationSpan> {
+    let mut result: Vec<IsolationSpan> = Vec::with_capacity(plan.len());
+    let mut conflicted_end = 0;
+    for isolation in plan {
+        let Range { mut start, mut end } = isolation.bytes;
+        while let (Some(before), Some(first)) = (
+            text[..start].chars().next_back(),
+            text[start..].chars().next(),
+        ) {
+            if is_paragraph_break(before) || !(extends_grapheme(first) || prepends_grapheme(before))
+            {
+                break;
+            }
+            start -= before.len_utf8();
+        }
+        for character in text[end..].chars() {
+            if !extends_grapheme(character) {
+                break;
+            }
+            end += character.len_utf8();
+        }
+        if start < conflicted_end {
+            conflicted_end = conflicted_end.max(end);
+            continue;
+        }
+        if let Some(previous) = result.last_mut() {
+            if previous.direction != isolation.direction && start < previous.bytes.end {
+                // Never impose two directions on parts of one grapheme.
+                conflicted_end = previous.bytes.end.max(end);
+                result.pop();
+                continue;
+            }
+            if previous.direction == isolation.direction && start <= previous.bytes.end {
+                previous.bytes.end = previous.bytes.end.max(end);
+                continue;
+            }
+        }
+        result.push(IsolationSpan {
+            direction: isolation.direction,
+            bytes: start..end,
+            kind: isolation.kind,
+        });
+    }
+    result
 }
 
 /// Plans display-only isolation ranges without changing stored text.
@@ -749,64 +1034,70 @@ pub fn plan_inline_isolation(
     if !needs_bidi_intervention(text, &contextual) {
         return Ok(Vec::new());
     }
-    let technical = if options.excludes_technical_tokens() {
+    let runs = directional_runs(text);
+    let pairs = paired_marks(text);
+    let pairs = pairs.as_deref();
+    let mut technical = if options.excludes_technical_tokens() {
         find_technical_token_ranges(text, &options.technical_identifiers)
     } else {
         Vec::new()
     };
-    let mut isolations: Vec<InlineIsolation> = technical
+    if block_direction == Direction::Ltr {
+        technical = without_enclosed_numbers(text, technical, &runs);
+    }
+    let mut isolations: Vec<IsolationSpan> = technical
         .iter()
-        .map(|token| {
-            planned_isolation(
-                text,
-                token.byte_range.clone(),
-                Direction::Ltr,
-                token.kind.into(),
-            )
+        .map(|token| IsolationSpan {
+            direction: Direction::Ltr,
+            bytes: token.byte_range.clone(),
+            kind: token.kind.into(),
         })
         .collect();
-    for run in directional_runs(text) {
+    let mut technical_index = 0;
+    for run in runs {
         if run.direction == Direction::Neutral || run.direction == block_direction {
             continue;
         }
+        while technical_index < technical.len()
+            && technical[technical_index].byte_range.end <= run.byte_range.start
+        {
+            technical_index += 1;
+        }
         let mut cursor = run.byte_range.start;
-        for token in &technical {
-            if token.byte_range.end <= cursor {
-                continue;
-            }
-            if token.byte_range.start >= run.byte_range.end {
+        for token in &technical[technical_index..] {
+            if token.byte_range.start >= run.byte_range.end || cursor >= run.byte_range.end {
                 break;
             }
-            let part_end = token.byte_range.start.min(run.byte_range.end);
-            if cursor < part_end {
-                let range = trim_neutral_boundaries(text, cursor..part_end);
-                if !range.is_empty() {
-                    isolations.push(planned_isolation(
-                        text,
-                        range,
-                        run.direction,
-                        IsolationKind::OppositeDirectionRun,
-                    ));
-                }
-            }
+            push_opposite_run(
+                text,
+                &mut isolations,
+                run.direction,
+                cursor..token.byte_range.start,
+                pairs,
+            );
             cursor = cursor.max(token.byte_range.end);
-            if cursor >= run.byte_range.end {
-                break;
-            }
         }
-        if cursor < run.byte_range.end {
-            let range = trim_neutral_boundaries(text, cursor..run.byte_range.end);
-            if !range.is_empty() {
-                isolations.push(planned_isolation(
-                    text,
-                    range,
-                    run.direction,
-                    IsolationKind::OppositeDirectionRun,
-                ));
-            }
-        }
+        push_opposite_run(
+            text,
+            &mut isolations,
+            run.direction,
+            cursor..run.byte_range.end,
+            pairs,
+        );
     }
-    Ok(normalize_isolations(text, isolations))
+    let mut cursor = SourceCursor::new(text);
+    Ok(grapheme_safe_plan(
+        text,
+        normalize_isolations(text, isolations, block_direction, pairs),
+    )
+    .into_iter()
+    .map(|span| InlineIsolation {
+        text: text[span.bytes.clone()].to_owned(),
+        direction: span.direction,
+        source_range: cursor.source_range(span.bytes),
+        kind: span.kind,
+    })
+    .collect())
 }
 
 /// Adds isolation controls only to a transient display value.

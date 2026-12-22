@@ -1,7 +1,8 @@
 import { classifyBidiStrongCharacter, classifyCharacter } from './classify.js';
 import { boundedNumberOption } from './options.js';
-import { isCommandArgument } from './commands.js';
+import { COMMAND_PROSE_PATTERN, isCommandArgument } from './commands.js';
 import { CURRENCY_SYMBOL_RANGES, NATURAL_LETTER_RANGES, NUMBER_CATEGORY_RANGES } from './generated/bidi-ranges.js';
+import { hasRtlGrammar } from './grammar.js';
 import { isolateScope } from './isolate-scope.js';
 import { DEFAULT_PARAGRAPH_SEPARATOR_SOURCE } from './paragraph.js';
 import { unicodeClassRanges } from './unicode-ranges.js';
@@ -50,6 +51,15 @@ const NUMERIC_CANDIDATE = new RegExp('(?<!' + NUMERIC_ADJACENT + ')[+-]?' + NUME
 const NUMBER_RANGE_SUFFIX = new RegExp('[-–][+-]?' + NUMERIC_VALUE + '(?!' + NUMERIC_ADJACENT + ')', 'uy');
 const NUMERIC_BOUNDARY = new RegExp(NUMERIC_ADJACENT, 'u');
 const NUMERIC_SYMBOL = new RegExp('[' + unicodeClassRanges(CURRENCY_SYMBOL_RANGES) + '%\u066A]', 'u');
+// One separator inside a digit sequence. UAX #9 W4 keeps `10:30`, `3:1`, and
+// `۱۴۰۵/۰۱/۰۲` as one number; isolating each side separately reverses them.
+const DIGIT_SEQUENCE = /[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*/gu;
+const COMMAND = new RegExp(
+  '\\b(npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)'
+  + `((?:[ \\t]+(?!(?:${COMMAND_PROSE_PATTERN})[.:]*(?![@./\\\\A-Za-z0-9_:=+-]))`
+  + '(?:--?[A-Za-z0-9_-]+|[@./\\\\A-Za-z0-9_:=+-]+|\'[^\'\\r\\n]*\'|"[^"\\r\\n]*"))+)',
+  'gu'
+);
 const CUSTOM_TECHNICAL_IDENTIFIER_CACHE = new WeakMap<readonly string[], ReadonlySet<string>>();
 
 function normalizeOptions(options: DetectionOptions = {}): Required<DetectionOptions> {
@@ -549,7 +559,7 @@ export function findTechnicalTokenRanges(
   );
   addMatches(text, ranges, /(?<![\w@])@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*/giu, 'identifier');
   addMatches(text, ranges, /(?:\$\{?[A-Z_][A-Z0-9_]*\}?|%[A-Z_][A-Z0-9_]*%)/gu, 'identifier');
-  for (const match of text.matchAll(/\b(npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)((?:[ \t]+(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|"[^"\r\n]*"))+)/gu)) {
+  for (const match of text.matchAll(COMMAND)) {
     const argument = /^[ \t]+('[^']*'|"[^"]*"|[^ \t]+)/u.exec(match[2]!)?.[1] ?? '';
     if (isCommandArgument(match[1]!, argument)) addRange(ranges, text, match.index, match.index + match[0].length, 'command');
   }
@@ -570,6 +580,8 @@ export function findTechnicalTokenRanges(
   addMatches(text, ranges, /\bv?\d+(?:\.\d+){1,}\b/gu, 'version');
   addMatches(text, ranges, /\b[0-9a-f]{7,40}\b/giu, 'hash');
   for (const range of numericRanges) ranges.push(range);
+  // The match always succeeds, so a long separator-free number is read once.
+  addValidatedMatches(text, ranges, DIGIT_SEQUENCE, 'number', (value) => /[:/\u2044]/u.test(value));
 
   // Compact labels in technical prose are often written as an acronym plus a
   // Roman-numeral/number designator (`CN X`, `CN IX`, `API 2`). Treat the
@@ -658,7 +670,21 @@ function fallbackDirection(options: Required<DetectionOptions>): Direction {
   return options.fallback;
 }
 
+/** Grammar evidence can only matter when letters of both directions remain. */
+function hasRtlSentenceGrammar(
+  text: string,
+  counts: StrongCharacterCounts,
+  normalized: Required<DetectionOptions>
+): boolean {
+  return (normalized.strategy === 'content-majority' || normalized.strategy === 'semantic-dominant')
+    && normalized.excludeTechnicalTokens
+    && counts.rtl > 0
+    && counts.ltr > 0
+    && hasRtlGrammar(text);
+}
+
 function directionFromCounts(
+  text: string,
   counts: StrongCharacterCounts & { firstStrong: Direction },
   normalized: Required<DetectionOptions>
 ): Direction {
@@ -670,6 +696,7 @@ function directionFromCounts(
     return counts.firstStrong === 'neutral' ? fallbackDirection(normalized) : counts.firstStrong;
   }
 
+  if (hasRtlSentenceGrammar(text, counts, normalized)) return 'rtl';
   if (counts.rtl > counts.ltr && counts.rtl / counts.total >= normalized.majorityThreshold) return 'rtl';
   if (counts.ltr > counts.rtl && counts.ltr / counts.total >= normalized.majorityThreshold) return 'ltr';
   return counts.firstStrong === 'neutral' ? fallbackDirection(normalized) : counts.firstStrong;
@@ -679,7 +706,7 @@ export function detectDirection(text: string, options: DetectionOptions = {}): D
   const normalized = normalizeOptions(options);
   if (normalized.strategy === 'ltr' || normalized.strategy === 'rtl') return normalized.strategy;
   if (normalized.strategy === 'inherit') return normalized.inheritedDirection;
-  return directionFromCounts(countStrongCharactersNormalized(text, normalized), normalized);
+  return directionFromCounts(text, countStrongCharactersNormalized(text, normalized), normalized);
 }
 
 function confidenceFor(counts: StrongCharacterCounts, direction: Direction): number {
@@ -718,7 +745,7 @@ export function analyzeParagraph(text: string, start = 0, options: DetectionOpti
     rtl: countsWithFirst.rtl,
     total: countsWithFirst.total
   };
-  const direction = directionFromCounts(countsWithFirst, normalized);
+  const direction = directionFromCounts(text, countsWithFirst, normalized);
   return {
     text,
     start,
@@ -738,7 +765,7 @@ export function analyzeText(text: string, options: DetectionOptions = {}): TextA
     rtl: countsWithFirst.rtl,
     total: countsWithFirst.total
   };
-  const direction = directionFromCounts(countsWithFirst, normalized);
+  const direction = directionFromCounts(text, countsWithFirst, normalized);
   const rawCountsWithFirst = countStrongCharactersNormalized(text, normalizeOptions({
     ...normalized,
     strategy: 'content-majority',

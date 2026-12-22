@@ -69,22 +69,38 @@ fun segmentDirectionalRuns(text: String): List<DirectionalRun> {
         }
     }
     raw += DirectionalRun(text.substring(currentStart, currentEnd), currentDirection!!, currentStart, currentEnd)
+    // Merge positions first: joining the text on every step is quadratic.
     val merged = mutableListOf<DirectionalRun>()
     for (run in resolveNeutralRuns(raw)) {
         val last = merged.lastOrNull()
         if (last != null && last.direction == run.direction) {
-            merged[merged.lastIndex] = last.copy(text = last.text + run.text, end = run.end)
+            merged[merged.lastIndex] = last.copy(end = run.end)
         } else {
             merged += run
         }
     }
-    return merged
+    return merged.map { run ->
+        if (run.text.length == run.end - run.start) run else run.copy(text = text.substring(run.start, run.end))
+    }
 }
 
-private fun trimNeutralBoundaries(text: String, originalStart: Int, originalEnd: Int): IntRange {
+/**
+ * Trims neutral characters, but keeps a bracket or quote whose partner is
+ * inside: `f(x)` is one term. A pair around the whole range stays outside.
+ */
+private fun trimNeutralBoundaries(text: String, from: Int, to: Int, pairs: IntArray?): IntRange {
+    var range = trimOnce(text, from, to, pairs)
+    while (pairs != null && range.last > range.first && pairs[range.first] == range.last) {
+        range = trimOnce(text, range.first + 1, range.last, pairs)
+    }
+    return range
+}
+
+private fun trimOnce(text: String, originalStart: Int, originalEnd: Int, pairs: IntArray?): IntRange {
     var start = originalStart
     var end = originalEnd
     while (start < end) {
+        if (pairs != null && pairs[start] > start && pairs[start] < end) break
         val codePoint = Character.codePointAt(text, start)
         if (classifyNaturalCodePoint(codePoint) != BidiDirection.NEUTRAL ||
             isCombiningMarkCodePoint(codePoint)
@@ -92,6 +108,7 @@ private fun trimNeutralBoundaries(text: String, originalStart: Int, originalEnd:
         start += Character.charCount(codePoint)
     }
     while (end > start) {
+        if (pairs != null && pairs[end - 1] >= start && pairs[end - 1] < end) break
         val codePoint = Character.codePointBefore(text, end)
         if (classifyNaturalCodePoint(codePoint) != BidiDirection.NEUTRAL ||
             isCombiningMarkCodePoint(codePoint)
@@ -101,107 +118,259 @@ private fun trimNeutralBoundaries(text: String, originalStart: Int, originalEnd:
     return start until end
 }
 
-private fun String.sourceRange(start: Int, end: Int) = BidiSourceRange(
-    utf16Start = start,
-    utf16End = end,
-    codePointStart = codePointOffsetAt(start),
-    codePointEnd = codePointOffsetAt(end),
+/**
+ * Planning works on UTF-16 positions only. Text and code point offsets are
+ * filled in once at the end, so a long message stays linear.
+ */
+private data class IsolationSpan(
+    val direction: BidiDirection,
+    val start: Int,
+    val end: Int,
+    val kind: BidiIsolationKind,
 )
 
-private val hardFragmentSeparators = setOf(',', '،', ';', '؛', ':', '!', '?', '؟', '|')
+/** Spans are ordered and disjoint, so one pass finds every code point offset. */
+private fun materialize(text: String, spans: List<IsolationSpan>): List<BidiIsolation> {
+    var utf16 = 0
+    var codePoints = 0
+    fun offsetAt(target: Int): Int {
+        codePoints += text.codePointCount(utf16, target)
+        utf16 = target
+        return codePoints
+    }
+    return spans.map { span ->
+        val codePointStart = offsetAt(span.start)
+        BidiIsolation(
+            text = text.substring(span.start, span.end),
+            direction = span.direction,
+            start = span.start,
+            end = span.end,
+            sourceRange = BidiSourceRange(
+                utf16Start = span.start,
+                utf16End = span.end,
+                codePointStart = codePointStart,
+                codePointEnd = offsetAt(span.end),
+            ),
+            kind = span.kind,
+        )
+    }
+}
+
+private fun MutableList<IsolationSpan>.addOppositeRun(
+    text: String,
+    direction: BidiDirection,
+    start: Int,
+    end: Int,
+    pairs: IntArray?,
+) {
+    val trimmed = trimNeutralBoundaries(text, start, end, pairs)
+    if (!trimmed.isEmpty()) {
+        this += IsolationSpan(direction, trimmed.first, trimmed.last + 1, BidiIsolationKind.OPPOSITE_DIRECTION_RUN)
+    }
+}
+
+private const val HARD_FRAGMENT_SEPARATORS = "\u060C\u061B\u061F|"
+
+/** Digits joined only by separators that UAX #9 W4 keeps in one number. */
+private val plainNumber = Regex(
+    "[%\u066A]?[0-9\u0660-\u0669\u06F0-\u06F9]+" +
+        "(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*[%\u066A]?",
+)
 
 /**
- * Keeps whitespace-separated LTR phrases in source order while leaving hard
- * punctuation between independently ordered fragments outside the isolates.
+ * Drops plain numbers that an RTL phrase encloses. In an LTR block, isolating
+ * them would cut one RTL phrase into siblings laid out left to right.
+ */
+private fun withoutEnclosedNumbers(
+    text: String,
+    technical: List<TechnicalTokenRange>,
+    runs: List<DirectionalRun>,
+): List<TechnicalTokenRange> {
+    var runIndex = 0
+    var measured = -1
+    var first = 0
+    var last = 0
+    return technical.filter { range ->
+        while (runIndex < runs.size && runs[runIndex].end <= range.start) runIndex += 1
+        val run = runs.getOrNull(runIndex)
+        if (run == null || run.direction != BidiDirection.RTL || range.end > run.end ||
+            !plainNumber.matches(range.text)
+        ) return@filter true
+        if (measured != runIndex) {
+            measured = runIndex
+            first = run.end
+            last = run.start
+            run.text.forEachCodePoint { codePoint, utf16Index, _ ->
+                if (classifyNaturalCodePoint(codePoint) == BidiDirection.RTL) {
+                    first = minOf(first, run.start + utf16Index)
+                    last = run.start + utf16Index
+                }
+            }
+        }
+        first >= range.start || last < range.end
+    }
+}
+
+/**
+ * Keeps an LTR phrase in source order while leaving RTL punctuation between
+ * independently ordered fragments outside the isolates. ASCII punctuation
+ * inside a natural phrase stays in it, as in UAX #9. A bracket that closes
+ * beyond a run encloses both directions and stays outside too.
  */
 private fun normalizeIsolationPlan(
     text: String,
-    isolations: List<BidiIsolation>,
-): List<BidiIsolation> {
-    val split = mutableListOf<BidiIsolation>()
+    isolations: List<IsolationSpan>,
+    blockDirection: BidiDirection,
+    pairs: IntArray?,
+): List<IsolationSpan> {
+    val split = mutableListOf<IsolationSpan>()
     for (isolation in isolations) {
         if (isolation.kind != BidiIsolationKind.OPPOSITE_DIRECTION_RUN) {
             split += isolation
             continue
         }
         var pieceStart = isolation.start
-        var cursor = isolation.start
-        while (cursor < isolation.end) {
-            val codePoint = Character.codePointAt(text, cursor)
-            val charEnd = cursor + Character.charCount(codePoint)
-            if (codePoint.toChar() in hardFragmentSeparators) {
-                val trimmed = trimNeutralBoundaries(text, pieceStart, cursor)
-                if (!trimmed.isEmpty()) {
-                    val start = trimmed.first
-                    val end = trimmed.last + 1
-                    split += isolation.copy(
-                        text = text.substring(start, end),
-                        start = start,
-                        end = end,
-                        sourceRange = text.sourceRange(start, end),
-                    )
-                }
-                pieceStart = charEnd
-            }
-            cursor = charEnd
+        for (cursor in isolation.start until isolation.end) {
+            val partner = pairs?.get(cursor) ?: -1
+            val crosses = partner >= 0 && (partner < isolation.start || partner >= isolation.end)
+            if (!crosses &&
+                (isolation.direction == BidiDirection.RTL || text[cursor] !in HARD_FRAGMENT_SEPARATORS)
+            ) continue
+            split.addOppositeRun(text, isolation.direction, pieceStart, cursor, pairs)
+            pieceStart = cursor + 1
         }
-        val trimmed = trimNeutralBoundaries(text, pieceStart, isolation.end)
-        if (!trimmed.isEmpty()) {
-            val start = trimmed.first
-            val end = trimmed.last + 1
-            split += isolation.copy(
-                text = text.substring(start, end),
-                start = start,
-                end = end,
-                sourceRange = text.sourceRange(start, end),
+        split.addOppositeRun(text, isolation.direction, pieceStart, isolation.end, pairs)
+    }
+
+    val ordered = split.sortedWith(compareBy<IsolationSpan> { it.start }.thenBy { it.end }).toMutableList()
+    val wholeTerms = blockDirection == BidiDirection.RTL
+    if (wholeTerms) {
+        for ((index, isolation) in ordered.withIndex()) {
+            if (isolation.direction != BidiDirection.LTR) continue
+            ordered[index] = isolation.copy(
+                start = termStart(text, isolation.start, ordered.getOrNull(index - 1)?.end ?: 0),
+                end = termEnd(text, isolation.end, ordered.getOrNull(index + 1)?.start ?: text.length),
             )
         }
     }
 
-    val merged = mutableListOf<BidiIsolation>()
-    for (isolation in split.sortedWith(compareBy<BidiIsolation> { it.start }.thenBy { it.end })) {
-        val previous = merged.lastOrNull()
-        val gap = if (previous != null && previous.end <= isolation.start) {
-            text.substring(previous.end, isolation.start)
-        } else null
-        val orderedGap = gap != null && (gap.all(Char::isWhitespace) ||
-            (previous?.direction == BidiDirection.LTR && gap.trim(' ', '\t') == "+"))
-        if (previous != null && previous.direction == isolation.direction && orderedGap) {
-            val kind = if (previous.kind == isolation.kind) {
-                previous.kind
-            } else {
-                BidiIsolationKind.OPPOSITE_DIRECTION_RUN
-            }
-            merged[merged.lastIndex] = previous.copy(
-                text = text.substring(previous.start, isolation.end),
-                end = isolation.end,
-                sourceRange = text.sourceRange(previous.start, isolation.end),
-                kind = kind,
-            )
+    val phrases = mutableListOf<IsolationSpan>()
+    for (isolation in ordered) {
+        val previous = phrases.lastOrNull()
+        if (previous != null && previous.direction == isolation.direction && previous.end <= isolation.start &&
+            joinsPhrase(text, previous.end, isolation.start, previous.direction, wholeTerms)
+        ) {
+            phrases[phrases.lastIndex] = absorb(previous, isolation)
         } else {
-            merged += isolation
+            phrases += isolation
         }
     }
-    return merged.flatMap { isolation ->
-        val pieces = mutableListOf<BidiIsolation>()
+    val merged = if (pairs == null) phrases else joinPairedPhrases(text, phrases, pairs, wholeTerms)
+
+    val paragraphs = mutableListOf<IsolationSpan>()
+    for (isolation in merged) {
         var start = isolation.start
-        fun append(end: Int) {
-            if (start < end) pieces += isolation.copy(
-                text = text.substring(start, end), start = start, end = end,
-                sourceRange = text.sourceRange(start, end),
-            )
-        }
         for (index in isolation.start until isolation.end) {
-            if (text[index] in "\r\n\u0085\u001c\u001d\u001e\u2029") {
-                append(index)
-                start = index + 1
-            }
+            if (text[index] !in PARAGRAPH_BREAKS) continue
+            if (start < index) paragraphs += isolation.copy(start = start, end = index)
+            start = index + 1
         }
-        if (start == isolation.start) listOf(isolation) else {
-            append(isolation.end)
-            pieces
+        if (start < isolation.end) paragraphs += isolation.copy(start = start)
+    }
+    return paragraphs
+}
+
+/** Whitespace, and an operator between LTR terms, keep two isolates in one phrase. */
+private fun joinsPhrase(text: String, start: Int, end: Int, direction: BidiDirection, wholeTerms: Boolean): Boolean {
+    val gap = text.substring(start, end)
+    if (gap.all(Char::isWhitespace)) return true
+    if (direction != BidiDirection.LTR) return false
+    return if (wholeTerms) joinsTerms(text, start, end) else gap.trim(' ', '\t') == "+"
+}
+
+private fun absorb(previous: IsolationSpan, next: IsolationSpan): IsolationSpan = previous.copy(
+    end = next.end,
+    kind = if (previous.kind == next.kind) previous.kind else BidiIsolationKind.OPPOSITE_DIRECTION_RUN,
+)
+
+/**
+ * Joins a phrase to a bracketed or quoted neighbor of the same direction:
+ * `GPT-4 (Turbo)`. The pair moves inside, so both marks face the right way.
+ */
+private fun joinPairedPhrases(
+    text: String,
+    phrases: List<IsolationSpan>,
+    pairs: IntArray,
+    wholeTerms: Boolean,
+): List<IsolationSpan> {
+    fun enclosed(phrase: IsolationSpan): Boolean =
+        phrase.start > 0 && phrase.end < text.length && pairs[phrase.start - 1] == phrase.end
+    val merged = mutableListOf<IsolationSpan>()
+    for ((index, phrase) in phrases.withIndex()) {
+        merged += phrase
+        while (merged.size > 1) {
+            var next = merged[merged.lastIndex]
+            var previous = merged[merged.lastIndex - 1]
+            if (previous.direction != next.direction || previous.end > next.start) break
+            val closes = enclosed(previous)
+            val opens = enclosed(next)
+            var from = previous.end + (if (closes) 1 else 0)
+            val to = next.start - (if (opens) 1 else 0)
+            if (opens && text.getOrNull(from) == '.') from += 1
+            if (from > to || !joinsPhrase(text, from, to, previous.direction, wholeTerms)) break
+            if (closes) previous = previous.copy(start = previous.start - 1)
+            if (opens) {
+                next = next.copy(end = next.end + 1)
+                if (wholeTerms && next.direction == BidiDirection.LTR) {
+                    val limit = phrases.getOrNull(index + 1)?.start ?: text.length
+                    next = next.copy(end = termEnd(text, next.end, limit))
+                }
+            }
+            merged.removeAt(merged.lastIndex)
+            merged[merged.lastIndex] = absorb(previous, next)
         }
     }
+    return merged
+}
+
+private const val PARAGRAPH_BREAKS = "\r\n\u0085\u001c\u001d\u001e\u2029"
+
+/** Widens isolates to whole graphemes. Mirrors graphemeSafePlan in the web core. */
+private fun graphemeSafePlan(text: String, plan: List<IsolationSpan>): List<IsolationSpan> {
+    val result = mutableListOf<IsolationSpan>()
+    var conflictedEnd = -1
+    for (isolation in plan) {
+        var start = isolation.start
+        var end = isolation.end
+        while (start > 0) {
+            val before = Character.codePointBefore(text, start)
+            if (text[start - 1] in PARAGRAPH_BREAKS) break
+            if (!extendsGrapheme(Character.codePointAt(text, start)) && !prependsGrapheme(before)) break
+            start -= Character.charCount(before)
+        }
+        while (end < text.length) {
+            val codePoint = Character.codePointAt(text, end)
+            if (!extendsGrapheme(codePoint)) break
+            end += Character.charCount(codePoint)
+        }
+        if (start < conflictedEnd) {
+            conflictedEnd = maxOf(conflictedEnd, end)
+            continue
+        }
+        val previous = result.lastOrNull()
+        if (previous != null && start < previous.end && previous.direction != isolation.direction) {
+            // Never impose two directions on parts of one grapheme.
+            result.removeAt(result.lastIndex)
+            conflictedEnd = maxOf(previous.end, end)
+            continue
+        }
+        if (previous != null && previous.direction == isolation.direction && start <= previous.end) {
+            result[result.lastIndex] = previous.copy(end = maxOf(previous.end, end))
+        } else {
+            result += isolation.copy(start = start, end = end)
+        }
+    }
+    return result
 }
 
 fun planInlineIsolation(
@@ -211,24 +380,34 @@ fun planInlineIsolation(
 ): List<BidiIsolation> {
     require(blockDirection != BidiDirection.NEUTRAL)
     if (!needsBidiIntervention(text, options.copy(inheritedDirection = blockDirection))) return emptyList()
-    val technical = if (options.excludeTechnicalTokens) {
+    val recognized = if (options.excludeTechnicalTokens) {
         findTechnicalTokenRanges(text, options.technicalIdentifiers)
     } else {
         emptyList()
     }
+    return planInlineIsolation(text, blockDirection, recognized)
+}
+
+/** Plans a block whose technical tokens are already known. */
+internal fun planInlineIsolation(
+    text: String,
+    blockDirection: BidiDirection,
+    recognized: List<TechnicalTokenRange>,
+): List<BidiIsolation> {
+    require(blockDirection != BidiDirection.NEUTRAL)
+    val runs = segmentDirectionalRuns(text)
+    val pairs = pairedMarks(text)
+    val technical = if (blockDirection == BidiDirection.LTR) {
+        withoutEnclosedNumbers(text, recognized, runs)
+    } else {
+        recognized
+    }
     val isolations = technical.mapTo(mutableListOf()) { range ->
-        BidiIsolation(
-            text = range.text,
-            direction = BidiDirection.LTR,
-            start = range.start,
-            end = range.end,
-            sourceRange = text.sourceRange(range.start, range.end),
-            kind = range.kind.toIsolationKind(),
-        )
+        IsolationSpan(BidiDirection.LTR, range.start, range.end, range.kind.toIsolationKind())
     }
 
     var technicalIndex = 0
-    for (run in segmentDirectionalRuns(text)) {
+    for (run in runs) {
         if (run.direction == BidiDirection.NEUTRAL || run.direction == blockDirection) continue
         while (technicalIndex < technical.size && technical[technicalIndex].end <= run.start) {
             technicalIndex += 1
@@ -242,43 +421,14 @@ fun planInlineIsolation(
                 continue
             }
             if (range.start >= run.end) break
-            val partEnd = minOf(range.start, run.end)
-            if (cursor < partEnd) {
-                val trimmed = trimNeutralBoundaries(text, cursor, partEnd)
-                if (!trimmed.isEmpty()) {
-                    val start = trimmed.first
-                    val end = trimmed.last + 1
-                    isolations += BidiIsolation(
-                        text.substring(start, end),
-                        run.direction,
-                        start,
-                        end,
-                        text.sourceRange(start, end),
-                        BidiIsolationKind.OPPOSITE_DIRECTION_RUN,
-                    )
-                }
-            }
+            isolations.addOppositeRun(text, run.direction, cursor, minOf(range.start, run.end), pairs)
             cursor = maxOf(cursor, range.end)
             if (cursor >= run.end) break
             index += 1
         }
-        if (cursor < run.end) {
-            val trimmed = trimNeutralBoundaries(text, cursor, run.end)
-            if (!trimmed.isEmpty()) {
-                val start = trimmed.first
-                val end = trimmed.last + 1
-                isolations += BidiIsolation(
-                    text.substring(start, end),
-                    run.direction,
-                    start,
-                    end,
-                    text.sourceRange(start, end),
-                    BidiIsolationKind.OPPOSITE_DIRECTION_RUN,
-                )
-            }
-        }
+        isolations.addOppositeRun(text, run.direction, cursor, run.end, pairs)
     }
-    return normalizeIsolationPlan(text, isolations)
+    return materialize(text, graphemeSafePlan(text, normalizeIsolationPlan(text, isolations, blockDirection, pairs)))
 }
 
 fun isolateText(

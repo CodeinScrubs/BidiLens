@@ -1,4 +1,5 @@
 mod bidi_ranges;
+pub(crate) mod grammar_words;
 pub(crate) mod technical_commands;
 
 pub(crate) use bidi_ranges::{

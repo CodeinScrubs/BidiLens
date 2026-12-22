@@ -37,26 +37,31 @@ enum UnicodeClassifier {
         contains(GeneratedBidiRanges.combiningMarks, scalar)
     }
 
-    static func enumerate(_ text: String) -> [(scalar: UnicodeScalar, utf16: Int, codePoint: Int)] {
+    /// Scalars that stay in the grapheme of the character before them.
+    static func extendsGrapheme(_ scalar: UInt32) -> Bool {
+        scalar == 0x200c || scalar == 0x200d || (0x1f3fb...0x1f3ff).contains(scalar)
+            || isCombiningMark(scalar)
+    }
+
+    /// Arabic and Syriac number signs, which join the character after them.
+    static func prependsGrapheme(_ scalar: UInt32) -> Bool {
+        switch scalar {
+        case 0x0600...0x0605, 0x06dd, 0x070f, 0x0890, 0x0891, 0x08e2: return true
+        default: return false
+        }
+    }
+
+    typealias Item = (scalar: UnicodeScalar, utf16: Int, codePoint: Int)
+
+    static func enumerate(_ text: String) -> [Item] {
         var utf16 = 0
-        var result: [(UnicodeScalar, Int, Int)] = []
+        var result: [Item] = []
         result.reserveCapacity(text.unicodeScalars.count)
         for (codePoint, scalar) in text.unicodeScalars.enumerated() {
             result.append((scalar, utf16, codePoint))
             utf16 += scalar.value > 0xffff ? 2 : 1
         }
         return result
-    }
-
-    static func codePointOffset(_ text: String, utf16Offset: Int) -> Int {
-        var consumed = 0
-        var count = 0
-        for scalar in text.unicodeScalars {
-            if consumed >= utf16Offset { break }
-            consumed += scalar.value > 0xffff ? 2 : 1
-            count += 1
-        }
-        return count
     }
 
     static func substring(_ text: String, utf16Range: Range<Int>) -> String {

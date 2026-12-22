@@ -2,6 +2,8 @@
 namespace BidiLens;
 internal static class TechnicalCommands
 {
+    /// <summary>English function words that end an unquoted command.</summary>
+    internal const string ProsePattern = "I|a|an|the|to|of|and|or|but|is|are|was|were|be|been|it|its|this|that|these|those|you|your|we|our|they|their|he|she|his|her|before|after|when|while|with|without|from|for|in|into|on|at|by|as|so|then|than|if|because|which|who|what|how|why|where|can|could|should|will|would|must|may|might|does|did|has|have|had|not|A|An|The|To|Of|And|Or|But|Is|Are|Was|Were|Be|Been|It|Its|This|That|These|Those|You|Your|We|Our|They|Their|He|She|His|Her|Before|After|When|While|With|Without|From|For|In|Into|On|At|By|As|So|Then|Than|If|Because|Which|Who|What|How|Why|Where|Can|Could|Should|Will|Would|Must|May|Might|Does|Did|Has|Have|Had|Not";
     private static readonly Dictionary<string, HashSet<string>> Verbs = new(StringComparer.Ordinal)
     {
         ["npm"] = new("install i ci run test start build exec publish init update uninstall audit pack login".Split(' ', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal),

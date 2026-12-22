@@ -11,6 +11,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.codeinscrubs.bidilens.core.BidiDirection
+import io.github.codeinscrubs.bidilens.core.analyzeBidi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -23,6 +24,23 @@ class BidiViewsInstrumentedTest {
     fun testHostEnablesRtlWithoutLibraryManifestMutation() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertEquals(true, context.supportsBidiLensRtl())
+    }
+
+    /** Android's ICU regular expressions differ from the JVM's used by unit tests. */
+    @Test
+    fun analysisOnDeviceMatchesTheSharedParityCorpus() {
+        val lines = checkNotNull(javaClass.classLoader?.getResourceAsStream("native-parity.tsv"))
+            .bufferedReader().readLines()
+        assertEquals(1555, lines.size)
+        val failures = lines.mapNotNull { line ->
+            val (text, direction, ranges) = line.split('\t')
+            val analysis = analyzeBidi(text)
+            val actual = analysis.direction.name.lowercase() + "\t" + analysis.isolations.joinToString(",") {
+                "${it.start}-${it.end}:${it.direction.name.lowercase()}:${it.kind.name.replace("_", "").lowercase()}"
+            }
+            if (actual == "$direction\t$ranges") null else "$text: expected $direction $ranges, received $actual"
+        }
+        assertEquals(failures.joinToString("\n"), 0, failures.size)
     }
 
     @Test

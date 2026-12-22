@@ -24,7 +24,7 @@ results without treating them as current certification.
 
 | Surface | Distribution | What is still required |
 | --- | --- | --- |
-| JavaScript/web | npm `0.4.0`, ESM, Node ≥22.12 | Release the newer reviewed repairs, exercise the downstream renderer, complete accessibility and native-language review |
+| JavaScript/web | npm `0.5.0`, ESM, Node ≥22.12 | Release the newer reviewed repairs, exercise the downstream renderer, complete accessibility and native-language review |
 | Android Kotlin/Views/Compose | Maven Central `0.1.2` | Release newer source repairs, physical-device/OEM/IME/TalkBack tests and a downstream pilot |
 | Swift/UIKit/SwiftUI | Source package and Apple CI | Repair independent paragraph bases/restoration, validate the composition guard on Apple hosts/devices, VoiceOver validation and distribution decision |
 | .NET/WPF | Source projects and Windows CI | Broader ownership/inheritance/IME/accessibility validation, native cluster parity, NuGet release decision |
@@ -158,8 +158,9 @@ this unmerged branch pins patched 3.1.8. The alert was not dismissed, and a clea
 branch audit is not evidence that public `main` has received the fix.
 
 One reconstructed `Retrieval:` sentence has a Latin character majority despite
-declared Persian intent. Its fixture uses explicit `strategy: 'rtl'` on that
-paragraph; the default heuristic is not advertised as a perfect intent detector.
+declared Persian intent. Its fixture used explicit `strategy: 'rtl'` at that
+time. The default policy now selects RTL from its Persian grammar words, but the
+heuristic is not advertised as a perfect intent detector.
 Every mobile fixture preserves physical-left alignment and logical source.
 No new npm/Maven/native release or proprietary-app integration is established
 by these results.

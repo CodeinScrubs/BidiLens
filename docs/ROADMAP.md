@@ -32,7 +32,7 @@ implementation or adoption claim.
   and a protected human-approved release workflow. See the
   [`0.5.0` verification record](releases/npm-0.5.0.md) and earlier GitHub releases.
 - native Android Kotlin core, Views and Compose adapters, photographed-case
-  sample, generated source corpus (947 source cases; Maven `0.1.2`
+  sample, generated source corpus (948 source cases; Maven `0.1.2`
   evidence remains at 932), JVM/Robolectric tests, lint/AAR/APK gates,
   API 35 plus local API 36.1 UI tests, signed Maven Central `0.1.2`
   publication with combining-mark parity and host-state ownership fixes, and
@@ -45,13 +45,13 @@ implementation or adoption claim.
   differential fixtures supplement hand-authored native regressions;
 - Swift Package core, UIKit adapters, and a UIKit-backed SwiftUI `BidiText`
   renderer with generated Unicode 17 data, independent direction/alignment
-  policy, shared 947-case corpus tests, a runnable core example, macOS
+  policy, shared 948-case corpus tests, a runnable core example, macOS
   verification, and iOS Simulator adapter tests;
 - .NET 8 core and WPF adapters with generated Unicode 17 data, independent
-  direction/alignment policy, shared 947-case executable verification, a
+  direction/alignment policy, shared 948-case executable verification, a
   runnable WPF sample, package builds, and a Windows compiler gate;
 - native Rust core with generated Unicode 17 data, byte/UTF-16/code-point
-  ranges, shared 947-case direction conformance, declared isolation/security
+  ranges, shared 948-case direction conformance, declared isolation/security
   conformance, a runnable example, and Linux/macOS/Windows compiler gates.
 
 These are not yet registry releases or downstream production/accessibility

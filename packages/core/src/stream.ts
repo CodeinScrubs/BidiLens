@@ -1,7 +1,8 @@
 import { DEFAULT_TECHNICAL_IDENTIFIERS, countStrongCharacters, detectDirection } from './detect.js';
 import { classifyBidiStrongCharacter, classifyCharacter } from './classify.js';
 import { boundedNumberOption } from './options.js';
-import { isCommandArgument } from './commands.js';
+import { isCommandArgument, isCommandProse } from './commands.js';
+import { GrammarEvidence } from './grammar.js';
 import {
   DEFAULT_PARAGRAPH_SEPARATOR_SOURCE,
   isDefaultParagraphBoundaryCharacter
@@ -97,6 +98,7 @@ export class BidiStream {
   #completedParagraphs: StreamParagraph[] = [];
   #paragraphStarts = [0];
   #direction: Direction;
+  #grammar = new GrammarEvidence();
   #locked = false;
   #lastChanged = false;
   #finished = false;
@@ -201,6 +203,7 @@ export class BidiStream {
   #policyCommandArgumentIsFlag = false;
   #policyCommandArgumentHasTechnicalSyntax = false;
   #policyCommandArgumentPrefix = '';
+  #policyCommandProseLetters = 0;
   #policyCommandPreviousWasBackslash = false;
   #policyCommandTechnical = false;
   #policyCommandStarterLtr = 0;
@@ -337,6 +340,7 @@ export class BidiStream {
     this.#policyCorrectionLtr = 0;
     this.#policyCorrectionRtl = 0;
     this.#policyFirstStrong = 'neutral';
+    this.#grammar = new GrammarEvidence();
     this.#resetPolicyStructure();
     return initialText ? this.push(initialText) : this.snapshot();
   }
@@ -454,6 +458,8 @@ export class BidiStream {
       this.#refreshPolicyDirection();
       return;
     }
+    const grammarBefore = this.#grammar.settledRtl;
+    this.#grammar.push(character);
     this.#policyCharacterEscaped = this.#policyEscapeNext;
     this.#policyEscapeNext = character === '\\' && !this.#policyEscapeNext;
     if (this.#policyDollarRollback !== null) {
@@ -481,6 +487,11 @@ export class BidiStream {
       }
     }
     this.#processPolicyCharacter(character);
+    // A finished word can settle the sentence without changing the letter counts.
+    // Settle an open token first, so chunk boundaries cannot affect the outcome.
+    if (this.#grammar.settledRtl !== grammarBefore && !this.#reconcilePolicyToken()) {
+      this.#refreshPolicyDirection('neutral', false);
+    }
     this.#policyPreviousCharacter = character;
     // Schedule by source position, not by push() boundaries. This guarantees
     // identical live decisions for one large chunk and any subdivision of it.
@@ -539,6 +550,7 @@ export class BidiStream {
     this.#policyCorrectionLtr = 0;
     this.#policyCorrectionRtl = 0;
     this.#policyFirstStrong = 'neutral';
+    this.#grammar = new GrammarEvidence();
     this.#resetPolicyStructure();
   }
 
@@ -654,6 +666,7 @@ export class BidiStream {
     this.#policyCorrectionLtr = 0;
     this.#policyCorrectionRtl = 0;
     this.#policyFirstStrong = 'neutral';
+    this.#grammar = new GrammarEvidence();
     this.#resetPolicyStructure();
     let start = 0;
     let match: RegExpExecArray | null;
@@ -679,9 +692,10 @@ export class BidiStream {
 
     const reachedLengthCheckpoint = this.#currentText.length >= this.#nextAnalysisLength;
     const reachedStrongCheckpoint = this.#strongCharacters >= this.#nextStrongAnalysisCount;
-    const candidate = detectForStrategy(
+    // Letters decide first; settled sentence grammar is applied below.
+    let candidate = detectForStrategy(
       this.#currentText,
-      this.#strategy,
+      'majority',
       this.#fallback,
       this.#minimumStrongCharacters,
       this.#threshold,
@@ -714,7 +728,8 @@ export class BidiStream {
         : { excludeTechnicalTokens: this.#excludeTechnicalTokens }),
       technicalIdentifiers: this.#technicalIdentifiers
     });
-    const margin = Math.abs(counts.rtl - counts.ltr);
+    if (this.#hasRtlSentenceGrammar(counts.ltr, counts.rtl)) candidate = 'rtl';
+    const margin = this.#evidenceMargin(counts.ltr, counts.rtl);
     const sticky = this.#strategy === 'sticky-majority';
     const requiredCount = Math.max(this.#minimumStrongCharacters, sticky ? 1 : this.#lockAfter);
     const requiredMargin = sticky ? 1 : this.#lockMargin;
@@ -734,9 +749,10 @@ export class BidiStream {
 
   #reconcileExactLiveDirection(): void {
     if (this.#locked || this.#strategy === 'first-strong') return;
-    const candidate = detectForStrategy(
+    // Letters decide first; settled sentence grammar is applied below.
+    let candidate = detectForStrategy(
       this.#currentText,
-      this.#strategy,
+      'majority',
       this.#fallback,
       this.#minimumStrongCharacters,
       this.#threshold,
@@ -758,7 +774,8 @@ export class BidiStream {
       this.#direction = candidate;
       return;
     }
-    const margin = Math.abs(counts.rtl - counts.ltr);
+    if (this.#hasRtlSentenceGrammar(counts.ltr, counts.rtl)) candidate = 'rtl';
+    const margin = this.#evidenceMargin(counts.ltr, counts.rtl);
     const sticky = this.#strategy === 'sticky-majority';
     const enoughEvidence = counts.total >= (sticky ? 1 : this.#lockAfter)
       && margin >= (sticky ? 1 : this.#lockMargin);
@@ -773,6 +790,17 @@ export class BidiStream {
       this.#direction = this.#fallback;
       this.#adoptedDirection = false;
     }
+  }
+
+  #hasRtlSentenceGrammar(ltr: number, rtl: number): boolean {
+    return ltr > 0 && rtl > 0 && this.#excludeTechnicalTokens !== false
+      && this.#strategy !== 'majority' && this.#strategy !== 'first-strong'
+      && this.#grammar.settledRtl;
+  }
+
+  /** Sentence grammar settles a block whose letter counts are close. */
+  #evidenceMargin(ltr: number, rtl: number): number {
+    return this.#hasRtlSentenceGrammar(ltr, rtl) ? Number.POSITIVE_INFINITY : Math.abs(rtl - ltr);
   }
 
   #completePolicyToken(): { ltr: number; rtl: number; firstStrong: Direction } | null {
@@ -964,6 +992,7 @@ export class BidiStream {
     if (total > 0) {
       if (effectiveRtl > effectiveLtr && effectiveRtl / total >= this.#threshold) candidate = 'rtl';
       if (effectiveLtr > effectiveRtl && effectiveLtr / total >= this.#threshold) candidate = 'ltr';
+      if (this.#hasRtlSentenceGrammar(effectiveLtr, effectiveRtl)) candidate = 'rtl';
     }
     if (this.#strategy === 'first-strong' && this.#excludeTechnicalTokens === true) {
       const hasMinimumEvidence = total >= this.#minimumStrongCharacters;
@@ -977,7 +1006,7 @@ export class BidiStream {
       this.#direction = candidate;
       return;
     }
-    const margin = Math.abs(effectiveRtl - effectiveLtr);
+    const margin = this.#evidenceMargin(effectiveLtr, effectiveRtl);
     const sticky = this.#strategy === 'sticky-majority';
     const enoughEvidence = total >= (sticky ? 1 : this.#lockAfter)
       && margin >= (sticky ? 1 : this.#lockMargin);
@@ -1229,6 +1258,17 @@ export class BidiStream {
         return;
       }
       this.#policyCommandPreviousWasBackslash = false;
+      if (this.#policyCommandInUnquotedArgument
+        && !/[@./\\A-Za-z0-9_:=+-]/u.test(character)
+        && isCommandProse(this.#policyCommandArgumentPrefix)) {
+        // The batch policy ends the command before this word, whose letters are
+        // already counted as natural language. Resume plain text.
+        if (this.#policyFirstStrong === 'neutral') this.#policyFirstStrong = 'ltr';
+        this.#resetPolicyStructure();
+        this.#refreshPolicyDirection();
+        this.#processPolicyCharacter(character);
+        return;
+      }
       if (this.#policyCommandQuote !== null) {
         if (character === this.#policyCommandQuote) {
           this.#removePolicyStructureEvidence();
@@ -1249,6 +1289,7 @@ export class BidiStream {
         this.#policyCommandArgumentIsFlag = false;
         this.#policyCommandArgumentHasTechnicalSyntax = false;
         this.#policyCommandArgumentPrefix = '';
+        this.#policyCommandProseLetters = 0;
         return;
       }
       if (character === "'" || character === '"') {
@@ -1281,6 +1322,15 @@ export class BidiStream {
         this.#policyCommandInUnquotedArgument = true;
         if (this.#policyCommandArgumentPrefix.length < 12) {
           this.#policyCommandArgumentPrefix += character;
+        }
+        // `to` ends the command, `tools` does not: recount as the word grows.
+        const proseLetters = isCommandProse(this.#policyCommandArgumentPrefix)
+          ? this.#policyCommandArgumentPrefix.replace(/[^A-Za-z]/gu, '').length
+          : 0;
+        if (proseLetters !== this.#policyCommandProseLetters) {
+          this.#policyLtr += proseLetters - this.#policyCommandProseLetters;
+          this.#policyCommandProseLetters = proseLetters;
+          this.#refreshPolicyDirection();
         }
         if (/[:/@\\.]/u.test(character)) this.#policyCommandArgumentHasTechnicalSyntax = true;
         this.#policyCommandPreviousWasBackslash = character === '\\';
@@ -1784,6 +1834,7 @@ export class BidiStream {
     this.#policyCommandArgumentIsFlag = false;
     this.#policyCommandArgumentHasTechnicalSyntax = false;
     this.#policyCommandArgumentPrefix = '';
+    this.#policyCommandProseLetters = 0;
     this.#policyCommandPreviousWasBackslash = false;
     this.#policyCommandTechnical = false;
     this.#policyCommandStarterLtr = 0;

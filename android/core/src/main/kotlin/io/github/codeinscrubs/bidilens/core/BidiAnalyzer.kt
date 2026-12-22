@@ -59,7 +59,7 @@ private fun countStrongCharacters(
     return CountResult(StrongCharacterCounts(ltr, rtl), first, technical)
 }
 
-private fun directionFromCounts(result: CountResult, options: BidiOptions): BidiDirection {
+private fun directionFromCounts(text: String, result: CountResult, options: BidiOptions): BidiDirection {
     return when (options.strategy) {
         BidiDetectionStrategy.LTR -> BidiDirection.LTR
         BidiDetectionStrategy.RTL -> BidiDirection.RTL
@@ -77,6 +77,8 @@ private fun directionFromCounts(result: CountResult, options: BidiOptions): Bidi
             val counts = result.counts
             if (counts.total < options.minimumStrongCharacters) return options.fallback
             when {
+                options.excludeTechnicalTokens && counts.rtl > 0 && counts.ltr > 0 &&
+                    GrammarEvidence.hasRtlGrammar(text) -> BidiDirection.RTL
                 counts.rtl > counts.ltr &&
                     counts.rtl.toDouble() / counts.total >= options.majorityThreshold -> BidiDirection.RTL
                 counts.ltr > counts.rtl &&
@@ -95,13 +97,11 @@ private fun confidence(counts: StrongCharacterCounts, direction: BidiDirection):
 }
 
 private fun rawFirstStrong(text: String): BidiDirection {
-    var result = BidiDirection.NEUTRAL
     text.forEachCodePoint { codePoint, _, _ ->
-        if (result == BidiDirection.NEUTRAL) {
-            result = classifyBidiStrongCodePoint(codePoint)
-        }
+        val direction = classifyBidiStrongCodePoint(codePoint)
+        if (direction != BidiDirection.NEUTRAL) return direction
     }
-    return result
+    return BidiDirection.NEUTRAL
 }
 
 private fun resolvedDirection(direction: BidiDirection, options: BidiOptions): BidiDirection =
@@ -110,15 +110,15 @@ private fun resolvedDirection(direction: BidiDirection, options: BidiOptions): B
     else options.inheritedDirection
 
 fun detectDirection(text: String, options: BidiOptions = BidiOptions()): BidiDirection =
-    directionFromCounts(countStrongCharacters(text, options), options)
+    directionFromCounts(text, countStrongCharacters(text, options), options)
 
 private fun analyzeParagraph(
     text: String,
     start: Int,
     options: BidiOptions,
+    result: CountResult,
 ): BidiParagraphAnalysis {
-    val result = countStrongCharacters(text, options)
-    val direction = directionFromCounts(result, options)
+    val direction = directionFromCounts(text, result, options)
     return BidiParagraphAnalysis(
         text = text,
         utf16Start = start,
@@ -158,11 +158,17 @@ fun analyzeBidi(
         ),
         excludeTechnicalTokens = false,
     )
-    val direction = directionFromCounts(result, options)
+    val direction = directionFromCounts(text, result, options)
     val resolved = resolvedDirection(direction, options)
     val interventionRequired = needsBidiIntervention(text, options)
-    val paragraphs = splitParagraphs(text).map { (paragraph, start) ->
-        analyzeParagraph(paragraph, start, options)
+    // Token scanning dominates the cost, so every step below shares one scan. A
+    // single-paragraph message, the usual case, also shares it with the whole text.
+    val sources = splitParagraphs(text)
+    val paragraphCounts = sources.map { (paragraph, _) ->
+        if (sources.size == 1) result else countStrongCharacters(paragraph, options)
+    }
+    val paragraphs = sources.mapIndexed { index, (paragraph, start) ->
+        analyzeParagraph(paragraph, start, options, paragraphCounts[index])
     }
     return BidiAnalysis(
         text = text,
@@ -184,11 +190,14 @@ fun analyzeBidi(
                 codePointOffsets[index] = scalarIndex
                 codePointOffsets[index + Character.charCount(codePoint)] = scalarIndex + 1
             }
-            paragraphs.flatMap { paragraph ->
+            paragraphs.flatMapIndexed { index, paragraph ->
                 val start = paragraph.utf16Start
                 val scalarStart = codePointOffsets[start]
-                planInlineIsolation(paragraph.text, paragraph.resolvedDirection,
-                    options.copy(intervention = BidiIntervention.ALWAYS)).map { isolation ->
+                planInlineIsolation(
+                    paragraph.text,
+                    paragraph.resolvedDirection,
+                    if (options.excludeTechnicalTokens) paragraphCounts[index].technicalTokens else emptyList(),
+                ).map { isolation ->
                     isolation.copy(
                         start = isolation.start + start,
                         end = isolation.end + start,

@@ -223,6 +223,51 @@
     "nativeSpeakerReviewed": false
   },
   {
+    "id": "medical-review-splenic-phrase-intent",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "Splenic macrophages خون از spleen عبور میکند و macrophageها باکتریهای opsonized را میگیرند.",
+    "words": [
+      "Splenic",
+      "macrophages",
+      "خون",
+      "از",
+      "spleen",
+      "عبور",
+      "میکند",
+      "و",
+      "macrophageها",
+      "باکتریهای",
+      "opsonized",
+      "را",
+      "میگیرند",
+      "."
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
     "id": "en-hyphenated-compounds-001",
     "description": "Ordinary hyphenated English compounds remain LTR evidence in a mixed paragraph.",
     "text": "The well-known state-of-the-art open-source کتابخانه",
@@ -840,7 +885,7 @@
     "nativeSpeakerReviewed": false,
     "expectedIsolations": [
       {
-        "text": "abc",
+        "text": "123abc",
         "direction": "ltr",
         "kind": "opposite-direction-run"
       }
@@ -28032,11 +28077,7 @@
       "۲٫۱",
       "در",
       "تاریخ",
-      "۱۴۰۵",
-      "/",
-      "۰۴",
-      "/",
-      "۲۷",
+      "۱۴۰۵/۰۴/۲۷",
       "آماده",
       "شد",
       "."
@@ -28050,11 +28091,7 @@
       5,
       6,
       7,
-      8,
-      9,
-      10,
-      11,
-      12
+      8
     ],
     "tags": [
       "fa",
@@ -30333,11 +30370,7 @@
     "words": [
       "التاريخ",
       "هو",
-      "١٤",
-      "/",
-      "٥",
-      "/",
-      "٢٠٢٦",
+      "١٤/٥/٢٠٢٦",
       "."
     ],
     "expected": "rtl",
@@ -30345,11 +30378,7 @@
       1,
       2,
       3,
-      4,
-      5,
-      6,
-      7,
-      8
+      4
     ],
     "tags": [
       "ar",
@@ -30361,17 +30390,7 @@
     "nativeSpeakerReviewed": false,
     "expectedIsolations": [
       {
-        "text": "١٤",
-        "direction": "ltr",
-        "kind": "number"
-      },
-      {
-        "text": "٥",
-        "direction": "ltr",
-        "kind": "number"
-      },
-      {
-        "text": "٢٠٢٦",
+        "text": "١٤/٥/٢٠٢٦",
         "direction": "ltr",
         "kind": "number"
       }
@@ -31710,11 +31729,7 @@
       ":",
       "2026/04/25",
       "یا",
-      "۱۴۰۴",
-      "/",
-      "۰۴",
-      "/",
-      "۲۵"
+      "۱۴۰۴/۰۴/۲۵"
     ],
     "expected": "ltr",
     "expectedVisualOrderLeftToRight": [
@@ -31722,11 +31737,7 @@
       2,
       3,
       4,
-      5,
-      6,
-      7,
-      8,
-      9
+      5
     ],
     "tags": [
       "edge",
@@ -31747,17 +31758,7 @@
         "kind": "opposite-direction-run"
       },
       {
-        "text": "۱۴۰۴",
-        "direction": "ltr",
-        "kind": "number"
-      },
-      {
-        "text": "۰۴",
-        "direction": "ltr",
-        "kind": "number"
-      },
-      {
-        "text": "۲۵",
+        "text": "۱۴۰۴/۰۴/۲۵",
         "direction": "ltr",
         "kind": "number"
       }
@@ -31772,9 +31773,7 @@
       ":",
       "9:00am",
       "یا",
-      "٩",
-      ":",
-      "٠٠",
+      "٩:٠٠",
       "صباحاً"
     ],
     "expected": "rtl",
@@ -31784,9 +31783,7 @@
       3,
       4,
       5,
-      6,
-      7,
-      8
+      6
     ],
     "tags": [
       "edge",
@@ -31807,12 +31804,7 @@
         "kind": "number"
       },
       {
-        "text": "٩",
-        "direction": "ltr",
-        "kind": "number"
-      },
-      {
-        "text": "٠٠",
+        "text": "٩:٠٠",
         "direction": "ltr",
         "kind": "number"
       }
@@ -34048,11 +34040,7 @@
     "words": [
       "تاریخ",
       "امروز",
-      "۱۴۰۴",
-      "/",
-      "۰۴",
-      "/",
-      "۲۵",
+      "۱۴۰۴/۰۴/۲۵",
       "است",
       "."
     ],
@@ -34062,11 +34050,7 @@
       2,
       3,
       4,
-      5,
-      6,
-      7,
-      8,
-      9
+      5
     ],
     "tags": [
       "fa",
@@ -34078,17 +34062,7 @@
     "nativeSpeakerReviewed": false,
     "expectedIsolations": [
       {
-        "text": "۱۴۰۴",
-        "direction": "ltr",
-        "kind": "number"
-      },
-      {
-        "text": "۰۴",
-        "direction": "ltr",
-        "kind": "number"
-      },
-      {
-        "text": "۲۵",
+        "text": "۱۴۰۴/۰۴/۲۵",
         "direction": "ltr",
         "kind": "number"
       }

@@ -45,15 +45,15 @@ export const MEDICAL_REVIEW_CASES: readonly MobileStudyCase[] = [
   {
     id: 'splenic-phrase-intent',
     source: 'Splenic macrophages خون از spleen عبور میکند و macrophageها باکتریهای opsonized را میگیرند.',
-    // Longer Latin terms outnumber Persian strong characters. The host must
-    // supply known Persian intent instead of changing ordinary-English rules.
-    direction: 'rtl', options: { strategy: 'rtl' }, firstToken: 'Splenic macrophages',
+    // Longer Latin terms outnumber Persian strong characters; the Persian verbs
+    // and connecting words decide.
+    direction: 'rtl', firstToken: 'Splenic macrophages',
     isolations: ['Splenic macrophages', 'spleen', 'opsonized']
   },
   {
     id: 'diagnostic-cell-intent',
     source: 'chronic DAT− hemolysis، معمولاً no spherocytes، گاهی echinocytes',
-    direction: 'rtl', options: { strategy: 'rtl' }, firstToken: 'chronic DAT',
+    direction: 'rtl', options: { strategy: 'rtl' }, firstToken: 'chronic DAT− hemolysis',
     isolations: ['no spherocytes', 'echinocytes']
   }
 ];
@@ -88,9 +88,8 @@ export const MOBILE_STUDY_CASES: readonly MobileStudyCase[] = [
   {
     id: 'persian-intent',
     source: 'Retrieval: چرا polysaccharide capsule باعث می‌شود IgM + complement در دفاع مهم‌تر شوند؟',
-    // The default character majority is LTR. Known author intent is supplied
-    // explicitly; neither a screenshot nor a domain dictionary can infer it.
-    direction: 'rtl', firstToken: 'Retrieval', options: { strategy: 'rtl' },
+    // Most letters are Latin; the Persian verb and connecting words decide.
+    direction: 'rtl', firstToken: 'Retrieval',
     isolations: ['Retrieval', 'polysaccharide capsule', 'IgM + complement']
   },
   {
