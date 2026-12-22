@@ -82,7 +82,7 @@
     "fast-check": "^4.11.0",
     "globals": "^17.15.0",
     "jsdom": "^29.1.1",
-    "markdown-it": "^15.1.0",
+    "markdown-it": "^15.1.1",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
