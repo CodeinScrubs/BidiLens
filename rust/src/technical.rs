@@ -135,8 +135,20 @@ fn add_matches(
     validate: impl Fn(&str) -> bool,
 ) {
     let expression = built_in_regex(pattern);
-    for captures in expression.captures_iter(source) {
-        let Some(found) = captures.get(group) else {
+    let mut cursor = 0;
+    while let Some(captures) = expression.captures_at(source, cursor) {
+        // A pattern without lookahead consumes the character after its token.
+        // Resume at the token's end so that character can start the next match.
+        let whole = captures.get(0).expect("whole match");
+        let found = captures.get(group);
+        cursor = found
+            .map(|value| value.end())
+            .filter(|end| *end > cursor)
+            .unwrap_or(whole.end());
+        let Some(found) = found.filter(|value| !value.is_empty()) else {
+            if whole.is_empty() {
+                break;
+            }
             continue;
         };
         if !validate(found.as_str()) {
