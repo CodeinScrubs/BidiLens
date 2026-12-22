@@ -8,7 +8,7 @@ const planned = (text: string, direction: 'ltr' | 'rtl' = 'rtl'): string[] =>
 describe('whole visible terms', () => {
   it.each([
     '5mg', '3.5mg', '1,000mg', '10:30am', '37.5 °C', '±5%', '<5', 'C++', '.NET', '--flag', 'p<0.05', 'n = 30', 'x <= 5', '5-HT', '2,3-BPG',
-    'ATP→ADP', 'CO₂', 'f(x)²', 'foo()', 'GPT-4 (Turbo)', 'Smith et al. (2020)', '(API) gateway', 'the "API"', 'a (b (c))', '“API” gateway'
+    'ATP→ADP', 'ATP → ADP', 'glucose → ATP → ADP', 'A -> B', 'x => y', 'A ⇔ B', 'sepsis / meningitis / OPSI', 'Hb↓', '↑ATP', 'BPG↑ → O₂', 'CO₂', 'f(x)²', 'foo()', 'GPT-4 (Turbo)', 'Smith et al. (2020)', '(API) gateway', 'the "API"', 'a (b (c))', '“API” gateway'
   ])('keeps %s in one isolate', (term) => {
     expect(planned(`مقدار ${term} در خون است`)).toEqual([term]);
   });
@@ -26,7 +26,8 @@ describe('whole visible terms', () => {
     expect(planned('این API+سرور است')).toEqual(['API']);
     expect(planned('سال -API- است')).toEqual(['API']);
     expect(planned('این API. سلام')).toEqual(['API']);
-    expect(planned('دفاع IgM: complement، A → B')).toEqual(['IgM', 'complement', 'A', 'B']);
+    expect(planned('دفاع IgM: complement، API, React')).toEqual(['IgM', 'complement', 'API', 'React']);
+    expect(planned('این API → سرور است')).toEqual(['API']);
   });
 
   it('leaves an emoji outside a word whether or not it has a variation selector', () => {

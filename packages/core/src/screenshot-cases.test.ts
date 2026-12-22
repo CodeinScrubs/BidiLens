@@ -84,9 +84,11 @@ describe('October 2 mobile screenshot-inspired logical reconstructions', () => {
     }
   });
 
-  it('joins only horizontal additive LTR units, not punctuation or separate paragraphs', () => {
+  it('joins only horizontal LTR expressions, not punctuation or separate paragraphs', () => {
     expect(planInlineIsolation('دفاع IgM + complement مهم است.', 'rtl').map((range) => range.text)).toEqual(['IgM + complement']);
-    for (const separator of [': ', ', ', ' → ', '\n+ ', '\u2029+ ']) {
+    // A reversed arrow reverses the claim: `B → A` is not `A → B`.
+    expect(planInlineIsolation('دفاع IgM → complement مهم است.', 'rtl').map((range) => range.text)).toEqual(['IgM → complement']);
+    for (const separator of [': ', ', ', '\n+ ', '\u2029+ ']) {
       expect(planInlineIsolation(`دفاع IgM${separator}complement مهم است.`, 'rtl').some((range) => range.text.includes(separator))).toBe(false);
     }
     expect(planInlineIsolation('این IgM + complement متن English است.', 'rtl').some((range) => range.text.includes('متن'))).toBe(false);

@@ -31,7 +31,7 @@ class BidiViewsInstrumentedTest {
     fun analysisOnDeviceMatchesTheSharedParityCorpus() {
         val lines = checkNotNull(javaClass.classLoader?.getResourceAsStream("native-parity.tsv"))
             .bufferedReader().readLines()
-        assertEquals(2174, lines.size)
+        assertEquals(2186, lines.size)
         val failures = lines.mapNotNull { line ->
             val (text, direction, ranges) = line.split('\t')
             val analysis = analyzeBidi(text)

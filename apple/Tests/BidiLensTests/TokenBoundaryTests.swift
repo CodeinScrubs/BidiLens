@@ -19,7 +19,7 @@ final class TokenBoundaryTests: XCTestCase {
                 }
             }
         }
-        for separator in [": ", ", ", " → ", "\n+ ", "\u{2029}+ "] {
+        for separator in [": ", ", ", "\n+ ", "\u{2029}+ "] {
             XCTAssertFalse(BidiAnalyzer.analyze("دفاع IgM\(separator)complement مهم است.").isolations.contains { $0.text.contains(separator) })
         }
         XCTAssertEqual(BidiAnalyzer.analyze(#"Use \bTB\b + complement"#).isolations.count, 0)

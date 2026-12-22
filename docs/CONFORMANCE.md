@@ -45,7 +45,7 @@ is right for every sentence.
 ## Ports
 
 The TypeScript core is the reference. Kotlin, Rust, Swift and .NET each check
-948 direction fixtures and the 2,174 rows of
+948 direction fixtures and the 2,186 rows of
 [`native-parity.tsv`](../corpus/README.md#native-parity-table), which hold the
 direction and exact isolation ranges. CI fails when any port differs. The rows
 include every single-line official grapheme vector beside a word.

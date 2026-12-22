@@ -10,12 +10,13 @@ private const val MAXIMUM_DEPTH = 63
 
 private const val SYMBOLS =
     "-\u2010\u2011\u2013\u2212+=<>\u2264\u2265\u2260\u2248~\u00B1\u00D7\u00F7*^/\\\u00B0'\u2019\u2032\u2033%\u066A\u2030" +
-        "_.\u00B7#$\u20AC\u00A3@&\u00AE\u2122\u2190\u2192\u2194\u21D2"
-private const val SINGLE_OPERATORS = "+=<>\u2264\u2265\u2260\u2248~\u00B1\u00D7\u00F7*^\u2212&"
-private const val WORD_PREFIX = "#@$\u20AC\u00A3.\u00B0"
+        "_.\u00B7#$\u20AC\u00A3@&\u00AE\u2122\u2190\u2191\u2192\u2193\u2194\u21D2"
+private const val SINGLE_OPERATORS =
+    "+=<>\u2264\u2265\u2260\u2248~\u00B1\u00D7\u00F7*^\u2212&/\u2190\u2192\u2194\u21D0\u21D2\u21D4\u27F5\u27F6\u27F9"
+private const val WORD_PREFIX = "#@$\u20AC\u00A3.\u00B0\u2191\u2193"
 private const val NUMBER_PREFIX = "\u00B1~\u2248<>\u2264\u2265+\u2212-"
-private const val SUFFIX = "+\u2212\u00B0\u2032\u2033%\u066A\u2030#\u00AE\u2122$\u20AC\u00A3"
-private val DOUBLE_OPERATORS = setOf("==", "<=", ">=", "!=")
+private const val SUFFIX = "+\u2212\u00B0\u2032\u2033%\u066A\u2030#\u00AE\u2122$\u20AC\u00A3\u2191\u2193"
+private val DOUBLE_OPERATORS = setOf("==", "<=", ">=", "!=", "->", "<-", "=>")
 
 /**
  * Partner index of every bracket and quotation mark within a paragraph, or -1.

@@ -9,12 +9,12 @@ const MAXIMUM_DEPTH: usize = 63;
 pub(crate) const UNPAIRED: usize = usize::MAX;
 
 /// Symbols that hold one unspaced term together. Commas and colons do not.
-const SYMBOLS: &str = "-‐‑–−+=<>≤≥≠≈~±×÷*^/\\°'’′″%٪‰_.·#$€£@&®™←→↔⇒";
-const OPERATORS: &str = "+=<>≤≥≠≈~±×÷*^−&";
+const SYMBOLS: &str = "-‐‑–−+=<>≤≥≠≈~±×÷*^/\\°'’′″%٪‰_.·#$€£@&®™←↑→↓↔⇒";
+const OPERATORS: &str = "+=<>≤≥≠≈~±×÷*^−&/←→↔⇐⇒⇔⟵⟶⟹";
 /// Signs that may open a term before any word, and only before a number.
-const WORD_PREFIX: &str = "#@$€£.°";
+const WORD_PREFIX: &str = "#@$€£.°↑↓";
 const NUMBER_PREFIX: &str = "±~≈<>≤≥+−-";
-const SUFFIX: &str = "+−°′″%٪‰#®™$€£";
+const SUFFIX: &str = "+−°′″%٪‰#®™$€£↑↓";
 
 fn before(text: &str, index: usize) -> Option<char> {
     text[..index].chars().next_back()
@@ -214,7 +214,10 @@ pub(crate) fn joins_terms(text: &str, start: usize, end: usize) -> bool {
             return true;
         }
     }
-    if matches!(trimmed, "==" | "<=" | ">=" | "!=") {
+    if matches!(
+        trimmed,
+        "==" | "<=" | ">=" | "!=" | "->" | "<-" | "=>"
+    ) {
         return true;
     }
     if gap.is_empty() || trimmed.len() != gap.len() {

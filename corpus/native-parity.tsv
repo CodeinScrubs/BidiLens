@@ -60,7 +60,7 @@ authentication service ٹھیک ہے	rtl	0-22:ltr:oppositedirectionrun
 مقدار API+سرور در خون بیمار است	rtl	6-9:ltr:identifier
 مقدار API (نسخه v2) در خون بیمار است	rtl	6-9:ltr:identifier,16-18:ltr:identifier
 مقدار see "API سلام" در خون بیمار است	rtl	6-9:ltr:oppositedirectionrun,11-14:ltr:identifier
-مقدار A → B در خون بیمار است	rtl	6-7:ltr:identifier,10-11:ltr:oppositedirectionrun
+مقدار A → B در خون بیمار است	rtl	6-11:ltr:oppositedirectionrun
 مقدار IgM: complement در خون بیمار است	rtl	6-9:ltr:identifier,11-21:ltr:oppositedirectionrun
 مقدار error, v1.2 در خون بیمار است	rtl	6-11:ltr:oppositedirectionrun,13-17:ltr:version
 1.API چیست و چرا	rtl	0-1:ltr:number,2-5:ltr:identifier
@@ -79,6 +79,18 @@ Nizar Qabbani wrote قصائد من نزار	ltr	20-33:rtl:oppositedirectionrun
 Chapter 3: از تهران	ltr	8-9:ltr:number,11-19:rtl:oppositedirectionrun
 Hepatitis A کبد	ltr	12-15:rtl:oppositedirectionrun
 Watch the film در این at home	ltr	15-21:rtl:oppositedirectionrun
+مقدار ATP → ADP در خون است	rtl	6-15:ltr:identifier
+مسیر glucose → ATP → ADP است	rtl	5-24:ltr:oppositedirectionrun
+این API → سرور است	rtl	4-7:ltr:identifier
+تبدیل A -> B و x => y و A ⇔ B است	rtl	6-12:ltr:oppositedirectionrun,15-21:ltr:oppositedirectionrun,24-29:ltr:oppositedirectionrun
+علت sepsis / meningitis / OPSI است	rtl	4-30:ltr:oppositedirectionrun
+مقدار Hb↓ و ↑ATP و BPG↑ → O₂ است	rtl	6-9:ltr:oppositedirectionrun,12-16:ltr:identifier,19-28:ltr:oppositedirectionrun
+این API ↑ است	rtl	4-7:ltr:identifier
+این API↑سرور است	rtl	4-7:ltr:identifier
+از 5 → 10 است	rtl	3-9:ltr:number
+API ← React ⇐ Vue است	rtl	0-17:ltr:identifier
+این API --> React است	rtl	4-7:ltr:identifier,12-17:ltr:identifier
+این IgM/ IgG و CT /MRI است	rtl	4-12:ltr:identifier,15-22:ltr:oppositedirectionrun
 « +98 912 345 6789 .NET	neutral	
 fe80::1:2	neutral	
 فـــي @scope/pkg go و - snake_case well-known (the	rtl	6-19:ltr:oppositedirectionrun,24-50:ltr:oppositedirectionrun
@@ -1520,7 +1532,7 @@ cm²את	rtl	0-3:ltr:oppositedirectionrun
 )، ١٢٫٥ + کتاب‌خانه) npm install	rtl	3-7:ltr:number,21-32:ltr:command
 -5) v1.2: →, ../src/x.ts | DAT+ 2026-12-22T10:30Z؛ CN IX	neutral	0-2:ltr:number,4-8:ltr:version,13-24:ltr:path,27-49:ltr:oppositedirectionrun,51-56:ltr:identifier
 macrophageها ” — APÍ, 37.5°C 90°	rtl	0-10:ltr:oppositedirectionrun,17-21:ltr:oppositedirectionrun,23-33:ltr:oppositedirectionrun
-v1.2WARNING → theمرحبا	rtl	0-11:ltr:identifier,14-17:ltr:oppositedirectionrun
+v1.2WARNING → theمرحبا	rtl	0-17:ltr:oppositedirectionrun
 {x}, deployment () naïve؟ deployment$10 anemia	ltr	37-39:ltr:number
 foo()! ±5%) " git docker run https://x.test/a?b=1 + 999.1.1.1؟ react-markdown	ltr	8-10:ltr:number,18-24:ltr:identifier,29-61:ltr:oppositedirectionrun,63-77:ltr:identifier
 ميشود! IT، )	rtl	7-9:ltr:identifier
@@ -1553,10 +1565,10 @@ WARNING) -5، fe80::1:2 ה- 👩🏽‍💻 anemia — naïve	rtl	0-7:ltr:opposi
 x‍ — 2026-12-22T10:30Z a 10:30	ltr	
 ../src/x.tsund، C# “/``a`b``؛ APÍ - {x}	ltr	0-14:ltr:path,20-28:ltr:path,30-34:ltr:identifier
 is, ميشود	rtl	0-2:ltr:oppositedirectionrun
-یک کودک دارد: Hb 8.5، retic 12%، indirect bilirubin↑، haptoglobin↓، DAT−، splenomegaly، no spherocytes.	rtl	14-20:ltr:oppositedirectionrun,22-31:ltr:oppositedirectionrun,33-51:ltr:oppositedirectionrun,54-65:ltr:oppositedirectionrun,68-72:ltr:identifier,74-86:ltr:oppositedirectionrun,88-102:ltr:oppositedirectionrun
-bacteremia میتواند خیلی سریع بالا برود → sepsis / meningitis / OPSI	rtl	0-10:ltr:oppositedirectionrun,41-60:ltr:oppositedirectionrun,63-67:ltr:identifier
+یک کودک دارد: Hb 8.5، retic 12%، indirect bilirubin↑، haptoglobin↓، DAT−، splenomegaly، no spherocytes.	rtl	14-20:ltr:oppositedirectionrun,22-31:ltr:oppositedirectionrun,33-52:ltr:oppositedirectionrun,54-66:ltr:oppositedirectionrun,68-72:ltr:identifier,74-86:ltr:oppositedirectionrun,88-102:ltr:oppositedirectionrun
+bacteremia میتواند خیلی سریع بالا برود → sepsis / meningitis / OPSI	rtl	0-10:ltr:oppositedirectionrun,41-67:ltr:oppositedirectionrun
 🔴 Bottom line:	ltr	
-PK deficiency = anemia، ولی tissue oxygen delivery نسبتاً بهتر بهخاطر 2,3-BPG↑	rtl	0-22:ltr:oppositedirectionrun,28-50:ltr:oppositedirectionrun,70-77:ltr:oppositedirectionrun
+PK deficiency = anemia، ولی tissue oxygen delivery نسبتاً بهتر بهخاطر 2,3-BPG↑	rtl	0-22:ltr:oppositedirectionrun,28-50:ltr:oppositedirectionrun,70-78:ltr:oppositedirectionrun
 Capsule مثل یک روکش لیز و ضدچسب دور باکتری است.	rtl	0-7:ltr:oppositedirectionrun
 Unexplained chronic nonimmune hemolytic anemia	ltr	
 2,3-BPG پرتکننده O₂	rtl	0-7:ltr:oppositedirectionrun,17-19:ltr:oppositedirectionrun

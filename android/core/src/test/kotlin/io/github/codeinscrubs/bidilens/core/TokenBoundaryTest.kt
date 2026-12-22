@@ -22,7 +22,7 @@ class TokenBoundaryTest {
                 }
             }
         }
-        for (separator in listOf(": ", ", ", " → ", "\n+ ", "\u2029+ ")) {
+        for (separator in listOf(": ", ", ", "\n+ ", "\u2029+ ")) {
             assertEquals(false, planInlineIsolation("دفاع IgM${separator}complement مهم است.", BidiDirection.RTL).any { it.text.contains(separator) })
         }
         assertEquals(emptyList<BidiIsolation>(), planInlineIsolation("""Use \bTB\b + complement""", BidiDirection.LTR))

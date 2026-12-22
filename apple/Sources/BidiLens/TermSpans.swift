@@ -15,15 +15,18 @@ enum TermSpans {
     /// Symbols that hold one unspaced term together. Commas and colons do not.
     private static let symbols = scalars(
         "-\u{2010}\u{2011}\u{2013}\u{2212}+=<>\u{2264}\u{2265}\u{2260}\u{2248}~\u{B1}\u{D7}\u{F7}*^/\\\u{B0}'\u{2019}"
-            + "\u{2032}\u{2033}%\u{66A}\u{2030}_.\u{B7}#$\u{20AC}\u{A3}@&\u{AE}\u{2122}\u{2190}\u{2192}\u{2194}\u{21D2}"
+            + "\u{2032}\u{2033}%\u{66A}\u{2030}_.\u{B7}#$\u{20AC}\u{A3}@&\u{AE}\u{2122}\u{2190}\u{2191}\u{2192}\u{2193}\u{2194}\u{21D2}"
     )
     private static let singleOperators = scalars(
         "+=<>\u{2264}\u{2265}\u{2260}\u{2248}~\u{B1}\u{D7}\u{F7}*^\u{2212}&"
+            + "/\u{2190}\u{2192}\u{2194}\u{21D0}\u{21D2}\u{21D4}\u{27F5}\u{27F6}\u{27F9}"
     )
     /// Signs that may open a term before any word, and only before a number.
-    private static let wordPrefix = scalars("#@$\u{20AC}\u{A3}.\u{B0}")
+    private static let wordPrefix = scalars("#@$\u{20AC}\u{A3}.\u{B0}\u{2191}\u{2193}")
     private static let numberPrefix = scalars("\u{B1}~\u{2248}<>\u{2264}\u{2265}+\u{2212}-")
-    private static let suffix = scalars("+\u{2212}\u{B0}\u{2032}\u{2033}%\u{66A}\u{2030}#\u{AE}\u{2122}$\u{20AC}\u{A3}")
+    private static let suffix = scalars(
+        "+\u{2212}\u{B0}\u{2032}\u{2033}%\u{66A}\u{2030}#\u{AE}\u{2122}$\u{20AC}\u{A3}\u{2191}\u{2193}"
+    )
 
     /// Partner index of every bracket and quotation mark within a paragraph,
     /// or -1. Returns nil when the text has no pair.
@@ -89,9 +92,9 @@ enum TermSpans {
         while first < last, isBlank(items[first].scalar) { first += 1 }
         while last > first, isBlank(items[last - 1].scalar) { last -= 1 }
         if last - first == 1, singleOperators.contains(items[first].scalar) { return true }
-        if last - first == 2, items[last - 1].scalar == "=" {
-            switch items[first].scalar {
-            case "=", "<", ">", "!": return true
+        if last - first == 2 {
+            switch (items[first].scalar, items[last - 1].scalar) {
+            case ("=", "="), ("<", "="), (">", "="), ("!", "="), ("-", ">"), ("<", "-"), ("=", ">"): return true
             default: break
             }
         }

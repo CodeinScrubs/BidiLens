@@ -5,7 +5,7 @@ import { planInlineIsolation } from '../../packages/core/src/index.js';
 // its letters displayed `5mg` as `mg5`, which is worse than no isolation.
 const TERMS = [
   '5mg', '3.5mg', '1,000mg', '5x6', '3D', '37.5°C', '37.5 °C', '90°', '±5%', '~50%', '18+', 'DAT+', 'C++', 'C#', '.NET', '@user', '#1',
-  '--flag', 'p<0.05', 'p < 0.05', 'n = 30', '1.5 ± 0.2', '10^9/L', '5-HT', '2,3-BPG', '3.5-inch', '5′-UTR', 'ATP→ADP', 'cm²', 'CO₂',
+  '--flag', 'p<0.05', 'p < 0.05', 'n = 30', '1.5 ± 0.2', '10^9/L', '5-HT', '2,3-BPG', '3.5-inch', '5′-UTR', 'ATP→ADP', 'ATP → ADP', 'glucose → ATP → ADP', 'A -> B', 'sepsis / meningitis / OPSI', 'Hb↓', '↑ATP', 'BPG↑ → O₂', 'cm²', 'CO₂',
   'S&P 500', 'AT&T', 'f(x)', 'foo()', 'array[i]', 'f(x) = 2x + 1', 'Vitamin D (cholecalciferol)', 'GPT-4 (Turbo)', 'HbA1c (6.5%)',
   'Smith et al. (2020)', '(API) gateway', 'the "API"', 'use (API v1.2)', 'a (b (c))'
 ];

@@ -97,7 +97,7 @@ fn boundary_queries_and_additive_phrases_remain_whole() {
             .collect::<Vec<_>>(),
         vec!["IgM + complement"]
     );
-    for separator in [": ", ", ", " → ", "\n+ ", "\u{2029}+ "] {
+    for separator in [": ", ", ", "\n+ ", "\u{2029}+ "] {
         let source = format!("دفاع IgM{separator}complement مهم است.");
         assert!(
             !plan_inline_isolation(&source, Direction::Rtl, &options)
@@ -475,7 +475,7 @@ fn native_parity_contract() {
     let rows: Vec<_> = include_str!("../../corpus/native-parity.tsv")
         .lines()
         .collect();
-    assert_eq!(rows.len(), 2174, "parity corpus size changed");
+    assert_eq!(rows.len(), 2186, "parity corpus size changed");
     let failures: Vec<_> = rows
         .into_iter()
         .filter_map(|row| {

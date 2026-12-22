@@ -250,8 +250,8 @@ function normalizeIsolationPlan(
   }
   const joins = (start: number, end: number, direction: Direction): boolean =>
     /^\s*$/u.test(text.slice(start, end))
-    // Keep a compact additive LTR expression (`IgM + complement`) in source
-    // order. Commas, colons, spaced arrows and RTL phrases remain boundaries.
+    // Keep one LTR expression (`IgM + complement`, `ATP → ADP`) in source
+    // order. Commas, colons and RTL phrases remain boundaries.
     || (direction === 'ltr' && (wholeTerms
       ? joinsTerms(text, start, end)
       : /^[ \t]*\+[ \t]*$/u.test(text.slice(start, end))));

@@ -46,7 +46,20 @@ const authored: readonly Authored[] = [
   ['ltr', 'Nizar Qabbani wrote قصائد من نزار'],
   ['ltr', 'Chapter 3: از تهران'],
   ['ltr', 'Hepatitis A کبد'],
-  ['ltr', 'Watch the film در این at home']
+  ['ltr', 'Watch the film در این at home'],
+  // Spaced arrows and slashes keep one expression in order; attached arrows stay.
+  ['rtl', 'مقدار ATP → ADP در خون است'],
+  ['rtl', 'مسیر glucose → ATP → ADP است'],
+  ['rtl', 'این API → سرور است'],
+  ['rtl', 'تبدیل A -> B و x => y و A ⇔ B است'],
+  ['rtl', 'علت sepsis / meningitis / OPSI است'],
+  ['rtl', 'مقدار Hb↓ و ↑ATP و BPG↑ → O₂ است'],
+  ['rtl', 'این API ↑ است'],
+  ['rtl', 'این API↑سرور است'],
+  ['rtl', 'از 5 → 10 است'],
+  ['rtl', 'API ← React ⇐ Vue است'],
+  ['rtl', 'این API --> React است'],
+  ['rtl', 'این IgM/ IgG و CT /MRI است']
 ];
 
 const words = [

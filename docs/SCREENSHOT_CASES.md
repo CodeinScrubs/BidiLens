@@ -74,8 +74,9 @@ in the local gallery inbox. Public browser fixtures use only the reconstructions
 - `IgG / IgM + C3b → phagocytosis ↑` and `PEP + ADP → Pyruvate + ATP` retain
   their own LTR blocks; arrow code points are not reversed or substituted.
 - `IgM + complement` is one additive LTR unit, not two independently reordered
-  RTL atoms. Only one plus with horizontal spaces bridges adjacent LTR spans;
-  commas, colons, arrows, RTL prose and paragraph boundaries are not bridged.
+  RTL atoms. A plus, another operator, a slash or an arrow with horizontal spaces
+  bridges adjacent LTR spans. Commas, colons, RTL prose and paragraph boundaries
+  are not bridged.
 - Complete bare ASCII boundary-query literals `\bTB\b` and `[[:<:]]TB[[:>:]]`
   are protected as code units by all five core implementations. Incomplete,
   embedded or escaped candidates are not classified as complete code literals.
