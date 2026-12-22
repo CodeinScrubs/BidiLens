@@ -4734,6 +4734,111 @@ function graphemeRangeExpander(text) {
   };
 }
 
+// packages/core/src/terms.ts
+var PAIRS = { ")": "(", "]": "[", "}": "{", "\u201D": "\u201C" };
+var OPENERS = "([{\u201C";
+var PARAGRAPH_BREAKS = "\r\n\x85\u2029";
+var MAXIMUM_DEPTH = 63;
+function pairedMarks(text) {
+  let partner = null;
+  const link = (open2, close) => {
+    partner ??= new Int32Array(text.length).fill(-1);
+    partner[open2] = close;
+    partner[close] = open2;
+  };
+  let stack = [];
+  let quote = -1;
+  for (let index = 0; index < text.length; index += 1) {
+    const mark = text[index];
+    if (PARAGRAPH_BREAKS.includes(mark)) {
+      stack = [];
+      quote = -1;
+    } else if (mark === '"') {
+      if (quote >= 0) link(quote, index);
+      quote = quote >= 0 ? -1 : index;
+    } else if (OPENERS.includes(mark)) {
+      if (stack.length < MAXIMUM_DEPTH) stack.push(index);
+    } else if (PAIRS[mark]) {
+      let depth = stack.length - 1;
+      while (depth >= 0 && text[stack[depth]] !== PAIRS[mark]) depth -= 1;
+      if (depth < 0) continue;
+      link(stack[depth], index);
+      stack.length = depth;
+    }
+  }
+  return partner;
+}
+var RTL_DIGIT = /[\u0660-\u0669\u06F0-\u06F9]/u;
+var DIGIT = /[0-9\u0660-\u0669\u06F0-\u06F9\u00B2\u00B3\u00B9\u00BC-\u00BE\u2070-\u209C\u2150-\u215F]/u;
+var SYMBOLS = "-\u2010\u2011\u2013\u2212+=<>\u2264\u2265\u2260\u2248~\xB1\xD7\xF7*^/\\\xB0'\u2019\u2032\u2033%\u066A\u2030_.\xB7#$\u20AC\xA3@&\xAE\u2122\u2190\u2192\u2194\u21D2";
+var OPERATORS = /* @__PURE__ */ new Set(["+", "=", "<", ">", "\u2264", "\u2265", "\u2260", "\u2248", "~", "\xB1", "\xD7", "\xF7", "*", "^", "\u2212", "&", "==", "<=", ">=", "!="]);
+var WORD_PREFIX = "#@$\u20AC\xA3.\xB0";
+var NUMBER_PREFIX = "\xB1~\u2248<>\u2264\u2265+\u2212-";
+var SUFFIX2 = "+\u2212\xB0\u2032\u2033%\u066A\u2030#\xAE\u2122$\u20AC\xA3";
+var isDigit = (character) => character !== void 0 && DIGIT.test(character);
+var isTight = (text, index) => {
+  const character = text[index];
+  return SYMBOLS.includes(character) || DIGIT.test(character) || ",:\u066B\u066C".includes(character) && isDigit(text[index - 1]) && isDigit(text[index + 1]);
+};
+function letterBefore(text, index) {
+  if (index <= 0) return false;
+  const low = text.charCodeAt(index - 1);
+  const start = index > 1 && low >= 56320 && low <= 57343 ? index - 2 : index - 1;
+  return classifyCharacter(String.fromCodePoint(text.codePointAt(start))) !== "neutral";
+}
+function letterAt(text, index) {
+  return index < text.length && classifyCharacter(String.fromCodePoint(text.codePointAt(index))) !== "neutral";
+}
+function endsListMarker(text, mark) {
+  const digit = text[mark] === "." ? DIGIT : text[mark] === "-" ? RTL_DIGIT : null;
+  let index = mark;
+  while (digit && index > 0 && mark - index < 3 && digit.test(text[index - 1])) index -= 1;
+  if (index === mark) return false;
+  for (let blanks = 0; index > 0 && blanks < 3 && /[ \t]/u.test(text[index - 1]); blanks += 1) index -= 1;
+  return index === 0 || PARAGRAPH_BREAKS.includes(text[index - 1]);
+}
+function opensTerm(text, index) {
+  const mark = text[index];
+  const next = text[index + 1];
+  if (WORD_PREFIX.includes(mark)) return isDigit(next) || letterAt(text, index + 1);
+  if (!NUMBER_PREFIX.includes(mark) || next === void 0) return false;
+  return isDigit(next) || next === "=" || NUMBER_PREFIX.includes(next) && (next === mark || isDigit(text[index + 2]));
+}
+function termStart(text, start, limit) {
+  let first = start;
+  while (first > limit && isTight(text, first - 1)) first -= 1;
+  if (first === start || first === limit && limit > 0) return start;
+  if (!letterBefore(text, first) && opensTerm(text, first)) return first;
+  while (first < start && !isDigit(text[first])) first += 1;
+  if (first === start) return start;
+  let digits = first;
+  while (digits < start && isDigit(text[digits])) digits += 1;
+  if (digits === start - 1 && endsListMarker(text, digits)) return start;
+  return first;
+}
+function termEnd(text, end, limit) {
+  let last = end;
+  while (last < limit && isTight(text, last)) last += 1;
+  if (last === end || last === limit && limit < text.length) return end;
+  while (last > end) {
+    const mark = text[last - 1];
+    if (isDigit(mark) || SUFFIX2.includes(mark) && !letterAt(text, last)) return last;
+    last -= 1;
+  }
+  return end;
+}
+function joinsTerms(text, start, end) {
+  let first = start;
+  let last = end;
+  while (first < last && /[ \t]/u.test(text[first])) first += 1;
+  while (last > first && /[ \t]/u.test(text[last - 1])) last -= 1;
+  if (last - first <= 2 && OPERATORS.has(text.slice(first, last))) return true;
+  if (first !== start || last !== end || start === end) return false;
+  if (end - start === 1 && endsListMarker(text, start)) return false;
+  for (let index = start; index < end; index += 1) if (!isTight(text, index)) return false;
+  return true;
+}
+
 // packages/core/src/segments.ts
 function attachSourceRanges(text, isolations) {
   const codePointAtUtf16 = new Uint32Array(text.length + 1);
@@ -4792,14 +4897,26 @@ function mergeAdjacent(runs) {
   }
   return merged;
 }
-function trimNeutralBoundaries(text, start, end) {
+function trimNeutralBoundaries(text, from, to, pairs) {
+  let start = from;
+  let end = to;
+  for (; ; ) {
+    ({ start, end } = trimOnce(text, start, end, pairs));
+    if (!pairs || end - start < 2 || pairs[start] !== end - 1) return { start, end };
+    start += 1;
+    end -= 1;
+  }
+}
+function trimOnce(text, start, end, pairs) {
   while (start < end) {
+    if (pairs && pairs[start] > start && pairs[start] < end) break;
     const character = String.fromCodePoint(text.codePointAt(start));
     const codePoint = character?.codePointAt(0);
     if (!character || classifyCharacter(character) !== "neutral" || codePoint !== void 0 && containsCodePoint(COMBINING_MARK_RANGES, codePoint)) break;
     start += character.length;
   }
   while (end > start) {
+    if (pairs && pairs[end - 1] >= start && pairs[end - 1] < end) break;
     const last = text.charCodeAt(end - 1);
     const before = text.charCodeAt(end - 2);
     const width = last >= 56320 && last <= 57343 && before >= 55296 && before <= 56319 ? 2 : 1;
@@ -4839,53 +4956,77 @@ var PARAGRAPH_SEPARATOR = new RegExp(
   `[\\r\\n\\u0085${String.fromCodePoint(28)}-${String.fromCodePoint(30)}\\u2029]`,
   "gu"
 );
-function normalizeIsolationPlan(text, isolations) {
+function joinPairedPhrases(text, phrases, pairs, joins, absorb, wholeTerms) {
+  const merged = [];
+  const enclosed = (phrase) => phrase.start > 0 && phrase.end < text.length && pairs[phrase.start - 1] === phrase.end;
+  for (const [index, phrase] of phrases.entries()) {
+    merged.push(phrase);
+    while (merged.length > 1) {
+      const next = merged.at(-1);
+      const previous = merged.at(-2);
+      if (previous.direction !== next.direction || previous.end > next.start) break;
+      const closes = enclosed(previous);
+      const opens = enclosed(next);
+      let from = previous.end + (closes ? 1 : 0);
+      const to = next.start - (opens ? 1 : 0);
+      if (opens && text[from] === ".") from += 1;
+      if (from > to || !joins(from, to, previous.direction)) break;
+      if (closes) previous.start -= 1;
+      if (opens) {
+        next.end += 1;
+        if (wholeTerms && next.direction === "ltr") {
+          next.end = termEnd(text, next.end, phrases[index + 1]?.start ?? text.length);
+        }
+      }
+      absorb(previous, next);
+      merged.pop();
+    }
+  }
+  return merged;
+}
+function normalizeIsolationPlan(text, isolations, blockDirection, pairs) {
   const split = [];
   for (const isolation of isolations) {
-    if (isolation.kind !== "opposite-direction-run" || isolation.direction === "rtl") {
+    if (isolation.kind !== "opposite-direction-run") {
       split.push(isolation);
       continue;
     }
+    const append = (from, to) => {
+      const { start, end } = trimNeutralBoundaries(text, from, to, pairs);
+      if (start < end) split.push({ ...isolation, text: "", start, end });
+    };
     let pieceStart = isolation.start;
-    let cursor = isolation.start;
-    for (const character of text.slice(isolation.start, isolation.end)) {
-      const index = cursor;
-      cursor += character.length;
-      if (HARD_FRAGMENT_SEPARATOR.test(character)) {
-        const trimmed2 = trimNeutralBoundaries(text, pieceStart, index);
-        if (trimmed2.start < trimmed2.end) {
-          split.push({
-            ...isolation,
-            text: text.slice(trimmed2.start, trimmed2.end),
-            start: trimmed2.start,
-            end: trimmed2.end
-          });
-        }
-        pieceStart = cursor;
-      }
+    for (let index = isolation.start; index < isolation.end; index += 1) {
+      const partner = pairs ? pairs[index] : -1;
+      const crosses = partner >= 0 && (partner < isolation.start || partner >= isolation.end);
+      if (!crosses && (isolation.direction === "rtl" || !HARD_FRAGMENT_SEPARATOR.test(text[index]))) continue;
+      append(pieceStart, index);
+      pieceStart = index + 1;
     }
-    const trimmed = trimNeutralBoundaries(text, pieceStart, isolation.end);
-    if (trimmed.start < trimmed.end) {
-      split.push({
-        ...isolation,
-        text: text.slice(trimmed.start, trimmed.end),
-        start: trimmed.start,
-        end: trimmed.end
-      });
-    }
+    append(pieceStart, isolation.end);
   }
   const ordered = split.sort((a, b) => a.start - b.start || a.end - b.end);
-  const merged = [];
-  for (const isolation of ordered) {
-    const previous = merged.at(-1);
-    if (previous && previous.direction === isolation.direction && previous.end <= isolation.start && (/^\s*$/u.test(text.slice(previous.end, isolation.start)) || previous.direction === "ltr" && /^[ \t]*\+[ \t]*$/u.test(text.slice(previous.end, isolation.start)))) {
-      previous.end = isolation.end;
-      previous.text = text.slice(previous.start, previous.end);
-      if (previous.kind !== isolation.kind) previous.kind = "opposite-direction-run";
-    } else {
-      merged.push({ ...isolation });
+  const wholeTerms = blockDirection === "rtl";
+  if (wholeTerms) {
+    for (const [index, isolation] of ordered.entries()) {
+      if (isolation.direction !== "ltr") continue;
+      isolation.start = termStart(text, isolation.start, ordered[index - 1]?.end ?? 0);
+      isolation.end = termEnd(text, isolation.end, ordered[index + 1]?.start ?? text.length);
     }
   }
+  const joins = (start, end, direction) => /^\s*$/u.test(text.slice(start, end)) || direction === "ltr" && (wholeTerms ? joinsTerms(text, start, end) : /^[ \t]*\+[ \t]*$/u.test(text.slice(start, end)));
+  const absorb = (previous, next) => {
+    previous.end = next.end;
+    if (previous.kind !== next.kind) previous.kind = "opposite-direction-run";
+  };
+  const phrases = [];
+  for (const isolation of ordered) {
+    const previous = phrases.at(-1);
+    if (previous && previous.direction === isolation.direction && previous.end <= isolation.start && joins(previous.end, isolation.start, previous.direction)) absorb(previous, isolation);
+    else phrases.push({ ...isolation });
+  }
+  const merged = pairs ? joinPairedPhrases(text, phrases, pairs, joins, absorb, wholeTerms) : phrases;
+  for (const isolation of merged) isolation.text = text.slice(isolation.start, isolation.end);
   return merged.flatMap((isolation) => {
     const pieces = [];
     let start = isolation.start;
@@ -4963,6 +5104,7 @@ function planInlineIsolation(text, blockDirection, options = {}) {
   const runs = options.isolateOppositeRuns === false ? [] : segmentDirectionalRuns(text);
   const recognized = options.excludeTechnicalTokens === false ? [] : findTechnicalTokenRanges(text, options.technicalIdentifiers);
   const technical = blockDirection === "ltr" ? withoutEnclosedNumbers(recognized, runs) : recognized;
+  const pairs = pairedMarks(text);
   const isolations = technical.map((range) => ({
     text: range.text,
     direction: "ltr",
@@ -4971,7 +5113,7 @@ function planInlineIsolation(text, blockDirection, options = {}) {
     kind: range.kind
   }));
   if (options.isolateOppositeRuns === false) {
-    return attachSourceRanges(text, graphemeSafePlan(text, normalizeIsolationPlan(text, isolations)));
+    return attachSourceRanges(text, graphemeSafePlan(text, normalizeIsolationPlan(text, isolations, blockDirection, pairs)));
   }
   let technicalIndex = 0;
   for (const run of runs) {
@@ -4986,7 +5128,7 @@ function planInlineIsolation(text, blockDirection, options = {}) {
       if (range.start >= run.end) break;
       const partEnd = Math.min(range.start, run.end);
       if (cursor < partEnd) {
-        const trimmed = trimNeutralBoundaries(text, cursor, partEnd);
+        const trimmed = trimNeutralBoundaries(text, cursor, partEnd, pairs);
         if (trimmed.start < trimmed.end) isolations.push({
           text: text.slice(trimmed.start, trimmed.end),
           direction: run.direction,
@@ -4999,7 +5141,7 @@ function planInlineIsolation(text, blockDirection, options = {}) {
       if (cursor >= run.end) break;
     }
     if (cursor < run.end) {
-      const trimmed = trimNeutralBoundaries(text, cursor, run.end);
+      const trimmed = trimNeutralBoundaries(text, cursor, run.end, pairs);
       if (trimmed.start < trimmed.end) isolations.push({
         text: text.slice(trimmed.start, trimmed.end),
         direction: run.direction,
@@ -5009,7 +5151,7 @@ function planInlineIsolation(text, blockDirection, options = {}) {
       });
     }
   }
-  return attachSourceRanges(text, graphemeSafePlan(text, normalizeIsolationPlan(text, isolations)));
+  return attachSourceRanges(text, graphemeSafePlan(text, normalizeIsolationPlan(text, isolations, blockDirection, pairs)));
 }
 
 // packages/html/src/index.ts

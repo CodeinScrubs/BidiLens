@@ -4,7 +4,7 @@
 
 The 932-case counts, version matrices and milestone results below describe
 the September snapshot. The December [release evidence](releases/npm-0.5.0.md)
-covers 947 direction cases. The [corpus guide](../corpus/README.md) separates
+covers 948 direction cases. The [corpus guide](../corpus/README.md) separates
 logical assertions from browser measurements. For newer source-only behavior,
 see the [Markdown guide](../packages/markdown/README.md#host-direction-in-this-checkout).
 
@@ -35,7 +35,7 @@ Status vocabulary:
 | Every public package has implementation, ≥25 package-local assertions, README/install, and example | Complete and executable | `pnpm run packages:depth` enforces this for all 12 packages; packed examples are also exercised by `pnpm run release:check` |
 | Full source lives in Git; annotated milestone tag after every gate | Partial | Reviewed source is committed to the canonical public Git repository, but only historical tags `m0` and `m1` exist. Missing history is not retroactively fabricated |
 | No fabricated badges, counts, adoption, or publication | Complete for the current tree | Publication is tied to registry/release evidence; the [outreach log](OUTREACH_LOG.md) distinguishes submitted proposals from the verified Streamdown native-patch merge. Neither is presented as an audit, pilot, BidiLens dependency adoption, or company endorsement |
-| ≥300 corpus fixtures | Complete as a technical corpus; external review incomplete | 947 schema-valid entries in the candidate, including six curated screenshot-inspired cases; zero are marked native-speaker-reviewed |
+| ≥300 corpus fixtures | Complete as a technical corpus; external review incomplete | 948 schema-valid entries in the candidate, including six curated screenshot-inspired cases; zero are marked native-speaker-reviewed |
 | Automated wrong-versus-correct visual proof | Complete and tested | `tests/visual/flagship.spec.ts` and committed Windows/Arial baselines; Chromium, Firefox, and WebKit gate |
 
 ## Mission and platform scope

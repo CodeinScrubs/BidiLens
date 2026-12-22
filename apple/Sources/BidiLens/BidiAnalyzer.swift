@@ -413,6 +413,7 @@ public enum BidiAnalyzer {
     ) -> [BidiIsolation] {
         let source = ScalarSource(text)
         let runs = segmentDirectionalRuns(source.items)
+        let pairs = TermSpans.pairedMarks(source.items)
         let technical = blockDirection == .leftToRight
             ? withoutEnclosedNumbers(source.items, technical: recognized, runs: runs)
             : recognized
@@ -439,7 +440,8 @@ public enum BidiAnalyzer {
                         source.items,
                         to: &spans,
                         direction: run.direction,
-                        range: source.scalarRange(cursor..<range.lowerBound)
+                        range: source.scalarRange(cursor..<range.lowerBound),
+                        pairs: pairs
                     )
                 }
                 cursor = max(cursor, range.upperBound)
@@ -449,11 +451,18 @@ public enum BidiAnalyzer {
                     source.items,
                     to: &spans,
                     direction: run.direction,
-                    range: source.scalarRange(cursor..<run.range.upperBound)
+                    range: source.scalarRange(cursor..<run.range.upperBound),
+                    pairs: pairs
                 )
             }
         }
-        return graphemeSafePlan(source.items, normalizeIsolationPlan(source.items, spans)).map { span in
+        let plan = normalizeIsolationPlan(
+            source.items,
+            spans,
+            blockDirection: blockDirection,
+            pairs: pairs
+        )
+        return graphemeSafePlan(source.items, plan).map { span in
             let range = source.utf16Range(span.range)
             return BidiIsolation(
                 text: UnicodeClassifier.substring(text, utf16Range: range),
@@ -601,11 +610,14 @@ public enum BidiAnalyzer {
         return merged
     }
 
+    /// Trims neutral scalars, but keeps a bracket or quote whose partner is
+    /// inside: `f(x)` is one term. A pair around the whole range stays outside.
     private static func addOppositeRun(
         _ items: [UnicodeClassifier.Item],
         to spans: inout [IsolationSpan],
         direction: BidiDirection,
-        range: Range<Int>
+        range: Range<Int>,
+        pairs: [Int]?
     ) {
         func isOuterNeutral(_ scalar: UnicodeScalar) -> Bool {
             UnicodeClassifier.classifyNatural(scalar.value) == .neutral
@@ -613,8 +625,17 @@ public enum BidiAnalyzer {
         }
         var start = range.lowerBound
         var end = range.upperBound
-        while start < end, isOuterNeutral(items[start].scalar) { start += 1 }
-        while end > start, isOuterNeutral(items[end - 1].scalar) { end -= 1 }
+        func isPairedInside(_ index: Int) -> Bool {
+            guard let partner = pairs?[index] else { return false }
+            return partner >= start && partner < end
+        }
+        while true {
+            while start < end, !isPairedInside(start), isOuterNeutral(items[start].scalar) { start += 1 }
+            while end > start, !isPairedInside(end - 1), isOuterNeutral(items[end - 1].scalar) { end -= 1 }
+            guard let pairs, end - start >= 2, pairs[start] == end - 1 else { break }
+            start += 1
+            end -= 1
+        }
         guard start < end else { return }
         spans.append(IsolationSpan(direction: direction, range: start..<end, kind: .oppositeDirectionRun))
     }
@@ -632,25 +653,39 @@ public enum BidiAnalyzer {
 
     private static func normalizeIsolationPlan(
         _ items: [UnicodeClassifier.Item],
-        _ isolations: [IsolationSpan]
+        _ isolations: [IsolationSpan],
+        blockDirection: BidiDirection,
+        pairs: [Int]?
     ) -> [IsolationSpan] {
         var split: [IsolationSpan] = []
         for isolation in isolations {
-            // An RTL phrase in an LTR block is never split; its own order is RTL.
-            guard isolation.kind == .oppositeDirectionRun, isolation.direction != .rightToLeft else {
+            guard isolation.kind == .oppositeDirectionRun else {
                 split.append(isolation)
                 continue
             }
             var pieceStart = isolation.range.lowerBound
-            for index in isolation.range where hardFragmentSeparators.contains(items[index].scalar.value) {
-                addOppositeRun(items, to: &split, direction: isolation.direction, range: pieceStart..<index)
+            for index in isolation.range {
+                // A bracket that closes beyond the run encloses both directions.
+                let partner = pairs?[index] ?? -1
+                let crosses = partner >= 0 && !isolation.range.contains(partner)
+                let separates = isolation.direction != .rightToLeft
+                    && hardFragmentSeparators.contains(items[index].scalar.value)
+                guard crosses || separates else { continue }
+                addOppositeRun(
+                    items,
+                    to: &split,
+                    direction: isolation.direction,
+                    range: pieceStart..<index,
+                    pairs: pairs
+                )
                 pieceStart = index + 1
             }
             addOppositeRun(
                 items,
                 to: &split,
                 direction: isolation.direction,
-                range: pieceStart..<isolation.range.upperBound
+                range: pieceStart..<isolation.range.upperBound,
+                pairs: pairs
             )
         }
         split.sort {
@@ -659,18 +694,36 @@ public enum BidiAnalyzer {
                 : $0.range.lowerBound < $1.range.lowerBound
         }
 
-        var merged: [IsolationSpan] = []
-        for isolation in split {
-            if let previous = merged.last,
-               previous.direction == isolation.direction,
-               previous.range.upperBound <= isolation.range.lowerBound,
-               isOrderedGap(items[previous.range.upperBound..<isolation.range.lowerBound], previous.direction) {
-                merged[merged.count - 1].range = previous.range.lowerBound..<isolation.range.upperBound
-                if previous.kind != isolation.kind { merged[merged.count - 1].kind = .oppositeDirectionRun }
-            } else {
-                merged.append(isolation)
+        let wholeTerms = blockDirection == .rightToLeft
+        if wholeTerms {
+            for index in split.indices where split[index].direction == .leftToRight {
+                let range = split[index].range
+                let previousEnd = index > 0 ? split[index - 1].range.upperBound : 0
+                let nextStart = index + 1 < split.count ? split[index + 1].range.lowerBound : items.count
+                let start = TermSpans.termStart(items, range.lowerBound, limit: previousEnd)
+                split[index].range = start..<TermSpans.termEnd(items, range.upperBound, limit: nextStart)
             }
         }
+
+        var phrases: [IsolationSpan] = []
+        for isolation in split {
+            if let previous = phrases.last,
+               previous.direction == isolation.direction,
+               previous.range.upperBound <= isolation.range.lowerBound,
+               joinsPhrase(
+                   items,
+                   previous.range.upperBound..<isolation.range.lowerBound,
+                   previous.direction,
+                   wholeTerms: wholeTerms
+               ) {
+                phrases[phrases.count - 1] = absorb(previous, isolation)
+            } else {
+                phrases.append(isolation)
+            }
+        }
+        let merged = pairs.map {
+            joinPairedPhrases(items, phrases, pairs: $0, wholeTerms: wholeTerms)
+        } ?? phrases
 
         var paragraphs: [IsolationSpan] = []
         for isolation in merged {
@@ -691,14 +744,73 @@ public enum BidiAnalyzer {
         return paragraphs
     }
 
-    /// Whitespace, or a `+` between LTR terms, keeps two isolates in one phrase.
-    private static func isOrderedGap(
-        _ gap: ArraySlice<UnicodeClassifier.Item>,
-        _ direction: BidiDirection
+    /// Whitespace, and an operator between LTR terms, keep two isolates in one phrase.
+    private static func joinsPhrase(
+        _ items: [UnicodeClassifier.Item],
+        _ range: Range<Int>,
+        _ direction: BidiDirection,
+        wholeTerms: Bool
     ) -> Bool {
+        let gap = items[range]
         if gap.allSatisfy({ $0.scalar.properties.isWhitespace }) { return true }
         guard direction == .leftToRight else { return false }
+        if wholeTerms { return TermSpans.joinsTerms(items, range.lowerBound, range.upperBound) }
         return gap.filter { $0.scalar != " " && $0.scalar != "\t" }.map(\.scalar) == ["+"]
+    }
+
+    private static func absorb(_ previous: IsolationSpan, _ next: IsolationSpan) -> IsolationSpan {
+        IsolationSpan(
+            direction: previous.direction,
+            range: previous.range.lowerBound..<next.range.upperBound,
+            kind: previous.kind == next.kind ? previous.kind : .oppositeDirectionRun
+        )
+    }
+
+    /// Joins a phrase to a bracketed or quoted neighbor of the same direction:
+    /// `GPT-4 (Turbo)`. The pair moves inside, so both marks face the right way.
+    private static func joinPairedPhrases(
+        _ items: [UnicodeClassifier.Item],
+        _ phrases: [IsolationSpan],
+        pairs: [Int],
+        wholeTerms: Bool
+    ) -> [IsolationSpan] {
+        func isEnclosed(_ range: Range<Int>) -> Bool {
+            range.lowerBound > 0 && range.upperBound < items.count
+                && pairs[range.lowerBound - 1] == range.upperBound
+        }
+        var merged: [IsolationSpan] = []
+        for (index, phrase) in phrases.enumerated() {
+            merged.append(phrase)
+            while merged.count > 1 {
+                var next = merged[merged.count - 1]
+                var previous = merged[merged.count - 2]
+                guard previous.direction == next.direction,
+                      previous.range.upperBound <= next.range.lowerBound else { break }
+                let closes = isEnclosed(previous.range)
+                let opens = isEnclosed(next.range)
+                var from = previous.range.upperBound + (closes ? 1 : 0)
+                let to = next.range.lowerBound - (opens ? 1 : 0)
+                if opens, from < items.count, items[from].scalar == "." { from += 1 }
+                guard from <= to,
+                      joinsPhrase(items, from..<to, previous.direction, wholeTerms: wholeTerms) else { break }
+                if closes {
+                    previous.range = (previous.range.lowerBound - 1)..<previous.range.upperBound
+                }
+                if opens {
+                    var end = next.range.upperBound + 1
+                    if wholeTerms, next.direction == .leftToRight {
+                        let limit = index + 1 < phrases.count
+                            ? phrases[index + 1].range.lowerBound
+                            : items.count
+                        end = TermSpans.termEnd(items, end, limit: limit)
+                    }
+                    next.range = next.range.lowerBound..<end
+                }
+                merged.removeLast()
+                merged[merged.count - 1] = absorb(previous, next)
+            }
+        }
+        return merged
     }
 
     /// Widens isolates to whole graphemes. Mirrors graphemeSafePlan in the web core.

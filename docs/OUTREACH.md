@@ -33,7 +33,7 @@ author/user direction should take priority.
 The repository includes Unicode 17-derived classification, per-block direction,
 semantic isolation, streaming reconciliation, bidi-control auditing, adapters
 for major web renderers, native Kotlin/Views/Compose modules, compiler-tested
-SwiftUI/UIKit and .NET/WPF adapters, 947 direction fixtures, three-browser
+SwiftUI/UIKit and .NET/WPF adapters, 948 direction fixtures, three-browser
 tests, and Android/iOS simulator tests. Twelve public npm packages include provenance;
 three signed Maven Central modules, source-only Apple/Windows/Rust distribution, and
 missing external validation are documented explicitly.

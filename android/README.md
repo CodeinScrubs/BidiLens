@@ -2,7 +2,7 @@
 
 BidiLens Android fixes mixed Persian/Arabic/Hebrew and English text at the
 native rendering boundary. It uses the same Unicode 17 data, content-majority
-policy, technical-token rules, security scanner, and 947-case canonical corpus
+policy, technical-token rules, security scanner, and 948-case canonical corpus
 as the JavaScript source candidate. The Maven Central release predates the
 candidate's new fixtures.
 

@@ -7,6 +7,7 @@
 mod grammar;
 mod security;
 mod technical;
+mod terms;
 
 pub mod generated;
 
@@ -17,6 +18,7 @@ pub use security::{
     scan_bidi_security,
 };
 use technical::is_plain_number;
+use terms::{UNPAIRED, joins_terms, paired_marks, term_end, term_start};
 pub use technical::{TechnicalTokenKind, TechnicalTokenRange, find_technical_token_ranges};
 
 /// Logical base direction. `Neutral` is intentionally unresolved.
@@ -639,9 +641,41 @@ fn directional_runs(text: &str) -> Vec<DirectionalRun> {
     merged
 }
 
-fn trim_neutral_boundaries(text: &str, mut range: Range<usize>) -> Range<usize> {
+/// Trims neutral characters, but keeps a bracket or quote whose partner is
+/// inside: `f(x)` is one term. A pair around the whole range stays outside.
+fn trim_neutral_boundaries(
+    text: &str,
+    range: Range<usize>,
+    pairs: Option<&[usize]>,
+) -> Range<usize> {
+    let mut trimmed = trim_once(text, range, pairs);
+    while let (Some(pairs), Some(first), Some(last)) = (
+        pairs,
+        text[trimmed.clone()].chars().next(),
+        text[trimmed.clone()].chars().next_back(),
+    ) {
+        let closing = trimmed.end - last.len_utf8();
+        if pairs[trimmed.start] != closing {
+            break;
+        }
+        trimmed = trim_once(
+            text,
+            trimmed.start + first.len_utf8()..closing,
+            Some(pairs),
+        );
+    }
+    trimmed
+}
+
+fn trim_once(text: &str, mut range: Range<usize>, pairs: Option<&[usize]>) -> Range<usize> {
+    let pairs_inside = |index: usize, range: &Range<usize>| {
+        pairs.is_some_and(|pairs| range.contains(&pairs[index]))
+    };
     while range.start < range.end {
         let character = text[range.clone()].chars().next().expect("non-empty range");
+        if pairs_inside(range.start, &range) {
+            break;
+        }
         if classify_natural(character) != Direction::Neutral || is_combining_mark(character) {
             break;
         }
@@ -652,6 +686,9 @@ fn trim_neutral_boundaries(text: &str, mut range: Range<usize>) -> Range<usize> 
             .chars()
             .next_back()
             .expect("non-empty range");
+        if pairs_inside(range.end - character.len_utf8(), &range) {
+            break;
+        }
         if classify_natural(character) != Direction::Neutral || is_combining_mark(character) {
             break;
         }
@@ -674,11 +711,12 @@ fn push_opposite_run(
     spans: &mut Vec<IsolationSpan>,
     direction: Direction,
     range: Range<usize>,
+    pairs: Option<&[usize]>,
 ) {
     if range.is_empty() {
         return;
     }
-    let bytes = trim_neutral_boundaries(text, range);
+    let bytes = trim_neutral_boundaries(text, range, pairs);
     if !bytes.is_empty() {
         spans.push(IsolationSpan {
             direction,
@@ -741,20 +779,107 @@ fn without_enclosed_numbers(
 /// RTL punctuation separates LTR fragments of an RTL sentence. ASCII
 /// punctuation inside a natural phrase stays in it, as in UAX #9, and an RTL
 /// phrase in an LTR block is never split.
-fn normalize_isolations(text: &str, isolations: Vec<IsolationSpan>) -> Vec<IsolationSpan> {
+/// Whitespace, and an operator between LTR terms, keep two isolates in one phrase.
+fn joins_phrase(text: &str, gap: Range<usize>, direction: Direction, whole_terms: bool) -> bool {
+    let between = &text[gap.clone()];
+    between.chars().all(char::is_whitespace)
+        || (direction == Direction::Ltr
+            && if whole_terms {
+                joins_terms(text, gap.start, gap.end)
+            } else {
+                between.trim_matches([' ', '\t']) == "+"
+            })
+}
+
+fn absorb(previous: &mut IsolationSpan, next: &IsolationSpan) {
+    previous.bytes.end = next.bytes.end;
+    if previous.kind != next.kind {
+        previous.kind = IsolationKind::OppositeDirectionRun;
+    }
+}
+
+/// The bracket or quote pair directly around a phrase, as `(open, end)`.
+fn enclosing_pair(text: &str, phrase: &IsolationSpan, pairs: &[usize]) -> Option<(usize, usize)> {
+    let open = phrase.bytes.start - text[..phrase.bytes.start].chars().next_back()?.len_utf8();
+    let close = text[phrase.bytes.end..].chars().next()?;
+    (pairs[open] == phrase.bytes.end).then_some((open, phrase.bytes.end + close.len_utf8()))
+}
+
+/// Joins a phrase to a bracketed or quoted neighbor of the same direction:
+/// `GPT-4 (Turbo)`. The pair moves inside, so both marks face the right way.
+fn join_paired_phrases(
+    text: &str,
+    phrases: &[IsolationSpan],
+    pairs: &[usize],
+    whole_terms: bool,
+) -> Vec<IsolationSpan> {
+    let mut merged: Vec<IsolationSpan> = Vec::with_capacity(phrases.len());
+    for (index, phrase) in phrases.iter().enumerate() {
+        let mut next = phrase.clone();
+        while let Some(previous) = merged.last() {
+            if previous.direction != next.direction || previous.bytes.end > next.bytes.start {
+                break;
+            }
+            let closes = enclosing_pair(text, previous, pairs);
+            let opens = enclosing_pair(text, &next, pairs);
+            let mut from = closes.map_or(previous.bytes.end, |(_, end)| end);
+            let to = opens.map_or(next.bytes.start, |(open, _)| open);
+            if opens.is_some() && text[from..].starts_with('.') {
+                from += 1;
+            }
+            if from > to || !joins_phrase(text, from..to, previous.direction, whole_terms) {
+                break;
+            }
+            let mut joined = merged.pop().expect("previous phrase");
+            if let Some((open, _)) = closes {
+                joined.bytes.start = open;
+            }
+            if let Some((_, end)) = opens {
+                next.bytes.end = end;
+                if whole_terms && next.direction == Direction::Ltr {
+                    let limit = phrases
+                        .get(index + 1)
+                        .map_or(text.len(), |following| following.bytes.start);
+                    next.bytes.end = term_end(text, end, limit);
+                }
+            }
+            absorb(&mut joined, &next);
+            next = joined;
+        }
+        merged.push(next);
+    }
+    merged
+}
+
+fn normalize_isolations(
+    text: &str,
+    isolations: Vec<IsolationSpan>,
+    block_direction: Direction,
+    pairs: Option<&[usize]>,
+) -> Vec<IsolationSpan> {
     let mut split = Vec::new();
     for isolation in isolations {
-        if isolation.kind != IsolationKind::OppositeDirectionRun
-            || isolation.direction == Direction::Rtl
-        {
+        if isolation.kind != IsolationKind::OppositeDirectionRun {
             split.push(isolation);
             continue;
         }
+        // RTL punctuation separates LTR fragments of an RTL sentence, and a
+        // bracket that closes beyond the run encloses both directions.
         let mut piece_start = isolation.bytes.start;
         for (relative, character) in text[isolation.bytes.clone()].char_indices() {
-            if matches!(character, '\u{060C}' | '\u{061B}' | '\u{061F}' | '|') {
-                let index = isolation.bytes.start + relative;
-                push_opposite_run(text, &mut split, isolation.direction, piece_start..index);
+            let index = isolation.bytes.start + relative;
+            let partner = pairs.map_or(UNPAIRED, |pairs| pairs[index]);
+            let crosses = partner != UNPAIRED && !isolation.bytes.contains(&partner);
+            let separates = isolation.direction != Direction::Rtl
+                && matches!(character, '\u{060C}' | '\u{061B}' | '\u{061F}' | '|');
+            if crosses || separates {
+                push_opposite_run(
+                    text,
+                    &mut split,
+                    isolation.direction,
+                    piece_start..index,
+                    pairs,
+                );
                 piece_start = index + character.len_utf8();
             }
         }
@@ -763,29 +888,49 @@ fn normalize_isolations(text: &str, isolations: Vec<IsolationSpan>) -> Vec<Isola
             &mut split,
             isolation.direction,
             piece_start..isolation.bytes.end,
+            pairs,
         );
     }
     split.sort_by_key(|span| (span.bytes.start, span.bytes.end));
 
-    let mut merged: Vec<IsolationSpan> = Vec::new();
+    let whole_terms = block_direction == Direction::Rtl;
+    if whole_terms {
+        let mut previous_end = 0;
+        for index in 0..split.len() {
+            let next_start = split
+                .get(index + 1)
+                .map_or(text.len(), |following| following.bytes.start);
+            let span = &mut split[index];
+            if span.direction == Direction::Ltr {
+                span.bytes.start = term_start(text, span.bytes.start, previous_end);
+                span.bytes.end = term_end(text, span.bytes.end, next_start);
+            }
+            previous_end = span.bytes.end;
+        }
+    }
+
+    let mut phrases: Vec<IsolationSpan> = Vec::new();
     for isolation in split {
-        if let Some(previous) = merged.last_mut() {
-            let gap = previous.bytes.end..isolation.bytes.start;
+        if let Some(previous) = phrases.last_mut() {
             if previous.direction == isolation.direction
-                && gap.start <= gap.end
-                && (text[gap.clone()].chars().all(char::is_whitespace)
-                    || (previous.direction == Direction::Ltr
-                        && text[gap].trim_matches([' ', '\t']) == "+"))
+                && previous.bytes.end <= isolation.bytes.start
+                && joins_phrase(
+                    text,
+                    previous.bytes.end..isolation.bytes.start,
+                    previous.direction,
+                    whole_terms,
+                )
             {
-                previous.bytes.end = isolation.bytes.end;
-                if previous.kind != isolation.kind {
-                    previous.kind = IsolationKind::OppositeDirectionRun;
-                }
+                absorb(previous, &isolation);
                 continue;
             }
         }
-        merged.push(isolation);
+        phrases.push(isolation);
     }
+    let merged = match pairs {
+        Some(pairs) => join_paired_phrases(text, &phrases, pairs, whole_terms),
+        None => phrases,
+    };
 
     let mut paragraphs = Vec::new();
     for isolation in merged {
@@ -894,6 +1039,8 @@ pub fn plan_inline_isolation(
         return Ok(Vec::new());
     }
     let runs = directional_runs(text);
+    let pairs = paired_marks(text);
+    let pairs = pairs.as_deref();
     let mut technical = if options.excludes_technical_tokens() {
         find_technical_token_ranges(text, &options.technical_identifiers)
     } else {
@@ -930,6 +1077,7 @@ pub fn plan_inline_isolation(
                 &mut isolations,
                 run.direction,
                 cursor..token.byte_range.start,
+                pairs,
             );
             cursor = cursor.max(token.byte_range.end);
         }
@@ -938,12 +1086,16 @@ pub fn plan_inline_isolation(
             &mut isolations,
             run.direction,
             cursor..run.byte_range.end,
+            pairs,
         );
     }
     let mut cursor = SourceCursor::new(text);
     Ok(
-        grapheme_safe_plan(text, normalize_isolations(text, isolations))
-            .into_iter()
+        grapheme_safe_plan(
+            text,
+            normalize_isolations(text, isolations, block_direction, pairs),
+        )
+        .into_iter()
             .map(|span| InlineIsolation {
                 text: text[span.bytes.clone()].to_owned(),
                 direction: span.direction,

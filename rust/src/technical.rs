@@ -100,17 +100,18 @@ const DEFAULT_TECHNICAL_IDENTIFIERS: &[&str] = &[
     "vitest",
 ];
 
-static REGEX_CACHE: LazyLock<Mutex<HashMap<&'static str, Regex>>> =
+static REGEX_CACHE: LazyLock<Mutex<HashMap<&'static str, &'static Regex>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-fn built_in_regex(pattern: &'static str) -> Regex {
+/// The fixed set of built-in patterns lives for the whole process. Cloning a
+/// `Regex` instead would discard its scratch space and rebuild it on each call.
+fn built_in_regex(pattern: &'static str) -> &'static Regex {
     let mut cache = REGEX_CACHE.lock().expect("regex cache lock");
-    cache
-        .entry(pattern)
-        .or_insert_with(|| {
-            Regex::new(pattern).expect("built-in technical-token regex must compile")
-        })
-        .clone()
+    cache.entry(pattern).or_insert_with(|| {
+        Box::leak(Box::new(
+            Regex::new(pattern).expect("built-in technical-token regex must compile"),
+        ))
+    })
 }
 
 fn add_range(
@@ -174,6 +175,28 @@ fn add_matches_with_unicode_end_boundary(
             });
         if !followed_by_word {
             add_range(ranges, found.range(), kind);
+        }
+    }
+}
+
+/// A spaced number such as `+98 912 345 6789`. Rust regexes do not backtrack,
+/// so step back to the last complete group when a word follows the match.
+fn add_spaced_number_ranges(source: &str, ranges: &mut Vec<RawTechnicalTokenRange>) {
+    let expression = built_in_regex(r"(?:^|[^\p{L}\p{N}_])(\+?[0-9][0-9 ()-]{6,}[0-9])");
+    let unicode_word = built_in_regex(r"^[\p{L}\p{N}_]");
+    for captures in expression.captures_iter(source) {
+        let Some(found) = captures.get(1) else {
+            continue;
+        };
+        let mut value = found.as_str();
+        if unicode_word.is_match(&source[found.end()..]) {
+            value = value
+                .trim_end_matches(|character: char| character.is_ascii_digit())
+                .trim_end_matches([' ', '(', ')', '-']);
+        }
+        if value.trim_start_matches('+').len() >= 8 {
+            let end = found.start() + value.len();
+            add_range(ranges, found.start()..end, TechnicalTokenKind::Number);
         }
     }
 }
@@ -297,7 +320,8 @@ fn is_ipv6(value: &str) -> bool {
     let compressed = value.contains("::");
     let groups: Vec<_> = value
         .split("::")
-        .flat_map(|side| side.split(':').filter(|group| !group.is_empty()))
+        .filter(|side| !side.is_empty())
+        .flat_map(|side| side.split(':'))
         .collect();
     groups.iter().all(|group| {
         (1..=4).contains(&group.len()) && group.chars().all(|value| value.is_ascii_hexdigit())
@@ -713,13 +737,7 @@ pub fn find_technical_token_ranges(
         |value| value,
         is_ipv6,
     );
-    add_matches_with_unicode_end_boundary(
-        text,
-        &mut ranges,
-        r"(?:^|[^\p{L}\p{N}_])(\+?[0-9][0-9 ()-]{6,}[0-9])",
-        TechnicalTokenKind::Number,
-        1,
-    );
+    add_spaced_number_ranges(text, &mut ranges);
     add_matches(
         text,
         &mut ranges,

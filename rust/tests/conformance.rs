@@ -475,7 +475,7 @@ fn native_parity_contract() {
     let rows: Vec<_> = include_str!("../../corpus/native-parity.tsv")
         .lines()
         .collect();
-    assert_eq!(rows.len(), 1500, "parity corpus size changed");
+    assert_eq!(rows.len(), 1555, "parity corpus size changed");
     let failures: Vec<_> = rows
         .into_iter()
         .filter_map(|row| {

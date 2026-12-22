@@ -144,6 +144,11 @@ public static partial class BidiAnalyzer
                     && (HasAttachedQueryBoundary(text, match.Index, before: true)
                         || HasAttachedQueryBoundary(text, match.Index + match.Length, before: false)))
                     continue;
+                // `𞤀/x` is not a path: the lookbehind cannot see an astral letter.
+                if (match.Index > 1 && char.IsLowSurrogate(text[match.Index - 1])
+                    && regex.ToString().StartsWith(@"(?<![\p{L}", StringComparison.Ordinal)
+                    && HasAttachedQueryBoundary(text, match.Index, before: true))
+                    continue;
                 if (kind == TechnicalTokenKind.Command)
                 {
                     var prefix = CommandPrefix.Match(match.Value);
@@ -417,6 +422,7 @@ public static partial class BidiAnalyzer
         IReadOnlyList<TechnicalTokenRange> technical)
     {
         var runs = SegmentDirectionalRuns(text);
+        var pairs = TermSpans.PairedMarks(text);
         if (blockDirection == BidiDirection.LeftToRight) technical = WithoutEnclosedNumbers(text, technical, runs);
         var result = technical.Select(range => new IsolationSpan(
             BidiDirection.LeftToRight,
@@ -442,14 +448,14 @@ public static partial class BidiAnalyzer
                     continue;
                 }
                 if (range.Start >= run.End) break;
-                AddOppositeRun(text, result, run.Direction, cursor, Math.Min(range.Start, run.End));
+                AddOppositeRun(text, result, run.Direction, cursor, Math.Min(range.Start, run.End), pairs);
                 cursor = Math.Max(cursor, range.End);
                 if (cursor >= run.End) break;
                 index++;
             }
-            AddOppositeRun(text, result, run.Direction, cursor, run.End);
+            AddOppositeRun(text, result, run.Direction, cursor, run.End, pairs);
         }
-        return Materialize(text, GraphemeSafePlan(text, NormalizeIsolationPlan(text, result)));
+        return Materialize(text, GraphemeSafePlan(text, NormalizeIsolationPlan(text, result, blockDirection, pairs)));
     }
 
     /// <summary>
@@ -646,12 +652,26 @@ public static partial class BidiAnalyzer
         return merged;
     }
 
-    private static (int Start, int End) TrimNeutralBoundaries(string text, int originalStart, int originalEnd)
+    /// <summary>
+    /// Trims neutral characters, but keeps a bracket or quote whose partner is
+    /// inside: <c>f(x)</c> is one term. A pair around the whole range stays outside.
+    /// </summary>
+    private static (int Start, int End) TrimNeutralBoundaries(string text, int start, int end, int[]? pairs)
     {
-        var start = originalStart;
-        var end = originalEnd;
+        while (true)
+        {
+            (start, end) = TrimOnce(text, start, end, pairs);
+            if (pairs is null || end - start < 2 || pairs[start] != end - 1) return (start, end);
+            start++;
+            end--;
+        }
+    }
+
+    private static (int Start, int End) TrimOnce(string text, int start, int end, int[]? pairs)
+    {
         while (start < end)
         {
+            if (pairs is not null && pairs[start] > start && pairs[start] < end) break;
             var rune = UnicodeClassifier.RuneAt(text, start);
             if (UnicodeClassifier.ClassifyNatural(rune.Value) != BidiDirection.Neutral
                 || UnicodeClassifier.IsCombiningMark(rune.Value))
@@ -660,6 +680,7 @@ public static partial class BidiAnalyzer
         }
         while (end > start)
         {
+            if (pairs is not null && pairs[end - 1] >= start && pairs[end - 1] < end) break;
             var runeStart = end - 1;
             if (char.IsLowSurrogate(text[runeStart])
                 && runeStart > start
@@ -679,51 +700,66 @@ public static partial class BidiAnalyzer
         List<IsolationSpan> result,
         BidiDirection direction,
         int originalStart,
-        int originalEnd)
+        int originalEnd,
+        int[]? pairs)
     {
-        var (start, end) = TrimNeutralBoundaries(text, originalStart, originalEnd);
+        var (start, end) = TrimNeutralBoundaries(text, originalStart, originalEnd, pairs);
         if (start < end) result.Add(new(direction, start, end, BidiIsolationKind.OppositeDirectionRun));
     }
 
-    private static List<IsolationSpan> NormalizeIsolationPlan(string text, List<IsolationSpan> isolations)
+    private static List<IsolationSpan> NormalizeIsolationPlan(
+        string text,
+        List<IsolationSpan> isolations,
+        BidiDirection blockDirection,
+        int[]? pairs)
     {
         var split = new List<IsolationSpan>();
         foreach (var isolation in isolations)
         {
-            // RTL punctuation separates LTR fragments of an RTL sentence. ASCII
-            // punctuation inside a natural phrase stays in it, as in UAX #9, and
-            // an RTL phrase in an LTR block is never split.
-            if (isolation.Kind != BidiIsolationKind.OppositeDirectionRun
-                || isolation.Direction == BidiDirection.RightToLeft)
+            if (isolation.Kind != BidiIsolationKind.OppositeDirectionRun)
             {
                 split.Add(isolation);
                 continue;
             }
+            // RTL punctuation separates LTR fragments of an RTL sentence, and a
+            // bracket that closes beyond the run encloses both directions. ASCII
+            // punctuation inside a natural phrase stays in it, as in UAX #9.
             var pieceStart = isolation.Start;
             for (var cursor = isolation.Start; cursor < isolation.End; cursor++)
             {
-                if (text[cursor] is not ('\u060c' or '\u061b' or '\u061f' or '|')) continue;
-                AddOppositeRun(text, split, isolation.Direction, pieceStart, cursor);
+                var partner = pairs is null ? -1 : pairs[cursor];
+                var crosses = partner >= 0 && (partner < isolation.Start || partner >= isolation.End);
+                if (!crosses && (isolation.Direction == BidiDirection.RightToLeft
+                    || text[cursor] is not ('\u060c' or '\u061b' or '\u061f' or '|'))) continue;
+                AddOppositeRun(text, split, isolation.Direction, pieceStart, cursor, pairs);
                 pieceStart = cursor + 1;
             }
-            AddOppositeRun(text, split, isolation.Direction, pieceStart, isolation.End);
+            AddOppositeRun(text, split, isolation.Direction, pieceStart, isolation.End, pairs);
         }
 
-        var merged = new List<IsolationSpan>();
-        foreach (var isolation in split.OrderBy(value => value.Start).ThenBy(value => value.End))
+        var ordered = split.OrderBy(value => value.Start).ThenBy(value => value.End).ToList();
+        var wholeTerms = blockDirection == BidiDirection.RightToLeft;
+        for (var index = 0; wholeTerms && index < ordered.Count; index++)
         {
-            if (merged.Count > 0 && merged[^1] is var previous
-                && previous.Direction == isolation.Direction && previous.End <= isolation.Start
-                && IsOrderedGap(text.AsSpan(previous.End, isolation.Start - previous.End), previous.Direction))
+            var isolation = ordered[index];
+            if (isolation.Direction != BidiDirection.LeftToRight) continue;
+            ordered[index] = isolation with
             {
-                merged[^1] = previous with
-                {
-                    End = isolation.End,
-                    Kind = previous.Kind == isolation.Kind ? previous.Kind : BidiIsolationKind.OppositeDirectionRun,
-                };
-            }
-            else merged.Add(isolation);
+                Start = TermSpans.TermStart(text, isolation.Start, index > 0 ? ordered[index - 1].End : 0),
+                End = TermSpans.TermEnd(text, isolation.End, index + 1 < ordered.Count ? ordered[index + 1].Start : text.Length),
+            };
         }
+
+        var phrases = new List<IsolationSpan>();
+        foreach (var isolation in ordered)
+        {
+            if (phrases.Count > 0 && phrases[^1] is var previous
+                && previous.Direction == isolation.Direction && previous.End <= isolation.Start
+                && JoinsPhrase(text, previous.End, isolation.Start, previous.Direction, wholeTerms))
+                phrases[^1] = Absorb(previous, isolation);
+            else phrases.Add(isolation);
+        }
+        var merged = pairs is null ? phrases : JoinPairedPhrases(text, phrases, pairs, wholeTerms);
 
         var paragraphs = new List<IsolationSpan>();
         foreach (var isolation in merged)
@@ -740,9 +776,64 @@ public static partial class BidiAnalyzer
         return paragraphs;
     }
 
-    /// <summary>Whitespace, or a `+` between LTR terms, keeps two isolates in one phrase.</summary>
-    private static bool IsOrderedGap(ReadOnlySpan<char> gap, BidiDirection direction) =>
-        gap.IsWhiteSpace() || (direction == BidiDirection.LeftToRight && gap.Trim(" \t") is "+");
+    /// <summary>Whitespace, and an operator between LTR terms, keep two isolates in one phrase.</summary>
+    private static bool JoinsPhrase(string text, int start, int end, BidiDirection direction, bool wholeTerms)
+    {
+        var gap = text.AsSpan(start, end - start);
+        return gap.IsWhiteSpace()
+            || (direction == BidiDirection.LeftToRight
+                && (wholeTerms ? TermSpans.JoinsTerms(text, start, end) : gap.Trim(" \t") is "+"));
+    }
+
+    private static IsolationSpan Absorb(IsolationSpan previous, IsolationSpan next) => previous with
+    {
+        End = next.End,
+        Kind = previous.Kind == next.Kind ? previous.Kind : BidiIsolationKind.OppositeDirectionRun,
+    };
+
+    /// <summary>
+    /// Joins a phrase to a bracketed or quoted neighbor of the same direction:
+    /// <c>GPT-4 (Turbo)</c>. The pair moves inside, so both marks face the right way.
+    /// </summary>
+    private static List<IsolationSpan> JoinPairedPhrases(
+        string text,
+        List<IsolationSpan> phrases,
+        int[] pairs,
+        bool wholeTerms)
+    {
+        bool Enclosed(IsolationSpan phrase) =>
+            phrase.Start > 0 && phrase.End < text.Length && pairs[phrase.Start - 1] == phrase.End;
+        var merged = new List<IsolationSpan>();
+        for (var index = 0; index < phrases.Count; index++)
+        {
+            merged.Add(phrases[index]);
+            while (merged.Count > 1)
+            {
+                var next = merged[^1];
+                var previous = merged[^2];
+                if (previous.Direction != next.Direction || previous.End > next.Start) break;
+                var closes = Enclosed(previous);
+                var opens = Enclosed(next);
+                var from = previous.End + (closes ? 1 : 0);
+                var to = next.Start - (opens ? 1 : 0);
+                if (opens && from < text.Length && text[from] == '.') from++;
+                if (from > to || !JoinsPhrase(text, from, to, previous.Direction, wholeTerms)) break;
+                if (closes) previous = previous with { Start = previous.Start - 1 };
+                if (opens)
+                {
+                    next = next with { End = next.End + 1 };
+                    if (wholeTerms && next.Direction == BidiDirection.LeftToRight)
+                    {
+                        var limit = index + 1 < phrases.Count ? phrases[index + 1].Start : text.Length;
+                        next = next with { End = TermSpans.TermEnd(text, next.End, limit) };
+                    }
+                }
+                merged.RemoveAt(merged.Count - 1);
+                merged[^1] = Absorb(previous, next);
+            }
+        }
+        return merged;
+    }
 
     /// <summary>
     /// Acronyms are short. A longer all-capital word is emphasized prose, not an

@@ -319,7 +319,7 @@ fixtures.push(makeFixture(
   'rtl',
   ['fa', 'mixed', 'numeric-boundary', 'opposite-direction-run'],
   {
-    expectedIsolations: [{ text: 'abc', direction: 'ltr', kind: 'opposite-direction-run' }]
+    expectedIsolations: [{ text: '123abc', direction: 'ltr', kind: 'opposite-direction-run' }]
   }
 ));
 
@@ -552,11 +552,20 @@ if (fixtures.length < 300) throw new Error(`Corpus generator produced only ${fix
 const serialized = `${JSON.stringify(fixtures, null, 2)}\n`;
 const rootCorpus = resolve('corpus', 'cases.json');
 const cliCorpus = resolve('packages', 'cli', 'corpus', 'cases.json');
-await mkdir(resolve('packages', 'cli', 'corpus'), { recursive: true });
-await writeFile(rootCorpus, serialized, 'utf8');
-await writeFile(cliCorpus, serialized, 'utf8');
-await copyFile(
-  resolve(siblingSeedDirectory, 'LICENSE-APACHE-2.0.txt'),
-  resolve('packages', 'cli', 'corpus', 'LICENSE-APACHE-2.0.txt')
-);
-console.log(`Generated ${fixtures.length} deterministic corpus fixtures in both release locations.`);
+if (process.argv.includes('--check')) {
+  // The representations below derive from this file, so a stale copy would
+  // otherwise pass every later comparison.
+  for (const path of [rootCorpus, cliCorpus]) {
+    if (await readFile(path, 'utf8') !== serialized) throw new Error(`${path} is stale. Run pnpm corpus:generate.`);
+  }
+  console.log(`Canonical corpus is reproducible (${fixtures.length} fixtures).`);
+} else {
+  await mkdir(resolve('packages', 'cli', 'corpus'), { recursive: true });
+  await writeFile(rootCorpus, serialized, 'utf8');
+  await writeFile(cliCorpus, serialized, 'utf8');
+  await copyFile(
+    resolve(siblingSeedDirectory, 'LICENSE-APACHE-2.0.txt'),
+    resolve('packages', 'cli', 'corpus', 'LICENSE-APACHE-2.0.txt')
+  );
+  console.log(`Generated ${fixtures.length} deterministic corpus fixtures in both release locations.`);
+}

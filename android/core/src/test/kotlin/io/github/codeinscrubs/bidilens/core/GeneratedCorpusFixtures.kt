@@ -60,6 +60,12 @@ internal val generatedCorpusFixtures = listOf(
             isolations = null,
         ),
         CorpusFixture(
+            id = "medical-review-splenic-phrase-intent",
+            text = "Splenic macrophages خون از spleen عبور میکند و macrophageها باکتریهای opsonized را میگیرند.",
+            expected = BidiDirection.RTL,
+            isolations = null,
+        ),
+        CorpusFixture(
             id = "en-hyphenated-compounds-001",
             text = "The well-known state-of-the-art open-source کتابخانه",
             expected = BidiDirection.LTR,
@@ -216,7 +222,7 @@ internal val generatedCorpusFixtures = listOf(
             text = "سلام 123abc",
             expected = BidiDirection.RTL,
             isolations = listOf(
-            ExpectedIsolation("abc", BidiDirection.LTR, BidiIsolationKind.OPPOSITE_DIRECTION_RUN)
+            ExpectedIsolation("123abc", BidiDirection.LTR, BidiIsolationKind.OPPOSITE_DIRECTION_RUN)
             ),
         ),
         CorpusFixture(

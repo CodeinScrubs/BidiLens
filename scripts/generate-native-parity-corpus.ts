@@ -23,6 +23,16 @@ const authored: readonly Authored[] = [
   ['rtl', 'ה-API של GitHub'],
   ['rtl', 'הפעל את ה-Docker container לפני deployment'],
   ['rtl', 'authentication service ٹھیک ہے'],
+  // One visible term is one isolate, with its digits, symbols and brackets.
+  ...['5mg', '3.5mg', '1,000mg', '5x6', '3D', '37.5°C', '37.5 °C', '90°', '±5%', '~50%', '<5', '18+', 'DAT+', 'C++', 'C#', '.NET', '@user', '#1',
+    '--flag', 'p<0.05', 'p < 0.05', 'n = 30', '1.5 ± 0.2', '10^9/L', '5-HT', '2,3-BPG', '3.5-inch', '5′-UTR', 'ATP→ADP', 'cm²', 'CO₂', 'Windows®',
+    'S&P 500', 'AT&T', 'f(x)', 'foo()', 'array[i]', 'f(x) = 2x + 1', 'GPT-4 (Turbo)', 'HbA1c (6.5%)', 'Smith et al. (2020)', '(API) gateway',
+    'the "API"', 'use (API v1.2)', 'a (b (c))', 'API+سرور', 'API (نسخه v2)', 'see "API سلام"', 'A → B', 'IgM: complement', 'error, v1.2'
+  ].map((term) => ['rtl', `مقدار ${term} در خون بیمار است`] as const),
+  ['rtl', '1.API چیست و چرا'],
+  ['rtl', '۱-API چیست و چرا'],
+  ['rtl', '5-HT چیست و چرا'],
+  ['ltr', 'He said שלום (עולם) to everyone here'],
   // English and other LTR sentences that only mention RTL words.
   ['ltr', 'The Persian word کتاب means book'],
   ['ltr', 'The word است means is'],
@@ -44,6 +54,7 @@ const words = [
   'naïve', 'Straße', 'anemia', 'deployment', 'pipeline', 'macrophageها', 'enzymeهایی', 'GPUهای', 'API‌ها', 'API\u0301', 'x\u200d', '\u0301', '؀۱۲', '👩🏽‍💻', '1️⃣', 'مثلاً\u200c',
   'سلام', 'دنیا', 'کتاب‌خانه', 'مثلاً', 'است', 'دارد', 'ندارد', 'می‌شود', 'ميشود', 'نمی‌کند', 'به', 'را', 'از', 'و', 'كِتَابٌ',
   'فـــي', 'في', 'على', 'كان', 'ال', 'مرحبا', 'שלום', 'של', 'את', 'ו', 'ה-', 'ہے', 'میں', '中文', 'हिन्दी', '😀',
+  '5mg', '3.5mg', '5x6', 'p<0.05', '37.5°C', '90°', '±5%', 'DAT+', '5-HT', '2,3-BPG', '10^9/L', 'f(x)', 'foo()', 'cm²', '.NET', '@user', '#1', '1.API', '۱-API', '(v2)', '"API"', '=', '(', ')', '→', '𞤀', '𝑥²',
   'v1.2', 'config.json', '../src/x.ts', 'a/b/c', '/usr/bin', '~/x', 'C:\\dir\\f', 'https://x.test/a?b=1', 'user@host.org',
   '@scope/pkg', '$HOME', '%PATH%', 'deadbeef', '<b>', '{x}', '$x+1$', '$$x$$', '\\(y\\)', '`code`', '``a`b``', '`a', '```', '"', '«', '»', '“', '”',
   'npm install', 'npm run build', 'git status', 'git', 'docker run', 'go', '--flag',

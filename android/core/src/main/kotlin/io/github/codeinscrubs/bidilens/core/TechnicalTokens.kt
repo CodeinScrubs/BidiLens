@@ -95,6 +95,12 @@ private fun MutableList<TechnicalTokenRange>.addMatches(
 ) {
     for (match in regex.findAll(source)) {
         val groupValue = match.groups[group] ?: continue
+        // `𞤀/x` is not a path: a JVM lookbehind cannot see an astral letter.
+        val first = match.range.first
+        if ((regex === absolutePathPattern || regex === phonePattern) &&
+            first > 1 && source[first - 1].isLowSurrogate() &&
+            Character.isLetterOrDigit(Character.codePointBefore(source, first))
+        ) continue
         val original = groupValue.value
         if (!validate(original)) continue
         val value = normalize(original)

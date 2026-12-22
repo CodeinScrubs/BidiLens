@@ -43,8 +43,13 @@ explicit direction.
 An unquoted command such as `npm install react` ends at the first English
 function word (`to`, `the`, `before`). Prose in another Latin-script language,
 or English without a function word, can still be absorbed into the command.
-In an RTL block, ASCII punctuation next to a technical token (`IgM: complement`)
-separates two isolates, while punctuation inside an ordinary phrase does not.
+In an RTL block, an isolate covers the whole visible term: attached digits and
+symbols (`5mg`, `C++`, `37.5°C`), spaced math operators (`p < 0.05`), and
+bracket or quote pairs that enclose only its direction (`GPT-4 (Turbo)`).
+A spaced comma, colon, or arrow next to a technical token (`IgM: complement`,
+`A → B`) still separates two isolates, which then follow the RTL sentence order.
+Punctuation inside an ordinary phrase does not separate it. `1.API` at the start
+of a paragraph is read as a list number followed by `API`.
 
 The scanner identifies suspicious structure, not malicious intent. It does
 not implement whole-script confusable analysis or language-specific source

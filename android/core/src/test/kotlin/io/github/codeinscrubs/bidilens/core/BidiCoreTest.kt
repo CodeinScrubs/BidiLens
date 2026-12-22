@@ -222,7 +222,7 @@ class BidiCoreTest {
     fun matchesTheSharedParityCorpus() {
         val lines = checkNotNull(javaClass.classLoader?.getResourceAsStream("native-parity.tsv"))
             .bufferedReader().readLines()
-        assertEquals(1500, lines.size)
+        assertEquals(1555, lines.size)
         val failures = lines.mapNotNull { line ->
             val (text, direction, ranges) = line.split('\t')
             val analysis = analyzeBidi(text)

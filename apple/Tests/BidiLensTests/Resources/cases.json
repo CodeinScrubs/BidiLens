@@ -223,6 +223,51 @@
     "nativeSpeakerReviewed": false
   },
   {
+    "id": "medical-review-splenic-phrase-intent",
+    "description": "Curated medical-review or ordinary-English control; not recovered ChatGPT source or certified clinical guidance.",
+    "text": "Splenic macrophages خون از spleen عبور میکند و macrophageها باکتریهای opsonized را میگیرند.",
+    "words": [
+      "Splenic",
+      "macrophages",
+      "خون",
+      "از",
+      "spleen",
+      "عبور",
+      "میکند",
+      "و",
+      "macrophageها",
+      "باکتریهای",
+      "opsonized",
+      "را",
+      "میگیرند",
+      "."
+    ],
+    "expected": "rtl",
+    "expectedVisualOrderRightToLeft": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "tags": [
+      "medical-review",
+      "curated-reconstruction",
+      "mixed-direction-control"
+    ],
+    "curation": "authored-template-matrix",
+    "nativeSpeakerReviewed": false
+  },
+  {
     "id": "en-hyphenated-compounds-001",
     "description": "Ordinary hyphenated English compounds remain LTR evidence in a mixed paragraph.",
     "text": "The well-known state-of-the-art open-source کتابخانه",
@@ -840,7 +885,7 @@
     "nativeSpeakerReviewed": false,
     "expectedIsolations": [
       {
-        "text": "abc",
+        "text": "123abc",
         "direction": "ltr",
         "kind": "opposite-direction-run"
       }
