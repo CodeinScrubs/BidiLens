@@ -43,8 +43,10 @@ const DIST_BUDGETS = new Map<string, number>([
   // extended-grapheme data/rules add ~14 KiB to the
   // previous facade; retain bounded unminified and compressed ceilings.
   // Reading-order rules for dates, times, enclosed numbers and command prose
-  // add ~1.5 KiB.
-  ['@bidilens/core', 147 * 1024],
+  // add ~1.5 KiB. Grammar evidence (word lists for four RTL languages and
+  // common Latin-script ones, plus an incremental scanner) adds ~9 KiB raw /
+  // ~2.5 KiB gzip.
+  ['@bidilens/core', 157 * 1024],
   // Ownership-aware live direction/style restoration adds deliberate DOM
   // integration code; keep a tight but realistic unminified ceiling.
   // Cross-format isolation, source-selection retention and fresh CSS cascade
@@ -66,7 +68,7 @@ const DIST_BUDGETS = new Map<string, number>([
 ]);
 
 const GZIP_BUDGETS = new Map<string, number>([
-  ['@bidilens/core', 32 * 1024],
+  ['@bidilens/core', 34 * 1024],
   ['@bidilens/dom', 7 * 1024],
   ['@bidilens/markdown', 18 * 1024]
 ]);

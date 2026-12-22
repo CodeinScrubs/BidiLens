@@ -20,11 +20,12 @@ describe('October 2 mobile screenshot-inspired logical reconstructions', () => {
     expect(recovered + item.source.slice(cursor)).toBe(item.source);
   });
 
-  it('does not present character majority as a language or author-intent detector', () => {
+  it('reads a Persian sentence with mostly Latin letters by its grammar, not its letter count', () => {
     const item = MOBILE_STUDY_CASES.find((entry) => entry.id === 'persian-intent')!;
-    expect(analyzeText(item.source).direction).toBe('ltr');
-    expect(analyzeText(item.source, { strategy: 'rtl' }).direction).toBe('rtl');
+    expect(analyzeText(item.source).direction).toBe('rtl');
+    expect(analyzeText(item.source, { strategy: 'majority' }).direction).toBe('ltr');
     expect(analyzeText(item.source, {
+      strategy: 'majority',
       technicalIdentifiers: ['Retrieval', 'polysaccharide', 'capsule', 'complement']
     }).direction).toBe('rtl');
     expect(analyzeText(MOBILE_STUDY_CASES.find((entry) => entry.id === 'english-mirror')!.source).direction).toBe('ltr');

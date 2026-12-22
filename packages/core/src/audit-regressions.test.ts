@@ -21,7 +21,7 @@ describe('direction and recognition audit regressions', () => {
     let prefix = '';
     for (const character of source) {
       prefix += character;
-      expect(stream.push(character).direction, prefix).toBe(detectDirection(prefix, { fallback: 'neutral' }));
+      expect(stream.push(character).direction, prefix).toBe(detectDirection(prefix, { strategy: 'majority', fallback: 'neutral' }));
     }
     expect(stream.finish().direction).toBe(direction);
   });

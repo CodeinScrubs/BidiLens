@@ -3502,7 +3502,7 @@ var PROSE = COMMAND_PROSE_WORDS.split(" ");
 var COMMAND_PROSE_PATTERN = ["I", ...PROSE, ...PROSE.map((word) => word[0].toUpperCase() + word.slice(1))].join("|");
 var COMMAND_PROSE = new RegExp(`^(?:${COMMAND_PROSE_PATTERN})[.:]*$`, "u");
 var SUBCOMMANDS = Object.fromEntries(
-  Object.entries(COMMAND_SUBCOMMANDS).map(([executable, words]) => [executable, new Set(words.split(" ").filter(Boolean))])
+  Object.entries(COMMAND_SUBCOMMANDS).map(([executable, words2]) => [executable, new Set(words2.split(" ").filter(Boolean))])
 );
 function isCommandArgument(executable, argument) {
   if (!Object.hasOwn(SUBCOMMANDS, executable)) return false;
@@ -3515,6 +3515,133 @@ function isDefaultParagraphBoundaryCharacter(character) {
   if (character.length !== 1) return false;
   const codeUnit = character.charCodeAt(0);
   return codeUnit === 10 || codeUnit === 13 || codeUnit === 133 || codeUnit >= 28 && codeUnit <= 30 || codeUnit === 8233;
+}
+
+// packages/core/src/grammar.ts
+var RTL_CLAUSE_WORDS = "\u0627\u0633\u062A \u0647\u0633\u062A \u0647\u0633\u062A\u0646\u062F \u0646\u06CC\u0633\u062A \u0646\u06CC\u0633\u062A\u0646\u062F \u0628\u0648\u062F \u0628\u0648\u062F\u0646\u062F \u0646\u0628\u0648\u062F \u0634\u062F \u0634\u062F\u0646\u062F \u0646\u0634\u062F \u0628\u0627\u0634\u062F \u0628\u0627\u0634\u0646\u062F \u062F\u0627\u0631\u062F \u062F\u0627\u0631\u0646\u062F \u0646\u062F\u0627\u0631\u062F \u0646\u062F\u0627\u0631\u0646\u062F \u062F\u0627\u0631\u0647 \u0646\u062F\u0627\u0631\u0647 \u062F\u0627\u0634\u062A \u0645\u06CC \u0646\u0645\u06CC \u0645\u06CC\u0634\u0648\u062F \u0646\u0645\u06CC\u0634\u0648\u062F \u0645\u06CC\u0634\u0648\u0646\u062F \u0645\u06CC\u0634\u0647 \u0646\u0645\u06CC\u0634\u0647 \u0645\u06CC\u06A9\u0646\u062F \u0646\u0645\u06CC\u06A9\u0646\u062F \u0645\u06CC\u06A9\u0646\u0646\u062F \u0645\u06CC\u06A9\u0646\u0645 \u0645\u06CC\u06A9\u0646\u06CC\u0645 \u0645\u06CC\u06A9\u0646\u0647 \u0645\u06CC\u062A\u0648\u0627\u0646\u062F \u0646\u0645\u06CC\u062A\u0648\u0627\u0646\u062F \u0645\u06CC\u062A\u0648\u0627\u0646\u0646\u062F \u0645\u06CC\u062A\u0648\u0627\u0646 \u0645\u06CC\u062F\u0647\u062F \u0645\u06CC\u062F\u0647\u0646\u062F \u0645\u06CC\u06AF\u0648\u06CC\u062F \u0645\u06CC\u062E\u0648\u0627\u0647\u062F \u0645\u06CC\u062E\u0648\u0627\u0647\u0645 \u06A9\u0631\u062F \u06A9\u0631\u062F\u0646\u062F \u06A9\u0646\u06CC\u062F \u06A9\u0646\u06CC\u0645 \u06A9\u0646\u0645 \u06A9\u0646\u062F \u06A9\u0646\u0646\u062F \u0628\u0627\u06CC\u062F \u06A9\u0627\u0646 \u06A9\u0627\u0646\u062A \u06CC\u06A9\u0648\u0646 \u062A\u06A9\u0648\u0646 \u0644\u06CC\u0633 \u0644\u06CC\u0633\u062A \u06CC\u0645\u06A9\u0646 \u06CC\u062C\u0628 \u06CC\u0648\u062C\u062F \u05D9\u05E9 \u05D0\u05D9\u05DF \u05D4\u05D9\u05D4 \u05D4\u05D9\u05D9\u05EA\u05D4 \u05D4\u05D9\u05EA\u05D4 \u05D4\u05D9\u05D5 \u06C1\u06D2 \u06C1\u06CC\u06BA \u062A\u06BE\u0627 \u062A\u06BE\u06CC \u062A\u06BE\u06D2 \u0646\u06C1\u06CC\u06BA";
+var RTL_LINK_WORDS = "\u0627\u0632 \u0628\u0647 \u062F\u0631 \u0628\u0627 \u0631\u0627 \u06A9\u0647 \u0627\u06CC\u0646 \u0622\u0646 \u0648 \u06CC\u0627 \u0628\u0631\u0627\u06CC \u062A\u0627 \u0647\u0645 \u0627\u0645\u0627 \u0648\u0644\u06CC \u0627\u06AF\u0631 \u0686\u0648\u0646 \u06CC\u06A9 \u0645\u062B\u0644 \u06CC\u0639\u0646\u06CC \u062E\u06CC\u0644\u06CC \u0648\u0642\u062A\u06CC \u0631\u0648\u06CC \u0628\u06CC\u0646 \u0628\u062F\u0648\u0646 \u0628\u0627\u0639\u062B \u0641\u06CC \u0645\u0646 \u0639\u0644\u06CC \u0625\u0644\u06CC \u0627\u0644\u06CC \u0639\u0646 \u0645\u0639 \u0647\u0630\u0627 \u0647\u0630\u0647 \u0627\u0644\u062A\u06CC \u0627\u0644\u0630\u06CC \u0623\u0646 \u0625\u0646 \u0623\u0648 \u062B\u0645 \u0647\u0648 \u0647\u06CC \u0644\u0627 \u0645\u0627 \u06A9\u0644 \u0628\u0639\u062F \u0642\u0628\u0644 \u0628 \u0644 \u0627\u0644 \u0628\u0627\u0644 \u0644\u0644 \u0648\u0627\u0644 \u05E9\u05DC \u05D0\u05EA \u05E2\u05DC \u05E2\u05DD \u05D0\u05DC \u05D0\u05D5 \u05D2\u05DD \u05DB\u05D9 \u05D0\u05DD \u05D6\u05D4 \u05D6\u05D5 \u05D4\u05D5\u05D0 \u05D4\u05D9\u05D0 \u05DC\u05D0 \u05D5 \u05D4 \u05D1 \u05DC \u05DE \u05E9 \u05DB \u06A9\u0627 \u06A9\u06CC \u06A9\u06D2 \u0645\u06CC\u06BA \u0633\u06D2 \u06A9\u0648 \u0646\u06D2 \u0627\u0648\u0631 \u06CC\u06C1 \u0648\u06C1 \u067E\u0631";
+var RTL_SUFFIXES = "\u0647\u0627 \u0647\u0627\u06CC \u0647\u0627\u06CC\u06CC \u0647\u0627\u06CC\u0645 \u0647\u0627\u06CC\u0634 \u0627\u06CC \u06CC \u0627\u0634 \u0627\u0645 \u062A\u0631 \u062A\u0631\u06CC\u0646";
+var LTR_FUNCTION_WORDS = "a an the of to in on at by for from with and or but nor if is are was were be been am as that this these those it its he she we they you your his her our their not do does did has have had will would can could should may might must than then when while where which who what how why because into about between le la les des du de un une et est dans pour que qui pas sur avec il elle ce der die das und ist ein eine nicht mit von zu den dem auf im el los las del por con es una y en se di che per non sono ve bir bu ile";
+var words = (value) => new Set(value.split(" "));
+var CLAUSE = words(RTL_CLAUSE_WORDS);
+var LINK = words(RTL_LINK_WORDS);
+var SUFFIX = words(RTL_SUFFIXES);
+var LTR = words(LTR_FUNCTION_WORDS);
+var CLOSING_QUOTE = { '"': '"', "`": "`", "\u201C": "\u201D", "\xAB": "\xBB" };
+var MAXIMUM_WORD_LENGTH = 16;
+var ZWNJ = "\u200C";
+var JOINS_BEFORE = /[\d/\\_@.=&?#%$-]/u;
+var JOINS_AFTER = /[\d/\\_@=&#$-]/u;
+function isWordDecoration(codePoint) {
+  return codePoint === 1600 || codePoint === 1648 || codePoint === 8205 || codePoint >= 1611 && codePoint <= 1631 || codePoint >= 1425 && codePoint <= 1469;
+}
+function normalizedLetter(character) {
+  if (character === "\u064A" || character === "\u0649") return "\u06CC";
+  return character === "\u0643" ? "\u06A9" : character;
+}
+var GrammarEvidence = class {
+  #rtl = 0;
+  #ltr = 0;
+  #word = "";
+  #script = null;
+  /** The previous word was LTR, with no clause boundary since. */
+  #afterLtr = false;
+  /** The current RTL word touches the LTR word before it. */
+  #attached = false;
+  /** An RTL connecting word is waiting for a following LTR word. */
+  #pendingLink = false;
+  #quote = "";
+  #previous = "";
+  /** The current LTR word continues a URL, path, or identifier. */
+  #joined = false;
+  push(character) {
+    const previous = this.#previous;
+    this.#previous = character;
+    const codePoint = character.codePointAt(0);
+    if (isWordDecoration(codePoint)) return;
+    if (character === ZWNJ) {
+      if (this.#script === "rtl") this.#append(character);
+      return;
+    }
+    const script = classifyCharacter(character);
+    if (script === "neutral") {
+      this.#boundary(character);
+      return;
+    }
+    if (script !== this.#script) {
+      const attached = script === "rtl" && this.#script === "ltr";
+      this.#endWord();
+      this.#script = script;
+      this.#attached = attached;
+      this.#joined = JOINS_BEFORE.test(previous);
+      if (script === "ltr" && this.#pendingLink) {
+        this.#rtl += 1;
+        this.#pendingLink = false;
+      }
+    }
+    this.#append(normalizedLetter(character));
+  }
+  /**
+   * The answer from finished words only. While a word is still arriving its
+   * first letters can spell another one, which would flip a live block briefly.
+   */
+  get settledRtl() {
+    return this.#rtl > this.#ltr;
+  }
+  /** Whether the text so far, taken as complete, has RTL sentence grammar. */
+  get rtl() {
+    return this.#rtl + (this.#rtlWordCounts() ? 1 : 0) > this.#ltr + (this.#ltrWordCounts() ? 1 : 0);
+  }
+  #append(character) {
+    if (this.#word.length < MAXIMUM_WORD_LENGTH) this.#word += character;
+  }
+  #boundary(character) {
+    if (JOINS_AFTER.test(character)) this.#joined = true;
+    this.#endWord();
+    if (isDefaultParagraphBoundaryCharacter(character)) {
+      this.#quote = "";
+      this.#afterLtr = false;
+      this.#pendingLink = false;
+    } else if (this.#quote) {
+      if (character === this.#quote) this.#quote = "";
+    } else if (Object.hasOwn(CLOSING_QUOTE, character)) {
+      this.#quote = CLOSING_QUOTE[character];
+    } else if (/[.:;!?\u061b\u061f\u06d4\u2013\u2014]/u.test(character)) {
+      this.#afterLtr = false;
+      this.#pendingLink = false;
+    }
+  }
+  #ltrWordCounts() {
+    if (this.#script !== "ltr" || this.#joined || this.#quote || this.#word === "A") return false;
+    return LTR.has(this.#word[0].toLowerCase() + this.#word.slice(1));
+  }
+  #isClauseWord() {
+    return CLAUSE.has(this.#word) || /^\u0646?\u0645\u06cc\u200c./u.test(this.#word);
+  }
+  #rtlWordCounts() {
+    if (this.#script !== "rtl" || this.#quote) return false;
+    return this.#isClauseWord() || this.#afterLtr && LINK.has(this.#word) || this.#attached && SUFFIX.has(this.#word);
+  }
+  #endWord() {
+    if (this.#script === null) return;
+    if (this.#script === "ltr") {
+      if (this.#ltrWordCounts()) this.#ltr += 1;
+      this.#afterLtr = true;
+    } else {
+      const counts = this.#rtlWordCounts();
+      if (counts) this.#rtl += 1;
+      this.#pendingLink = !counts && !this.#quote && LINK.has(this.#word);
+      this.#afterLtr = false;
+    }
+    this.#word = "";
+    this.#script = null;
+    this.#attached = false;
+  }
+};
+function hasRtlGrammar(text) {
+  const evidence = new GrammarEvidence();
+  for (const character of text) evidence.push(character);
+  return evidence.rtl;
 }
 
 // packages/core/src/isolate-scope.ts
@@ -3966,16 +4093,16 @@ function isKnownTechnicalWord(value, custom) {
   return KNOWN_TECHNICAL_TOKENS.has(normalized) || custom.has(normalized);
 }
 function usesUppercaseProse(text) {
-  const words = text.match(/\b[A-Za-z]{2,}\b/gu);
-  if (words === null || words.length < 2) return false;
+  const words2 = text.match(/\b[A-Za-z]{2,}\b/gu);
+  if (words2 === null || words2.length < 2) return false;
   let capitalized = 0;
   let hasLongCapitalizedWord = false;
-  for (const word of words) {
+  for (const word of words2) {
     if (/[a-z]/u.test(word)) continue;
     capitalized += 1;
     if (word.length > ACRONYM_MAXIMUM_LENGTH) hasLongCapitalizedWord = true;
   }
-  return hasLongCapitalizedWord && capitalized * 2 > words.length;
+  return hasLongCapitalizedWord && capitalized * 2 > words2.length;
 }
 function isTechnicalIdentifier(token, custom, uppercaseProse) {
   if (isKnownTechnicalWord(token, custom)) return true;
@@ -4030,11 +4157,11 @@ function findTechnicalTokenRanges(text, technicalIdentifiers = []) {
   addMatches(text, ranges, /\b[A-Z]{1,4}\s+(?:[IVXLCDM]{1,8}|\d{1,3})\b/gu, "identifier");
   addMatches(text, ranges, /\b[A-Z]{1,4}\/[A-Z]{1,4}\b/gu, "identifier");
   addMatches(text, ranges, /\b[A-Z]\b(?=\s*(?:=|:|→|->))/gu, "identifier");
-  const words = /\b[A-Za-z][A-Za-z0-9_.-]*\b/gu;
+  const words2 = /\b[A-Za-z][A-Za-z0-9_.-]*\b/gu;
   const customIdentifiers = customTechnicalIdentifiers(technicalIdentifiers);
   const uppercaseProse = usesUppercaseProse(text);
   let match;
-  while ((match = words.exec(text)) !== null) {
+  while ((match = words2.exec(text)) !== null) {
     const token = match[0];
     if (isTechnicalIdentifier(token, customIdentifiers, uppercaseProse)) {
       addRange(ranges, text, match.index, match.index + token.length, "identifier");
@@ -4082,13 +4209,17 @@ function countStrongCharactersNormalized(text, normalized) {
 function fallbackDirection(options) {
   return options.fallback;
 }
-function directionFromCounts(counts, normalized) {
+function hasRtlSentenceGrammar(text, counts, normalized) {
+  return (normalized.strategy === "content-majority" || normalized.strategy === "semantic-dominant") && normalized.excludeTechnicalTokens && counts.rtl > 0 && counts.ltr > 0 && hasRtlGrammar(text);
+}
+function directionFromCounts(text, counts, normalized) {
   if (normalized.strategy === "ltr" || normalized.strategy === "rtl") return normalized.strategy;
   if (normalized.strategy === "inherit") return normalized.inheritedDirection;
   if (counts.total < normalized.minimumStrongCharacters) return fallbackDirection(normalized);
   if (normalized.strategy === "first-strong" || normalized.strategy === "strict-uax9") {
     return counts.firstStrong === "neutral" ? fallbackDirection(normalized) : counts.firstStrong;
   }
+  if (hasRtlSentenceGrammar(text, counts, normalized)) return "rtl";
   if (counts.rtl > counts.ltr && counts.rtl / counts.total >= normalized.majorityThreshold) return "rtl";
   if (counts.ltr > counts.rtl && counts.ltr / counts.total >= normalized.majorityThreshold) return "ltr";
   return counts.firstStrong === "neutral" ? fallbackDirection(normalized) : counts.firstStrong;
@@ -4125,7 +4256,7 @@ function analyzeParagraph(text, start = 0, options = {}) {
     rtl: countsWithFirst.rtl,
     total: countsWithFirst.total
   };
-  const direction = directionFromCounts(countsWithFirst, normalized);
+  const direction = directionFromCounts(text, countsWithFirst, normalized);
   return {
     text,
     start,
@@ -4144,7 +4275,7 @@ function analyzeText(text, options = {}) {
     rtl: countsWithFirst.rtl,
     total: countsWithFirst.total
   };
-  const direction = directionFromCounts(countsWithFirst, normalized);
+  const direction = directionFromCounts(text, countsWithFirst, normalized);
   const rawCountsWithFirst = countStrongCharactersNormalized(text, normalizeOptions({
     ...normalized,
     strategy: "content-majority",

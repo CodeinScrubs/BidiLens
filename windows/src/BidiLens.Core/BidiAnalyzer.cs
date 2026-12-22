@@ -17,10 +17,11 @@ public static partial class BidiAnalyzer
         "rollup", "safari", "stencil", "storybook", "tailwind", "turbopack", "vite", "vitest",
     };
 
-    private const string NumericValue = @"[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*";
+    private static readonly Regex Ipv4 = Pattern(@"(?<![A-Za-z0-9_])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![A-Za-z0-9_])");
+    private static readonly Regex Ipv6 = Pattern(@"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Fa-f:])");
+
     private static readonly (Regex Regex, TechnicalTokenKind Kind)[] TechnicalPatterns =
     [
-        (Pattern(@"```[\s\S]*?```|~~~[\s\S]*?~~~|`+[^`\r\n]+`+"), TechnicalTokenKind.Code),
         (Pattern(@"(?<![\\\p{L}\p{N}_])\\b[A-Za-z0-9_-]+\\b(?![\\\p{L}\p{N}_])"), TechnicalTokenKind.Code),
         (Pattern(@"(?<![\\\p{L}\p{N}_])\[\[:<:\]\][A-Za-z0-9_-]+\[\[:>:\]\](?![\\\p{L}\p{N}_])"), TechnicalTokenKind.Code),
         (Pattern(@"</?[A-Za-z][^<>\r\n]*>"), TechnicalTokenKind.Html),
@@ -29,16 +30,22 @@ public static partial class BidiAnalyzer
         (Pattern(@"(?<![A-Za-z0-9_@])@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*", RegexOptions.IgnoreCase), TechnicalTokenKind.Identifier),
         (Pattern(@"(?:\$\{?[A-Z_][A-Z0-9_]*\}?|%[A-Z_][A-Z0-9_]*%)"), TechnicalTokenKind.Identifier),
         (Pattern(@"(?<![A-Za-z0-9_])(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)(?:[ \t]+(?!(?:" + TechnicalCommands.ProsePattern + @")[.:]*(?![@./\\A-Za-z0-9_:=+-]))(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|""[^""\r\n]*""))+"), TechnicalTokenKind.Command),
-        (Pattern(@"(?<![A-Za-z0-9_])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![A-Za-z0-9_])"), TechnicalTokenKind.Number),
+        (Ipv4, TechnicalTokenKind.Number),
+        (Ipv6, TechnicalTokenKind.Number),
         (Pattern(@"(?<![\p{L}\p{N}_])\+?[0-9][0-9 ()-]{6,}[0-9](?![\p{L}\p{N}_])"), TechnicalTokenKind.Number),
         (Pattern(@"(?<![A-Za-z0-9_])[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}(?:[T ][0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:Z|[+-][0-9]{2}:?[0-9]{2})?)?(?![A-Za-z0-9_])"), TechnicalTokenKind.Number),
         (Pattern(@"(?<![A-Za-z0-9_])[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:\s?[AP]M)?(?![A-Za-z0-9_])", RegexOptions.IgnoreCase), TechnicalTokenKind.Number),
-        (Pattern(@"(?<![\p{L}\p{N}_])(?:\p{Sc}[+-]?" + NumericValue + @"|[+-]?" + NumericValue + @"\p{Sc})(?![\p{L}\p{N}_])"), TechnicalTokenKind.Number),
-        (Pattern(@"(?<![\p{L}\p{N}_])(?:[+-]?" + NumericValue + @"[%٪]|[%٪][+-]?" + NumericValue + @")(?![\p{L}\p{N}_])"), TechnicalTokenKind.Number),
-        (Pattern(@"(?<![\p{L}\p{N}_])[+-]?" + NumericValue + "[-–][+-]?" + NumericValue + @"(?![\p{L}\p{N}_])"), TechnicalTokenKind.Number),
         (Pattern(@"(?<![A-Za-z0-9_])v?[0-9]+(?:\.[0-9]+){1,}(?![A-Za-z0-9_])"), TechnicalTokenKind.Version),
         (Pattern(@"(?<![A-Za-z0-9_])[0-9a-f]{7,40}(?![A-Za-z0-9_])", RegexOptions.IgnoreCase), TechnicalTokenKind.Hash),
-        (Pattern(@"(?<![\p{L}\p{N}_])[+-]?" + NumericValue + @"(?![\p{L}\p{N}_])"), TechnicalTokenKind.Number),
+    ];
+
+    // Compact labels such as "CN IX", "API 2", and "RNA/DNA" are one LTR unit, and
+    // a capital that introduces a formula ("A:", "X =") is not English prose.
+    private static readonly Regex[] LabelPatterns =
+    [
+        Pattern(@"(?<![A-Za-z0-9_])[A-Z]{1,4}\s+(?:[IVXLCDM]{1,8}|[0-9]{1,3})(?![A-Za-z0-9_])"),
+        Pattern(@"(?<![A-Za-z0-9_])[A-Z]{1,4}/[A-Z]{1,4}(?![A-Za-z0-9_])"),
+        Pattern(@"(?<![A-Za-z0-9_])[A-Z](?![A-Za-z0-9_])(?=\s*(?:=|:|→|->))"),
     ];
 
     // UAX #9 W4 keeps "10:30", "3:1", and Persian or Arabic slash dates as one
@@ -65,7 +72,7 @@ public static partial class BidiAnalyzer
             : [];
         var adjusted = Count(text, options, technical);
         var raw = Count(text, options with { ExcludeTechnicalTokens = false }, []);
-        var direction = Resolve(adjusted.Counts, adjusted.First, options);
+        var direction = Resolve(text, adjusted.Counts, adjusted.First, options);
         var resolved = direction != BidiDirection.Neutral
             ? direction
             : options.Fallback != BidiDirection.Neutral ? options.Fallback : options.InheritedDirection;
@@ -118,6 +125,7 @@ public static partial class BidiAnalyzer
         IReadOnlySet<string>? customIdentifiers = null)
     {
         var ranges = new List<TechnicalTokenRange>();
+        CodeRanges.Add(text, ranges);
         AddMathRanges(text, ranges);
         AddEmailAndRelativePathRanges(text, ranges);
         var normalizedCustomIdentifiers = customIdentifiers is null
@@ -147,26 +155,21 @@ public static partial class BidiAnalyzer
                     length = TrimTechnicalSuffix(match.Value, kind == TechnicalTokenKind.Url);
                 }
                 if (length <= 0) continue;
+                if (regex == Ipv4 && !CodeRanges.IsIpv4(match.Value)) continue;
+                if (regex == Ipv6 && !CodeRanges.IsIpv6(match.Value)) continue;
                 var value = text.Substring(match.Index, length);
-                var standaloneFence = kind == TechnicalTokenKind.Code
-                    && (value.StartsWith("```", StringComparison.Ordinal)
-                        || value.StartsWith("~~~", StringComparison.Ordinal))
-                    && !UnicodeClassifier.Enumerate(text).Any(item =>
-                        (item.Utf16Index < match.Index || item.Utf16Index >= match.Index + length)
-                        && UnicodeClassifier.ClassifyNatural(item.Rune.Value) != BidiDirection.Neutral);
-                // A standalone fenced block is itself the content and must be
-                // classified. A fence embedded in prose remains technical.
-                if (!standaloneFence)
-                    ranges.Add(new(value, match.Index, match.Index + length, kind));
-                else
-                    AddStandaloneFenceDelimiters(text, match.Index, length, ranges);
+                ranges.Add(new(value, match.Index, match.Index + length, kind));
             }
         }
+        NumericRanges.Add(text, ranges);
         foreach (Match match in DigitSequence.Matches(text))
         {
             if (match.Value.AsSpan().IndexOfAny(':', '/', '\u2044') >= 0)
                 ranges.Add(new(match.Value, match.Index, match.Index + match.Length, TechnicalTokenKind.Number));
         }
+        foreach (var pattern in LabelPatterns)
+            foreach (Match match in pattern.Matches(text))
+                ranges.Add(new(match.Value, match.Index, match.Index + match.Length, TechnicalTokenKind.Identifier));
         var uppercaseProse = UsesUppercaseProse(text);
         foreach (Match match in IdentifierPattern().Matches(text))
         {
@@ -187,18 +190,16 @@ public static partial class BidiAnalyzer
             if (technical) ranges.Add(new(token, match.Index, match.Index + match.Length, TechnicalTokenKind.Identifier));
         }
         // LINQ ordering is stable, so equal ranges keep the first recognizer's kind.
-        var merged = new List<TechnicalTokenRange>();
+        // Merge positions first: copying the text on every overlap is quadratic.
+        var merged = new List<(int Start, int End, TechnicalTokenKind Kind)>();
         foreach (var range in ranges.OrderBy(value => value.Start).ThenByDescending(value => value.End))
         {
-            var previous = merged.LastOrDefault();
-            if (previous is not null && range.Start <= previous.End)
-            {
-                var end = Math.Max(previous.End, range.End);
-                merged[^1] = previous with { Text = text[previous.Start..end], End = end };
-            }
-            else merged.Add(range);
+            if (merged.Count > 0 && range.Start <= merged[^1].End)
+                merged[^1] = merged[^1] with { End = Math.Max(merged[^1].End, range.End) };
+            else merged.Add((range.Start, range.End, range.Kind));
         }
-        return merged;
+        return merged.ConvertAll(range =>
+            new TechnicalTokenRange(text[range.Start..range.End], range.Start, range.End, range.Kind));
     }
 
     private static bool HasAttachedQueryBoundary(string text, int index, bool before)
@@ -323,42 +324,6 @@ public static partial class BidiAnalyzer
         return length;
     }
 
-    private static void AddStandaloneFenceDelimiters(
-        string text,
-        int start,
-        int length,
-        List<TechnicalTokenRange> ranges)
-    {
-        var value = text.Substring(start, length);
-        var firstMarkerLength = value.TakeWhile(character => character is '`' or '~').Count();
-        var firstCodeLength = 2 * (firstMarkerLength / 2);
-        if (firstCodeLength > 0)
-            ranges.Add(new(
-                text.Substring(start, firstCodeLength),
-                start,
-                start + firstCodeLength,
-                TechnicalTokenKind.Code));
-
-        var closingLineStart = value.LastIndexOf('\n');
-        closingLineStart = closingLineStart >= 0 ? closingLineStart + 1 : 0;
-        while (closingLineStart < value.Length && value[closingLineStart] == '\r')
-            closingLineStart++;
-        var closingMarkerLength = 0;
-        while (closingLineStart + closingMarkerLength < value.Length
-            && value[closingLineStart + closingMarkerLength] is '`' or '~')
-            closingMarkerLength++;
-        var closingCodeLength = 2 * (closingMarkerLength / 2);
-        if (closingCodeLength > 0)
-        {
-            var absolute = start + closingLineStart;
-            ranges.Add(new(
-                text.Substring(absolute, closingCodeLength),
-                absolute,
-                absolute + closingCodeLength,
-                TechnicalTokenKind.Code));
-        }
-    }
-
     public static string FormatForDisplay(BidiAnalysis analysis)
     {
         if (!analysis.InterventionRequired || analysis.Isolations.Count == 0) return analysis.Text;
@@ -410,7 +375,7 @@ public static partial class BidiAnalyzer
         return (new(ltr, rtl), first);
     }
 
-    private static BidiDirection Resolve(StrongCharacterCounts counts, BidiDirection first, BidiOptions options)
+    private static BidiDirection Resolve(string text, StrongCharacterCounts counts, BidiDirection first, BidiOptions options)
     {
         if (options.Strategy == BidiDetectionStrategy.LeftToRight) return BidiDirection.LeftToRight;
         if (options.Strategy == BidiDetectionStrategy.RightToLeft) return BidiDirection.RightToLeft;
@@ -418,6 +383,9 @@ public static partial class BidiAnalyzer
         if (counts.Total < options.MinimumStrongCharacters) return options.Fallback;
         if (options.Strategy is BidiDetectionStrategy.FirstStrong or BidiDetectionStrategy.StrictUax9)
             return first == BidiDirection.Neutral ? options.Fallback : first;
+        if (options.ExcludeTechnicalTokens && counts.RightToLeft > 0 && counts.LeftToRight > 0
+            && GrammarEvidence.HasRtlGrammar(text))
+            return BidiDirection.RightToLeft;
         if (counts.RightToLeft > counts.LeftToRight && (double)counts.RightToLeft / counts.Total >= options.MajorityThreshold)
             return BidiDirection.RightToLeft;
         if (counts.LeftToRight > counts.RightToLeft && (double)counts.LeftToRight / counts.Total >= options.MajorityThreshold)
@@ -448,30 +416,12 @@ public static partial class BidiAnalyzer
         BidiOptions options,
         IReadOnlyList<TechnicalTokenRange> technical)
     {
-        // Technical recognizers end at their lexical token, which may be
-        // followed by combining marks (including an emoji keycap's VS16/Me).
-        // Keep those marks inside the display isolate and subtract the same
-        // extended ranges when planning opposite runs to avoid overlaps.
         var runs = SegmentDirectionalRuns(text);
         if (blockDirection == BidiDirection.LeftToRight) technical = WithoutEnclosedNumbers(text, technical, runs);
-        var displayTechnical = technical.Select(range =>
-        {
-            var end = range.End;
-            while (end < text.Length)
-            {
-                var rune = UnicodeClassifier.RuneAt(text, end);
-                if (!UnicodeClassifier.IsCombiningMark(rune.Value)) break;
-                end += rune.Utf16SequenceLength;
-            }
-            return end == range.End ? range : range with { Text = text[range.Start..end], End = end };
-        }).ToArray();
-        var result = displayTechnical.Select(range => new BidiIsolation(
-            range.Text,
+        var result = technical.Select(range => new IsolationSpan(
             BidiDirection.LeftToRight,
             range.Start,
             range.End,
-            UnicodeClassifier.CodePointOffset(text, range.Start),
-            UnicodeClassifier.CodePointOffset(text, range.End),
             Enum.Parse<BidiIsolationKind>(range.Kind.ToString())))
             .ToList();
 
@@ -479,13 +429,13 @@ public static partial class BidiAnalyzer
         foreach (var run in runs)
         {
             if (run.Direction is BidiDirection.Neutral || run.Direction == blockDirection) continue;
-            while (technicalIndex < displayTechnical.Length && displayTechnical[technicalIndex].End <= run.Start)
+            while (technicalIndex < technical.Count && technical[technicalIndex].End <= run.Start)
                 technicalIndex++;
             var cursor = run.Start;
             var index = technicalIndex;
-            while (index < displayTechnical.Length)
+            while (index < technical.Count)
             {
-                var range = displayTechnical[index];
+                var range = technical[index];
                 if (range.End <= cursor)
                 {
                     index++;
@@ -499,8 +449,90 @@ public static partial class BidiAnalyzer
             }
             AddOppositeRun(text, result, run.Direction, cursor, run.End);
         }
-        return NormalizeIsolationPlan(text, result);
+        return Materialize(text, GraphemeSafePlan(text, NormalizeIsolationPlan(text, result)));
     }
+
+    /// <summary>
+    /// Planning works on UTF-16 positions only. Text and code point offsets are
+    /// filled in once at the end, so a long message stays linear.
+    /// </summary>
+    private readonly record struct IsolationSpan(BidiDirection Direction, int Start, int End, BidiIsolationKind Kind);
+
+    /// <summary>Spans are ordered and disjoint, so one pass finds every code point offset.</summary>
+    private static List<BidiIsolation> Materialize(string text, List<IsolationSpan> spans)
+    {
+        var utf16 = 0;
+        var codePoints = 0;
+        int OffsetAt(int target)
+        {
+            while (utf16 < target)
+            {
+                utf16 += UnicodeClassifier.RuneAt(text, utf16).Utf16SequenceLength;
+                codePoints++;
+            }
+            return codePoints;
+        }
+        var result = new List<BidiIsolation>(spans.Count);
+        foreach (var (direction, start, end, kind) in spans)
+        {
+            var codePointStart = OffsetAt(start);
+            result.Add(new(text[start..end], direction, start, end, codePointStart, OffsetAt(end), kind));
+        }
+        return result;
+    }
+
+    /// <summary>Widens isolates to whole graphemes. Mirrors graphemeSafePlan in the web core.</summary>
+    private static List<IsolationSpan> GraphemeSafePlan(string text, List<IsolationSpan> plan)
+    {
+        var result = new List<IsolationSpan>(plan.Count);
+        var conflictedEnd = -1;
+        foreach (var isolation in plan)
+        {
+            var start = isolation.Start;
+            var end = isolation.End;
+            while (start > 0)
+            {
+                var before = start - (start > 1 && char.IsSurrogatePair(text, start - 2) ? 2 : 1);
+                if (IsParagraphBreak(text[before])) break;
+                if (!UnicodeClassifier.ExtendsGrapheme(UnicodeClassifier.RuneAt(text, start).Value)
+                    && !UnicodeClassifier.PrependsGrapheme(UnicodeClassifier.RuneAt(text, before).Value))
+                    break;
+                start = before;
+            }
+            while (end < text.Length)
+            {
+                var rune = UnicodeClassifier.RuneAt(text, end);
+                if (!UnicodeClassifier.ExtendsGrapheme(rune.Value)) break;
+                end += rune.Utf16SequenceLength;
+            }
+            if (start < conflictedEnd)
+            {
+                conflictedEnd = Math.Max(conflictedEnd, end);
+                continue;
+            }
+            if (result.Count > 0)
+            {
+                var previous = result[^1];
+                if (start < previous.End && previous.Direction != isolation.Direction)
+                {
+                    // Never impose two directions on parts of one grapheme.
+                    result.RemoveAt(result.Count - 1);
+                    conflictedEnd = Math.Max(previous.End, end);
+                    continue;
+                }
+                if (start <= previous.End && previous.Direction == isolation.Direction)
+                {
+                    result[^1] = previous with { End = Math.Max(previous.End, end) };
+                    continue;
+                }
+            }
+            result.Add(isolation with { Start = start, End = end });
+        }
+        return result;
+    }
+
+    private static bool IsParagraphBreak(char value) =>
+        value is '\r' or '\n' or '\u0085' or >= '\u001c' and <= '\u001e' or '\u2029';
 
     /// <summary>
     /// Drops plain numbers that an RTL phrase encloses. In an LTR block, isolating
@@ -644,28 +676,18 @@ public static partial class BidiAnalyzer
 
     private static void AddOppositeRun(
         string text,
-        List<BidiIsolation> result,
+        List<IsolationSpan> result,
         BidiDirection direction,
         int originalStart,
         int originalEnd)
     {
         var (start, end) = TrimNeutralBoundaries(text, originalStart, originalEnd);
-        if (start >= end) return;
-        result.Add(new(
-            text[start..end],
-            direction,
-            start,
-            end,
-            UnicodeClassifier.CodePointOffset(text, start),
-            UnicodeClassifier.CodePointOffset(text, end),
-            BidiIsolationKind.OppositeDirectionRun));
+        if (start < end) result.Add(new(direction, start, end, BidiIsolationKind.OppositeDirectionRun));
     }
 
-    private static IReadOnlyList<BidiIsolation> NormalizeIsolationPlan(
-        string text,
-        IReadOnlyList<BidiIsolation> isolations)
+    private static List<IsolationSpan> NormalizeIsolationPlan(string text, List<IsolationSpan> isolations)
     {
-        var split = new List<BidiIsolation>();
+        var split = new List<IsolationSpan>();
         foreach (var isolation in isolations)
         {
             // RTL punctuation separates LTR fragments of an RTL sentence. ASCII
@@ -677,94 +699,50 @@ public static partial class BidiAnalyzer
                 split.Add(isolation);
                 continue;
             }
-            var pieceStart = isolation.Utf16Start;
-            var cursor = isolation.Utf16Start;
-            while (cursor < isolation.Utf16End)
+            var pieceStart = isolation.Start;
+            for (var cursor = isolation.Start; cursor < isolation.End; cursor++)
             {
-                var rune = UnicodeClassifier.RuneAt(text, cursor);
-                var end = cursor + rune.Utf16SequenceLength;
-                if (rune.Value is 0x060c or 0x061b or 0x061f or '|')
-                {
-                    AddNormalizedPiece(text, split, isolation, pieceStart, cursor);
-                    pieceStart = end;
-                }
-                cursor = end;
+                if (text[cursor] is not ('\u060c' or '\u061b' or '\u061f' or '|')) continue;
+                AddOppositeRun(text, split, isolation.Direction, pieceStart, cursor);
+                pieceStart = cursor + 1;
             }
-            AddNormalizedPiece(text, split, isolation, pieceStart, isolation.Utf16End);
+            AddOppositeRun(text, split, isolation.Direction, pieceStart, isolation.End);
         }
 
-        var merged = new List<BidiIsolation>();
-        foreach (var isolation in split.OrderBy(value => value.Utf16Start).ThenBy(value => value.Utf16End))
+        var merged = new List<IsolationSpan>();
+        foreach (var isolation in split.OrderBy(value => value.Start).ThenBy(value => value.End))
         {
-            var previous = merged.LastOrDefault();
-            var gap = previous is not null && previous.Utf16End <= isolation.Utf16Start
-                ? text[previous.Utf16End..isolation.Utf16Start] : null;
-            var orderedGap = gap is not null && (gap.All(char.IsWhiteSpace)
-                || (previous?.Direction == BidiDirection.LeftToRight && gap.Trim(' ', '\t') == "+"));
-            if (previous is not null && previous.Direction == isolation.Direction && orderedGap)
+            if (merged.Count > 0 && merged[^1] is var previous
+                && previous.Direction == isolation.Direction && previous.End <= isolation.Start
+                && IsOrderedGap(text.AsSpan(previous.End, isolation.Start - previous.End), previous.Direction))
             {
-                var kind = previous.Kind == isolation.Kind
-                    ? previous.Kind
-                    : BidiIsolationKind.OppositeDirectionRun;
                 merged[^1] = previous with
                 {
-                    Text = text[previous.Utf16Start..isolation.Utf16End],
-                    Utf16End = isolation.Utf16End,
-                    CodePointEnd = UnicodeClassifier.CodePointOffset(text, isolation.Utf16End),
-                    Kind = kind,
+                    End = isolation.End,
+                    Kind = previous.Kind == isolation.Kind ? previous.Kind : BidiIsolationKind.OppositeDirectionRun,
                 };
             }
-            else
-            {
-                merged.Add(isolation);
-            }
+            else merged.Add(isolation);
         }
-        var paragraphs = new List<BidiIsolation>();
+
+        var paragraphs = new List<IsolationSpan>();
         foreach (var isolation in merged)
         {
-            var start = isolation.Utf16Start;
-            void Append(int end)
+            var start = isolation.Start;
+            for (var index = isolation.Start; index < isolation.End; index++)
             {
-                if (start >= end) return;
-                paragraphs.Add(isolation with
-                {
-                    Text = text[start..end], Utf16Start = start, Utf16End = end,
-                    CodePointStart = UnicodeClassifier.CodePointOffset(text, start),
-                    CodePointEnd = UnicodeClassifier.CodePointOffset(text, end),
-                });
+                if (!IsParagraphBreak(text[index])) continue;
+                if (start < index) paragraphs.Add(isolation with { Start = start, End = index });
+                start = index + 1;
             }
-            for (var index = isolation.Utf16Start; index < isolation.Utf16End; index++)
-            {
-                if (text[index] is '\r' or '\n' or '\u0085' or >= '\u001c' and <= '\u001e' or '\u2029')
-                {
-                    Append(index);
-                    start = index + 1;
-                }
-            }
-            if (start == isolation.Utf16Start) paragraphs.Add(isolation);
-            else Append(isolation.Utf16End);
+            if (start < isolation.End) paragraphs.Add(isolation with { Start = start });
         }
         return paragraphs;
     }
 
-    private static void AddNormalizedPiece(
-        string text,
-        List<BidiIsolation> split,
-        BidiIsolation template,
-        int originalStart,
-        int originalEnd)
-    {
-        var (start, end) = TrimNeutralBoundaries(text, originalStart, originalEnd);
-        if (start >= end) return;
-        split.Add(template with
-        {
-            Text = text[start..end],
-            Utf16Start = start,
-            Utf16End = end,
-            CodePointStart = UnicodeClassifier.CodePointOffset(text, start),
-            CodePointEnd = UnicodeClassifier.CodePointOffset(text, end),
-        });
-    }
+    /// <summary>Whitespace, or a `+` between LTR terms, keeps two isolates in one phrase.</summary>
+    private static bool IsOrderedGap(ReadOnlySpan<char> gap, BidiDirection direction) =>
+        gap.IsWhiteSpace() || (direction == BidiDirection.LeftToRight && gap.Trim(" \t") is "+");
 
     /// <summary>
     /// Acronyms are short. A longer all-capital word is emphasized prose, not an

@@ -85,7 +85,7 @@ automatically present in Maven `0.1.2`.
 
 **Reviewing mixed Persian/English AI messages?** The
 [engineering packet](docs/MIXED_DIRECTION_ENGINEERING_BRIEF.md) includes
-mobile-width before/after fixtures, explicit-intent examples, literal query
+mobile-width before/after fixtures, author-intent examples, literal query
 tests, integration recipes and a bounded pilot checklist.
 
 <details>

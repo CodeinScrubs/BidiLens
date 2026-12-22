@@ -2,6 +2,7 @@ import { classifyBidiStrongCharacter, classifyCharacter } from './classify.js';
 import { boundedNumberOption } from './options.js';
 import { COMMAND_PROSE_PATTERN, isCommandArgument } from './commands.js';
 import { CURRENCY_SYMBOL_RANGES, NATURAL_LETTER_RANGES, NUMBER_CATEGORY_RANGES } from './generated/bidi-ranges.js';
+import { hasRtlGrammar } from './grammar.js';
 import { isolateScope } from './isolate-scope.js';
 import { DEFAULT_PARAGRAPH_SEPARATOR_SOURCE } from './paragraph.js';
 import { unicodeClassRanges } from './unicode-ranges.js';
@@ -669,7 +670,21 @@ function fallbackDirection(options: Required<DetectionOptions>): Direction {
   return options.fallback;
 }
 
+/** Grammar evidence can only matter when letters of both directions remain. */
+function hasRtlSentenceGrammar(
+  text: string,
+  counts: StrongCharacterCounts,
+  normalized: Required<DetectionOptions>
+): boolean {
+  return (normalized.strategy === 'content-majority' || normalized.strategy === 'semantic-dominant')
+    && normalized.excludeTechnicalTokens
+    && counts.rtl > 0
+    && counts.ltr > 0
+    && hasRtlGrammar(text);
+}
+
 function directionFromCounts(
+  text: string,
   counts: StrongCharacterCounts & { firstStrong: Direction },
   normalized: Required<DetectionOptions>
 ): Direction {
@@ -681,6 +696,7 @@ function directionFromCounts(
     return counts.firstStrong === 'neutral' ? fallbackDirection(normalized) : counts.firstStrong;
   }
 
+  if (hasRtlSentenceGrammar(text, counts, normalized)) return 'rtl';
   if (counts.rtl > counts.ltr && counts.rtl / counts.total >= normalized.majorityThreshold) return 'rtl';
   if (counts.ltr > counts.rtl && counts.ltr / counts.total >= normalized.majorityThreshold) return 'ltr';
   return counts.firstStrong === 'neutral' ? fallbackDirection(normalized) : counts.firstStrong;
@@ -690,7 +706,7 @@ export function detectDirection(text: string, options: DetectionOptions = {}): D
   const normalized = normalizeOptions(options);
   if (normalized.strategy === 'ltr' || normalized.strategy === 'rtl') return normalized.strategy;
   if (normalized.strategy === 'inherit') return normalized.inheritedDirection;
-  return directionFromCounts(countStrongCharactersNormalized(text, normalized), normalized);
+  return directionFromCounts(text, countStrongCharactersNormalized(text, normalized), normalized);
 }
 
 function confidenceFor(counts: StrongCharacterCounts, direction: Direction): number {
@@ -729,7 +745,7 @@ export function analyzeParagraph(text: string, start = 0, options: DetectionOpti
     rtl: countsWithFirst.rtl,
     total: countsWithFirst.total
   };
-  const direction = directionFromCounts(countsWithFirst, normalized);
+  const direction = directionFromCounts(text, countsWithFirst, normalized);
   return {
     text,
     start,
@@ -749,7 +765,7 @@ export function analyzeText(text: string, options: DetectionOptions = {}): TextA
     rtl: countsWithFirst.rtl,
     total: countsWithFirst.total
   };
-  const direction = directionFromCounts(countsWithFirst, normalized);
+  const direction = directionFromCounts(text, countsWithFirst, normalized);
   const rawCountsWithFirst = countStrongCharactersNormalized(text, normalizeOptions({
     ...normalized,
     strategy: 'content-majority',

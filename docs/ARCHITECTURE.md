@@ -83,8 +83,10 @@ The default `content-majority` policy:
 1. identifies technical ranges;
 2. removes those ranges from natural-language evidence;
 3. counts Unicode `L` versus `R`/`AL` strong code points;
-4. chooses the dominant side when thresholds are met;
-5. resolves ambiguity with first-strong after exclusions and then fallback.
+4. in a block with both scripts, chooses RTL when RTL grammar words (verbs,
+   connecting words, suffixes) outnumber LTR function words;
+5. otherwise chooses the dominant side when thresholds are met;
+6. resolves ambiguity with first-strong after exclusions and then fallback.
 
 This deliberately differs from `dir="auto"` for a Persian-majority paragraph
 beginning with `React`. Available alternatives include `first-strong`,

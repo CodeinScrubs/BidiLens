@@ -50,6 +50,16 @@ fun classifyNaturalCodePoint(codePoint: Int): BidiDirection {
 internal fun isCombiningMarkCodePoint(codePoint: Int): Boolean =
     COMBINING_MARK_RANGES.containsCodePoint(codePoint)
 
+/** Scalars that stay in the grapheme of the character before them. */
+internal fun extendsGrapheme(codePoint: Int): Boolean =
+    codePoint == 0x200C || codePoint == 0x200D || codePoint in 0x1F3FB..0x1F3FF ||
+        isCombiningMarkCodePoint(codePoint)
+
+/** Arabic and Syriac number signs, which join the character after them. */
+internal fun prependsGrapheme(codePoint: Int): Boolean =
+    codePoint in 0x0600..0x0605 || codePoint == 0x06DD || codePoint == 0x070F ||
+        codePoint in 0x0890..0x0891 || codePoint == 0x08E2
+
 internal inline fun String.forEachCodePoint(
     action: (codePoint: Int, utf16Index: Int, codePointIndex: Int) -> Unit,
 ) {
@@ -61,9 +71,4 @@ internal inline fun String.forEachCodePoint(
         utf16Index += Character.charCount(codePoint)
         codePointIndex += 1
     }
-}
-
-internal fun String.codePointOffsetAt(utf16Offset: Int): Int {
-    require(utf16Offset in 0..length)
-    return codePointCount(0, utf16Offset)
 }

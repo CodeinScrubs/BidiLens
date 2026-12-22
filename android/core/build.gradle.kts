@@ -27,6 +27,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    sourceSets {
+        named("test") { resources.directories.add("../../corpus") }
+    }
+
     testOptions {
         unitTests.all {
             it.useJUnit()

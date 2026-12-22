@@ -357,9 +357,18 @@ fn add_code_ranges(source: &str, ranges: &mut Vec<RawTechnicalTokenRange>) {
         line_start = next_line;
     }
 
+    let mut fence_index = 0;
     let has_outside_natural = source.char_indices().any(|(index, character)| {
-        !closed_fences.iter().any(|range| range.contains(&index))
-            && classify_natural(character) != Direction::Neutral
+        while closed_fences
+            .get(fence_index)
+            .is_some_and(|range| index >= range.end)
+        {
+            fence_index += 1;
+        }
+        let inside = closed_fences
+            .get(fence_index)
+            .is_some_and(|range| range.contains(&index));
+        !inside && classify_natural(character) != Direction::Neutral
     });
     if has_outside_natural {
         for range in closed_fences {
@@ -755,6 +764,13 @@ pub fn find_technical_token_ranges(
     add_matches_with_unicode_end_boundary(
         text,
         &mut ranges,
+        r"(?:^|[^\p{L}\p{N}_])([\p{Sc}%٪][+-]?[0-9٠-٩۰-۹]+(?:[.,٫٬][0-9٠-٩۰-۹]+)*[\p{Sc}%٪])",
+        TechnicalTokenKind::Number,
+        1,
+    );
+    add_matches_with_unicode_end_boundary(
+        text,
+        &mut ranges,
         r"(?:^|[^\p{L}\p{N}_])([+-]?[0-9٠-٩۰-۹]+(?:[.,٫٬][0-9٠-٩۰-۹]+)*[-–][+-]?[0-9٠-٩۰-۹]+(?:[.,٫٬][0-9٠-٩۰-۹]+)*)",
         TechnicalTokenKind::Number,
         1,
@@ -779,6 +795,36 @@ pub fn find_technical_token_ranges(
         0,
         |value| value,
         |value| value.contains([':', '/', '⁄']),
+    );
+
+    // Compact labels such as `CN IX`, `API 2`, and `RNA/DNA` are one LTR unit, and
+    // a capital that introduces a formula (`A:`, `X =`) is not English prose.
+    add_matches(
+        text,
+        &mut ranges,
+        r"(?-u:\b)[A-Z]{1,4}\s+(?:[IVXLCDM]{1,8}|[0-9]{1,3})(?-u:\b)",
+        TechnicalTokenKind::Identifier,
+        0,
+        |value| value,
+        |_| true,
+    );
+    add_matches(
+        text,
+        &mut ranges,
+        r"(?-u:\b)[A-Z]{1,4}/[A-Z]{1,4}(?-u:\b)",
+        TechnicalTokenKind::Identifier,
+        0,
+        |value| value,
+        |_| true,
+    );
+    add_matches(
+        text,
+        &mut ranges,
+        r"(?-u:\b)([A-Z])(?-u:\b)\s*(?:=|:|→|->)",
+        TechnicalTokenKind::Identifier,
+        1,
+        |value| value,
+        |_| true,
     );
 
     let custom: HashSet<String> = technical_identifiers

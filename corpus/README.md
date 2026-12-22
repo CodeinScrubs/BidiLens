@@ -67,6 +67,13 @@ but have **not** been certified by native speakers. The repository reports that 
 the corpus command instead of treating generated volume as linguistic proof.
 Native review is a release-quality improvement target, not a hidden claim.
 
+## Native parity table
+
+`native-parity.tsv` holds 1,500 strings with the direction and isolation plan
+of the TypeScript core: 26 authored rows and 1,474 generated from a fixed seed.
+The Kotlin, Rust, Swift, and .NET suites check the same rows. It shows that the
+ports agree with the web core, not that a decision is linguistically right.
+
 ## Reproduce and validate
 
 ```bash

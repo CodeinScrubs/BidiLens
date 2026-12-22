@@ -22,6 +22,15 @@ detector. Domain-specific prose dominated by identifiers may need an explicit
 direction or the `technicalIdentifiers` option. Very short or neutral blocks
 use the configured fallback or inherited direction.
 
+A block that mixes scripts is RTL when its Persian, Arabic, Hebrew, or Urdu
+grammar words outnumber its Latin-script function words. The word lists are
+short and closed, and they do not cover every RTL language. A fragment without a
+listed word still follows its letters: `microcytosis شدید + target cells` stays
+LTR. An English sentence that uses RTL words without quoting them can be read as
+RTL. Pass an explicit direction, or use `strategy: 'majority'` to count letters
+only. The native ports have no separate `majority` strategy; pass an explicit
+direction there.
+
 Separating an acronym from an emphasized word is decided by shape and block
 context, not by a dictionary: a short all-capital token is treated as an
 identifier unless capitals are the block's prose style. A block written only in
@@ -85,8 +94,8 @@ inventing translations or relabeling existing examples would not close that gap.
 
 The current audit branch is not a production certification. The JavaScript
 core now validates full extended-grapheme rules against pinned Unicode 17
-vectors; native engines currently retain combining marks but do not yet share
-those full rules. Do not infer equivalent native cluster boundaries from the
+vectors; native engines keep combining marks, joiners, emoji modifiers, and
+Arabic number signs with their base but do not yet share those full rules. Do not infer equivalent native cluster boundaries from the
 common direction corpus. UIKit multi-paragraph bases/restoration and marked
 composition remain open audit repairs. Plain Android Views and WPF
 `TextBlock`/`TextBox` adapters use a whole-control base; independent paragraph

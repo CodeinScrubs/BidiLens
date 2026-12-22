@@ -84,10 +84,10 @@ in the local gallery inbox. Public browser fixtures use only the reconstructions
   for those neighbors instead of trusting UTF-16 regex boundaries.
   This is presentation recognition, not query execution or a regex validator.
   Arbitrary regex/query syntax should still use explicit code spans.
-- A domain-heavy sentence beginning `Retrieval:` demonstrates an honest policy
-  boundary: default character majority returns LTR. The known Persian intent
-  is supplied with `strategy: 'rtl'` for that paragraph, or caller-declared
-  technical identifiers. A fallback or inherited direction is not an override.
+- A domain-heavy sentence beginning `Retrieval:` has mostly Latin letters. The
+  default policy selects RTL because its verb and connecting words are Persian;
+  `strategy: 'majority'` still counts letters only and returns LTR. A fallback or
+  inherited direction is not an override.
 
 Tests compare exact raw source at the analyzer boundary and exact decoded
 visible text at the Markdown renderer boundary. Native browser selection adds

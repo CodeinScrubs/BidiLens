@@ -130,10 +130,10 @@ const cases: readonly GalleryCase[] = [
     ]
   },
   {
-    id: 'mobile-explicit-intent', title: 'Known Persian intent despite Latin character majority',
+    id: 'mobile-explicit-intent', title: 'Persian grammar despite Latin character majority',
     source: MOBILE_STUDY_CASES.find((item) => item.id === 'persian-intent')!.source,
-    baseline: 'auto', directions: ['rtl'], alignment: 'left', strategy: 'rtl', mobile: true,
-    explanation: 'The default character majority is LTR for this domain-heavy sentence. The host explicitly declares Persian paragraph intent with strategy:rtl. Inline English terms and IgM + complement remain LTR units; the host still owns alignment.'
+    baseline: 'auto', directions: ['rtl'], alignment: 'left', mobile: true,
+    explanation: 'Most letters in this domain-heavy sentence are Latin. The default policy selects RTL because its verb and connecting words are Persian; no direction is passed. Inline English terms and IgM + complement remain LTR units; the host still owns alignment.'
   }
 ];
 

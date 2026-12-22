@@ -3,8 +3,11 @@ package io.github.codeinscrubs.bidilens.core
 import io.github.codeinscrubs.bidilens.core.generated.TechnicalCommands
 
 private val commandPrefix = Regex("""^([a-z]+)[ \t]+('[^']*'|"[^"]*"|[^ \t]+)""")
+
+// Group loops are possessive: java.util.regex recurses once per repetition of a
+// backtracking group, so a long number or command would overflow the stack.
 private val digitSequence = Regex(
-    "[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*",
+    "[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*+",
 )
 private val boundaryQueryPatterns = listOf(
     Regex("""\\b[A-Za-z0-9_-]+\\b"""),
@@ -114,7 +117,7 @@ private fun isIpv4(value: String): Boolean {
 }
 
 private fun isIpv6(value: String): Boolean {
-    if (':' !in value || !value.matches(Regex("^[0-9A-Fa-f:]+$"))) return false
+    if (':' !in value || !value.matches(ipv6CharactersPattern)) return false
     if (value.indexOf("::") != value.lastIndexOf("::")) return false
     val compressed = "::" in value
     val groups = if (compressed) {
@@ -122,9 +125,53 @@ private fun isIpv6(value: String): Boolean {
     } else {
         value.split(':')
     }
-    if (!groups.all { it.length in 1..4 && it.matches(Regex("^[0-9A-Fa-f]+$")) }) return false
+    if (!groups.all { it.length in 1..4 && it.matches(hexPattern) }) return false
     return if (compressed) groups.size < 8 else groups.size == 8
 }
+
+// Android's ICU engine makes `\b`, `\d`, `\w` and `\s` Unicode-aware, while the
+// JVM keeps them ASCII. Spelling the classes out keeps `API` recognizable in
+// `APIهای` on a device as well as in a JVM unit test.
+// The lookahead comes first so that most characters fail on the cheaper test.
+private const val WORD_START = "(?=[A-Za-z0-9_])(?<![A-Za-z0-9_])"
+private const val WORD_END = "(?<=[A-Za-z0-9_])(?![A-Za-z0-9_])"
+private const val WHITESPACE =
+    "\\u0009-\\u000D \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF"
+
+// Compiled once: this runs for every message, and compiling dominates short text.
+private val htmlPattern = Regex("</?[A-Za-z][^<>\\r\\n]*>")
+private val urlPattern = Regex("$WORD_START(?:https?|ftp)://[^$WHITESPACE<>{}\"']+", RegexOption.IGNORE_CASE)
+private val absolutePathPattern = Regex("(?=[A-Za-z./~])(?<![\\p{L}\\p{N}_])(?:[A-Za-z]:[\\\\/]|\\.{0,2}/|~/)[^$WHITESPACE<>()\\[\\]{}\"'“”‘’«»]+")
+private val scopedPackagePattern = Regex("(?=@)(?<![A-Za-z0-9_@])@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*", RegexOption.IGNORE_CASE)
+private val environmentPattern = Regex("(?:\\$\\{?[A-Z_][A-Z0-9_]*\\}?|%[A-Z_][A-Z0-9_]*%)")
+private val commandPattern = Regex(
+    "$WORD_START(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)" +
+        "(?:[ \\t]+(?!(?:${TechnicalCommands.PROSE_PATTERN})[.:]*(?![@./\\\\A-Za-z0-9_:=+-]))" +
+        "(?:--?[A-Za-z0-9_-]+|[@./\\\\A-Za-z0-9_:=+-]+|'[^'\\r\\n]*'|\"[^\"\\r\\n]*\"))++",
+)
+private val ipv4Pattern = Regex("$WORD_START(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$WORD_END")
+private val ipv6Pattern = Regex("(?=[0-9A-Fa-f:])(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Fa-f:])")
+private val phonePattern = Regex("(?=[+0-9])(?<![\\p{L}\\p{N}_])\\+?[0-9][0-9 ()-]{6,}[0-9](?![\\p{L}\\p{N}_])")
+private val datePattern = Regex(
+    "$WORD_START[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}(?:[T ][0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?" +
+        "(?:Z|[+-][0-9]{2}:?[0-9]{2})?)?$WORD_END",
+)
+private val timePattern = Regex("$WORD_START[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:[$WHITESPACE]?[AP]M)?$WORD_END", RegexOption.IGNORE_CASE)
+private val hashPattern = Regex("$WORD_START[0-9a-f]{7,40}$WORD_END", RegexOption.IGNORE_CASE)
+private val numberedLabelPattern = Regex("$WORD_START[A-Z]{1,4}[$WHITESPACE]+(?:[IVXLCDM]{1,8}|[0-9]{1,3})$WORD_END")
+private val slashLabelPattern = Regex("$WORD_START[A-Z]{1,4}/[A-Z]{1,4}$WORD_END")
+private val formulaLabelPattern = Regex("$WORD_START[A-Z]$WORD_END(?=[$WHITESPACE]*(?:=|:|\u2192|->))")
+private val customIdentifierPattern = Regex("^[A-Za-z][A-Za-z0-9_.-]*$")
+private val identifierPattern = Regex("$WORD_START[A-Za-z][A-Za-z0-9_.-]*$WORD_END")
+private val prosePattern = Regex("$WORD_START[A-Za-z]{2,}$WORD_END")
+private val camelCasePattern = Regex("[a-z][A-Z]")
+private val capitalsPattern = Regex("^[A-Z]{2,}$")
+private val fenceOpenerPattern = Regex("^ {0,3}(`{3,}|~{3,})(.*)$")
+private val fenceCloserPattern = Regex("^ {0,3}(`+|~+)[ \\t]*$")
+private val lineBreakPattern = Regex("\\r\\n|\\r|\\n")
+private val ipv6CharactersPattern = Regex("^[0-9A-Fa-f:]+$")
+private val hexPattern = Regex("^[0-9A-Fa-f]+$")
+private val versionPattern = Regex("${WORD_START}v?[0-9]+(?:\\.[0-9]+)++")
 
 private data class Fence(val marker: Char, val length: Int, val start: Int)
 
@@ -141,14 +188,14 @@ private fun addCodeRanges(source: String, ranges: MutableList<TechnicalTokenRang
         val line = source.substring(lineStart, lineEnd)
         val active = fence
         if (active == null) {
-            val opener = Regex("^ {0,3}(`{3,}|~{3,})(.*)$").find(line)
+            val opener = fenceOpenerPattern.find(line)
             val marker = opener?.groups?.get(1)?.value
             val info = opener?.groups?.get(2)?.value.orEmpty()
             if (marker != null && !(marker[0] == '`' && '`' in info)) {
                 fence = Fence(marker[0], marker.length, lineStart)
             }
         } else {
-            val closer = Regex("^ {0,3}(`+|~+)[ \\t]*$").find(line)?.groups?.get(1)?.value
+            val closer = fenceCloserPattern.find(line)?.groups?.get(1)?.value
             if (closer != null && closer[0] == active.marker && closer.length >= active.length) {
                 closedFences += active.start until nextLine
                 fence = null
@@ -158,8 +205,10 @@ private fun addCodeRanges(source: String, ranges: MutableList<TechnicalTokenRang
     }
 
     var hasOutsideNaturalText = false
+    var fenceIndex = 0
     source.forEachCodePoint { codePoint, utf16Index, _ ->
-        val inside = closedFences.any { utf16Index in it }
+        while (fenceIndex < closedFences.size && utf16Index > closedFences[fenceIndex].last) fenceIndex += 1
+        val inside = fenceIndex < closedFences.size && utf16Index in closedFences[fenceIndex]
         if (!inside && classifyNaturalCodePoint(codePoint) != BidiDirection.NEUTRAL) {
             hasOutsideNaturalText = true
         }
@@ -171,7 +220,7 @@ private fun addCodeRanges(source: String, ranges: MutableList<TechnicalTokenRang
     }
 
     var offset = 0
-    for (line in source.split(Regex("\\r\\n|\\r|\\n"))) {
+    for (line in source.split(lineBreakPattern)) {
         val runs = mutableListOf<Pair<Int, Int>>()
         var index = 0
         while (index < line.length) {
@@ -252,7 +301,7 @@ private fun usesUppercaseProse(text: String): Boolean {
     var total = 0
     var capitalized = 0
     var hasLongCapitalizedWord = false
-    for (match in Regex("\\b[A-Za-z]{2,}\\b").findAll(text)) {
+    for (match in prosePattern.findAll(text)) {
         total += 1
         if (match.value.all { it in 'A'..'Z' }) {
             capitalized += 1
@@ -280,11 +329,11 @@ private fun isTechnicalIdentifier(
     // The hyphen is deliberately absent here: only digits, underscores, and dots
     // are structural identifier syntax.
     return token.any { it.isDigit() || it == '_' || it == '.' } ||
-        Regex("[a-z][A-Z]").containsMatchIn(token) ||
+        camelCasePattern.containsMatchIn(token) ||
         (
             !uppercaseProse &&
                 token.length <= ACRONYM_MAXIMUM_LENGTH &&
-                token.matches(Regex("^[A-Z]{2,}$"))
+                token.matches(capitalsPattern)
             )
 }
 
@@ -328,6 +377,20 @@ private fun addMathRanges(text: String, ranges: MutableList<TechnicalTokenRange>
     }
 }
 
+/** `1.2.3a` keeps `1.2`: a group that runs into a word is not part of the version. */
+private fun addVersionRanges(text: String, ranges: MutableList<TechnicalTokenRange>) {
+    for (match in versionPattern.findAll(text)) {
+        val start = match.range.first
+        var end = match.range.last + 1
+        val next = text.getOrNull(end)
+        if (next != null && (next in 'A'..'Z' || next in 'a'..'z' || next in '0'..'9' || next == '_')) {
+            end = text.lastIndexOf('.', end - 1)
+            if (text.indexOf('.', start) >= end) continue
+        }
+        ranges.addRange(text, start, end, TechnicalTokenKind.VERSION)
+    }
+}
+
 /** Finds technical spans that should not decide natural-language direction. */
 fun findTechnicalTokenRanges(
     text: String,
@@ -336,92 +399,72 @@ fun findTechnicalTokenRanges(
     val ranges = mutableListOf<TechnicalTokenRange>()
     addCodeRanges(text, ranges)
     addBoundaryQueryRanges(text, ranges)
-    ranges.addMatches(text, Regex("</?[A-Za-z][^<>\\r\\n]*>"), TechnicalTokenKind.HTML)
+    ranges.addMatches(text, htmlPattern, TechnicalTokenKind.HTML)
     addMathRanges(text, ranges)
 
-    for (match in Regex("\\b(?:https?|ftp)://[^\\s<>{}\"']+", RegexOption.IGNORE_CASE).findAll(text)) {
+    for (match in urlPattern.findAll(text)) {
         val value = trimUrlSuffix(match.value)
         ranges.addRange(text, match.range.first, match.range.first + value.length, TechnicalTokenKind.URL)
     }
 
+    addEmailRanges(text, ranges)
+    addRelativePathRanges(text, ranges)
     ranges.addMatches(
         text,
-        Regex("\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b", RegexOption.IGNORE_CASE),
-        TechnicalTokenKind.EMAIL,
-    )
-    ranges.addMatches(
-        text,
-        Regex("(?<![\\p{L}\\p{N}_])(?:[A-Za-z]:[\\\\/]|\\.{0,2}/|~/)[^\\s<>()\\[\\]{}\"'“”‘’«»]+"),
+        absolutePathPattern,
         TechnicalTokenKind.PATH,
         normalize = ::trimTechnicalPunctuation,
     )
     ranges.addMatches(
         text,
-        Regex("\\b(?:[A-Za-z0-9_.-]+[\\\\/])+(?:[A-Za-z0-9_.-]+)\\b"),
-        TechnicalTokenKind.PATH,
-    )
-    ranges.addMatches(
-        text,
-        Regex("(?<![\\w@])@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*", RegexOption.IGNORE_CASE),
+        scopedPackagePattern,
         TechnicalTokenKind.IDENTIFIER,
     )
     ranges.addMatches(
         text,
-        Regex("(?:\\$\\{?[A-Z_][A-Z0-9_]*\\}?|%[A-Z_][A-Z0-9_]*%)"),
+        environmentPattern,
         TechnicalTokenKind.IDENTIFIER,
     )
     ranges.addMatches(
         text,
-        Regex(
-            "\\b(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)" +
-                "(?:[ \\t]+(?!(?:${TechnicalCommands.PROSE_PATTERN})[.:]*(?![@./\\\\A-Za-z0-9_:=+-]))" +
-                "(?:--?[A-Za-z0-9_-]+|[@./\\\\A-Za-z0-9_:=+-]+|'[^'\\r\\n]*'|\"[^\"\\r\\n]*\"))+",
-        ),
+        commandPattern,
         TechnicalTokenKind.COMMAND,
         validate = ::isRecognizableCommand,
     )
     ranges.addMatches(
         text,
-        Regex("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b"),
+        ipv4Pattern,
         TechnicalTokenKind.NUMBER,
         validate = ::isIpv4,
     )
     ranges.addMatches(
         text,
-        Regex("(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Fa-f:])"),
+        ipv6Pattern,
         TechnicalTokenKind.NUMBER,
         validate = ::isIpv6,
     )
     ranges.addMatches(
         text,
-        Regex("(?<![\\p{L}\\p{N}_])\\+?\\d[\\d ()-]{6,}\\d(?![\\p{L}\\p{N}_])"),
+        phonePattern,
         TechnicalTokenKind.NUMBER,
     )
     ranges.addMatches(
         text,
-        Regex("\\b\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}(?:[T ]\\d{1,2}:\\d{2}(?::\\d{2})?(?:Z|[+-]\\d{2}:?\\d{2})?)?\\b"),
+        datePattern,
         TechnicalTokenKind.NUMBER,
     )
     ranges.addMatches(
         text,
-        Regex("\\b\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s?[AP]M)?\\b", RegexOption.IGNORE_CASE),
+        timePattern,
         TechnicalTokenKind.NUMBER,
     )
-    val numericValue = "[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*"
-    ranges.addMatches(text, Regex("(?<![\\p{L}\\p{N}_])(?:\\p{Sc}[+-]?$numericValue|[+-]?$numericValue\\p{Sc})(?![\\p{L}\\p{N}_])"), TechnicalTokenKind.NUMBER)
-    ranges.addMatches(text, Regex("(?<![\\p{L}\\p{N}_])(?:[+-]?$numericValue[%٪]|[%٪][+-]?$numericValue)(?![\\p{L}\\p{N}_])"), TechnicalTokenKind.NUMBER)
-    ranges.addMatches(text, Regex("(?<![\\p{L}\\p{N}_])[+-]?$numericValue[-–][+-]?$numericValue(?![\\p{L}\\p{N}_])"), TechnicalTokenKind.NUMBER)
-    ranges.addMatches(text, Regex("\\bv?\\d+(?:\\.\\d+){1,}\\b"), TechnicalTokenKind.VERSION)
+    addVersionRanges(text, ranges)
     ranges.addMatches(
         text,
-        Regex("\\b[0-9a-f]{7,40}\\b", RegexOption.IGNORE_CASE),
+        hashPattern,
         TechnicalTokenKind.HASH,
     )
-    ranges.addMatches(
-        text,
-        Regex("(?<![\\p{L}\\p{N}_])[+-]?$numericValue(?![\\p{L}\\p{N}_])"),
-        TechnicalTokenKind.NUMBER,
-    )
+    addNumericRanges(text, ranges)
     // UAX #9 W4 keeps `10:30`, `3:1`, and `۱۴۰۵/۰۱/۰۲` as one number. Isolating
     // each side separately would reverse them in an RTL paragraph.
     ranges.addMatches(
@@ -431,28 +474,49 @@ fun findTechnicalTokenRanges(
         validate = { value -> value.any { it == ':' || it == '/' || it == '\u2044' } },
     )
 
+    // Compact labels such as `CN IX`, `API 2`, and `RNA/DNA` are one LTR unit, and
+    // a capital that introduces a formula (`A:`, `X =`) is not English prose.
+    ranges.addMatches(
+        text,
+        numberedLabelPattern,
+        TechnicalTokenKind.IDENTIFIER,
+    )
+    ranges.addMatches(
+        text,
+        slashLabelPattern,
+        TechnicalTokenKind.IDENTIFIER,
+    )
+    ranges.addMatches(
+        text,
+        formulaLabelPattern,
+        TechnicalTokenKind.IDENTIFIER,
+    )
+
     val custom = technicalIdentifiers
         .asSequence()
-        .filter { it.matches(Regex("^[A-Za-z][A-Za-z0-9_.-]*$")) }
+        .filter { it.matches(customIdentifierPattern) }
         .map(String::lowercase)
         .toSet()
     val uppercaseProse = usesUppercaseProse(text)
-    for (match in Regex("\\b[A-Za-z][A-Za-z0-9_.-]*\\b").findAll(text)) {
+    for (match in identifierPattern.findAll(text)) {
         if (isTechnicalIdentifier(match.value, custom, uppercaseProse)) {
             ranges.addRange(text, match.range.first, match.range.last + 1, TechnicalTokenKind.IDENTIFIER)
         }
     }
 
     val sorted = ranges.sortedWith(compareBy<TechnicalTokenRange> { it.start }.thenByDescending { it.end })
+    // Merge positions first: copying the text on every overlap is quadratic.
     val merged = mutableListOf<TechnicalTokenRange>()
     for (range in sorted) {
         val previous = merged.lastOrNull()
         if (previous != null && range.start <= previous.end) {
-            val end = maxOf(previous.end, range.end)
-            merged[merged.lastIndex] = previous.copy(text = text.substring(previous.start, end), end = end)
+            if (range.end > previous.end) merged[merged.lastIndex] = previous.copy(end = range.end)
         } else {
             merged += range
         }
     }
-    return merged
+    return merged.map { range ->
+        if (range.text.length == range.end - range.start) range
+        else range.copy(text = text.substring(range.start, range.end))
+    }
 }

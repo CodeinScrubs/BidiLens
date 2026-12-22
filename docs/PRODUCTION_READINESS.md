@@ -158,8 +158,9 @@ this unmerged branch pins patched 3.1.8. The alert was not dismissed, and a clea
 branch audit is not evidence that public `main` has received the fix.
 
 One reconstructed `Retrieval:` sentence has a Latin character majority despite
-declared Persian intent. Its fixture uses explicit `strategy: 'rtl'` on that
-paragraph; the default heuristic is not advertised as a perfect intent detector.
+declared Persian intent. Its fixture used explicit `strategy: 'rtl'` at that
+time. The default policy now selects RTL from its Persian grammar words, but the
+heuristic is not advertised as a perfect intent detector.
 Every mobile fixture preserves physical-left alignment and logical source.
 No new npm/Maven/native release or proprietary-app integration is established
 by these results.

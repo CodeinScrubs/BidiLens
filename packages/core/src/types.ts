@@ -2,7 +2,9 @@ export type Direction = 'ltr' | 'rtl' | 'neutral';
 export type ResolvedDirection = Exclude<Direction, 'neutral'>;
 /**
  * `content-majority` is the default because a block's base direction belongs
- * to its natural-language prose, not necessarily to its first token. The
+ * to its natural-language prose, not necessarily to its first token. In a block
+ * with both scripts, RTL grammar words decide before letter counts; `majority`
+ * counts letters only. The
  * `semantic-dominant` spelling is retained as an explicit alias for callers
  * that prefer the terminology used in the specification.
  */

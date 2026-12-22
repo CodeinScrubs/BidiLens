@@ -11,40 +11,53 @@ public enum BidiAnalyzer {
         "rollup", "safari", "stencil", "storybook", "tailwind", "turbopack", "vite", "vitest",
     ]
 
-    private static let numericValue = #"[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*"#
-    private static let technicalPatterns: [(String, TechnicalTokenKind, NSRegularExpression.Options)] = [
-        (#"```[\s\S]*?```|~~~[\s\S]*?~~~|`+[^`\r\n]+`+"#, .code, []),
+    private static let ipv4Pattern = #"(?<![A-Za-z0-9_])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![A-Za-z0-9_])"#
+    private static let ipv6Pattern =
+        #"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Fa-f:])"#
+    /// Compact labels such as `CN IX`, `API 2`, and `RNA/DNA` are one LTR unit, and
+    /// a capital that introduces a formula (`A:`, `X =`) is not English prose.
+    private static let labelPatterns = [
+        #"(?<![A-Za-z0-9_])[A-Z]{1,4}\s+(?:[IVXLCDM]{1,8}|[0-9]{1,3})(?![A-Za-z0-9_])"#,
+        #"(?<![A-Za-z0-9_])[A-Z]{1,4}/[A-Z]{1,4}(?![A-Za-z0-9_])"#,
+        #"(?<![A-Za-z0-9_])[A-Z](?![A-Za-z0-9_])(?=\s*(?:=|:|→|->))"#
+    ].compactMap { try? NSRegularExpression(pattern: $0) }
+    /// Compiled once: this runs for every message, and compiling dominates short text.
+    private static let technicalPatterns = technicalPatternSources.compactMap { source, kind, options in
+        (try? NSRegularExpression(pattern: source, options: options)).map { (source, kind, $0) }
+    }
+    private static let technicalPatternSources: [(String, TechnicalTokenKind, NSRegularExpression.Options)] = [
         (#"(?<![\\\p{L}\p{N}_])\\b[A-Za-z0-9_-]+\\b(?![\\\p{L}\p{N}_])"#, .code, []),
         (#"(?<![\\\p{L}\p{N}_])\[\[:<:\]\][A-Za-z0-9_-]+\[\[:>:\]\](?![\\\p{L}\p{N}_])"#, .code, []),
         (#"</?[A-Za-z][^<>\r\n]*>"#, .html, []),
         (#"(?<![A-Za-z0-9_])(?:https?|ftp)://[^\s<>{}"']+"#, .url, [.caseInsensitive]),
-        (#"(?<![A-Za-z0-9_])(?=[A-Za-z0-9_])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![A-Za-z0-9_])"#, .email, [.caseInsensitive]),
         (#"(?<![\p{L}\p{N}_])(?:[A-Za-z]:[\\/]|\.{0,2}/|~/)[^\s<>()\[\]{}"'“”‘’«»]+"#, .path, []),
-        (#"(?<![A-Za-z0-9_])(?=[A-Za-z0-9_])(?:[A-Za-z0-9_.-]+[\\/])+(?:[A-Za-z0-9_.-]+)(?<=[A-Za-z0-9_])(?![A-Za-z0-9_])"#, .path, []),
         (#"(?<![A-Za-z0-9_@])@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*"#, .identifier, [.caseInsensitive]),
         (#"(?:\$\{?[A-Z_][A-Z0-9_]*\}?|%[A-Z_][A-Z0-9_]*%)"#, .identifier, []),
-        (#"(?<![A-Za-z0-9_])(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)(?:[ \t]+(?!(?:"# + TechnicalCommands.prosePattern + #")[.:]*(?![@./\\A-Za-z0-9_:=+-]))(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|"[^"\r\n]*"))+"#, .command, []),
-        (#"(?<![A-Za-z0-9_])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![A-Za-z0-9_])"#, .number, []),
+        (#"(?<![A-Za-z0-9_])(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)(?:[ \t]+(?!(?:"# + TechnicalCommands.prosePattern + #")[.:]*(?![@./\\A-Za-z0-9_:=+-]))(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|"[^"\r\n]*"))++"#, .command, []),
+        (ipv4Pattern, .number, []),
+        (ipv6Pattern, .number, []),
         (#"(?<![\p{L}\p{N}_])\+?[0-9][0-9 ()-]{6,}[0-9](?![\p{L}\p{N}_])"#, .number, []),
         (#"(?<![A-Za-z0-9_])[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}(?:[T ][0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:Z|[+-][0-9]{2}:?[0-9]{2})?)?(?![A-Za-z0-9_])"#, .number, []),
         (#"(?<![A-Za-z0-9_])[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:\s?[AP]M)?(?![A-Za-z0-9_])"#, .number, [.caseInsensitive]),
-        (#"(?<![\p{L}\p{N}_])(?:\p{Sc}[+-]?"# + numericValue + "|[+-]?" + numericValue + #"\p{Sc})(?![\p{L}\p{N}_])"#, .number, []),
-        (#"(?<![\p{L}\p{N}_])(?:[+-]?"# + numericValue + "[%٪]|[%٪][+-]?" + numericValue + #")(?![\p{L}\p{N}_])"#, .number, []),
-        (#"(?<![\p{L}\p{N}_])[+-]?"# + numericValue + "[-–][+-]?" + numericValue + #"(?![\p{L}\p{N}_])"#, .number, []),
         (#"(?<![A-Za-z0-9_])v?[0-9]+(?:\.[0-9]+){1,}(?![A-Za-z0-9_])"#, .version, []),
         (#"(?<![A-Za-z0-9_])[0-9a-f]{7,40}(?![A-Za-z0-9_])"#, .hash, [.caseInsensitive]),
-        (#"(?<![\p{L}\p{N}_])[+-]?"# + numericValue + #"(?![\p{L}\p{N}_])"#, .number, []),
     ]
 
     // UAX #9 W4 keeps `10:30`, `3:1`, and Persian or Arabic slash dates as one
     // number. Isolating each side separately reverses them in RTL paragraphs.
     private static let digitSequencePattern =
-        #"[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*"#
+        #"[0-9\u0660-\u0669\u06F0-\u06F9]+(?:[.,:/\u2044\u066B\u066C][0-9\u0660-\u0669\u06F0-\u06F9]+)*+"#
     private static let digitSequence = try? NSRegularExpression(pattern: digitSequencePattern)
     private static let plainNumber = try? NSRegularExpression(
         pattern: #"\A[%\u066A]?"# + digitSequencePattern + #"[%\u066A]?\z"#
     )
 
+    private static let prosePattern = try? NSRegularExpression(
+        pattern: #"(?<![A-Za-z0-9_])[A-Za-z]{2,}(?![A-Za-z0-9_])"#
+    )
+    private static let identifierPattern = try? NSRegularExpression(
+        pattern: #"(?<![A-Za-z0-9_])[A-Za-z][A-Za-z0-9_.-]*(?<=[A-Za-z0-9_])(?![A-Za-z0-9_])"#
+    )
     private static let commandPrefix = try? NSRegularExpression(pattern: #"^([a-z]+)[ \t]+('[^']*'|"[^"]*"|[^ \t]+)"#)
 
     public static func detectDirection(
@@ -65,7 +78,7 @@ public enum BidiAnalyzer {
         var rawOptions = options
         rawOptions.excludeTechnicalTokens = false
         let raw = count(text, options: rawOptions, technical: [])
-        let direction = resolve(adjusted.counts, first: adjusted.first, options: options)
+        let direction = resolve(text, adjusted.counts, first: adjusted.first, options: options)
         let resolved = direction != .neutral
             ? direction
             : options.fallback != .neutral ? options.fallback : options.inheritedDirection
@@ -135,10 +148,7 @@ public enum BidiAnalyzer {
     /// identifier signal. `PLEASE READ THIS WARNING` is emphasized natural
     /// language; the same `API` token inside mixed-case prose is an acronym.
     private static func usesUppercaseProse(_ text: String) -> Bool {
-        guard let regex = try? NSRegularExpression(
-            pattern: #"(?<![A-Za-z0-9_])[A-Za-z]{2,}(?![A-Za-z0-9_])"#,
-            options: []
-        ) else { return false }
+        guard let regex = prosePattern else { return false }
         let string = text as NSString
         let matches = regex.matches(in: text, range: NSRange(location: 0, length: string.length))
         var capitalized = 0
@@ -160,10 +170,12 @@ public enum BidiAnalyzer {
         customIdentifiers: Set<String> = []
     ) -> [TechnicalTokenRange] {
         let fullRange = NSRange(location: 0, length: (text as NSString).length)
-        var ranges = mathRanges(text)
+        var ranges: [TechnicalTokenRange] = []
+        CodeRanges.add(text, to: &ranges)
+        ranges += mathRanges(text)
         let normalizedCustomIdentifiers = Set(customIdentifiers.map { $0.lowercased() })
-        for (pattern, kind, options) in technicalPatterns {
-            guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else { continue }
+        EmailAndPathRanges.add(text, to: &ranges)
+        for (pattern, kind, regex) in technicalPatterns {
             for match in regex.matches(in: text, range: fullRange) {
                 if kind == .command {
                     let command = (text as NSString).substring(with: match.range) as NSString
@@ -178,29 +190,13 @@ public enum BidiAnalyzer {
                 guard length > 0 else { continue }
                 let range = match.range.location..<(match.range.location + length)
                 let value = UnicodeClassifier.substring(text, utf16Range: range)
-                let standaloneFence = kind == .code
-                    && (value.hasPrefix("```") || value.hasPrefix("~~~"))
-                    && !UnicodeClassifier.enumerate(text).contains {
-                        ($0.utf16 < range.lowerBound || $0.utf16 >= range.upperBound)
-                            && UnicodeClassifier.classifyNatural($0.scalar.value) != .neutral
-                    }
-                if standaloneFence {
-                    addStandaloneFenceDelimiters(
-                        text,
-                        range: range,
-                        value: value,
-                        ranges: &ranges
-                    )
-                } else {
-                    ranges.append(TechnicalTokenRange(
-                        text: value,
-                        utf16Range: range,
-                        kind: kind
-                    ))
-                }
+                if pattern == ipv4Pattern, !CodeRanges.isIPv4(value) { continue }
+                if pattern == ipv6Pattern, !CodeRanges.isIPv6(value) { continue }
+                ranges.append(TechnicalTokenRange(text: value, utf16Range: range, kind: kind))
             }
         }
 
+        NumericRanges.add(text, to: &ranges)
         for match in digitSequence?.matches(in: text, range: fullRange) ?? [] {
             let value = (text as NSString).substring(with: match.range)
             guard value.contains(where: { $0 == ":" || $0 == "/" || $0 == "\u{2044}" }) else { continue }
@@ -211,11 +207,18 @@ public enum BidiAnalyzer {
             ))
         }
 
+        for regex in labelPatterns {
+            for match in regex.matches(in: text, range: fullRange) {
+                ranges.append(TechnicalTokenRange(
+                    text: (text as NSString).substring(with: match.range),
+                    utf16Range: match.range.location..<(match.range.location + match.range.length),
+                    kind: .identifier
+                ))
+            }
+        }
+
         let uppercaseProse = usesUppercaseProse(text)
-        if let regex = try? NSRegularExpression(
-            pattern: #"(?<![A-Za-z0-9_])[A-Za-z][A-Za-z0-9_.-]*(?<=[A-Za-z0-9_])(?![A-Za-z0-9_])"#,
-            options: []
-        ) {
+        if let regex = identifierPattern {
             for match in regex.matches(in: text, range: fullRange) {
                 let token = (text as NSString).substring(with: match.range)
                 let technical = isKnownTechnicalWord(token, normalizedCustomIdentifiers)
@@ -246,59 +249,22 @@ public enum BidiAnalyzer {
                 ? $0.utf16Range.upperBound > $1.utf16Range.upperBound
                 : $0.utf16Range.lowerBound < $1.utf16Range.lowerBound
         }
-        var merged: [TechnicalTokenRange] = []
-        for range in ranges {
-            if let previous = merged.last, range.utf16Range.lowerBound <= previous.utf16Range.upperBound {
-                let combined = previous.utf16Range.lowerBound..<max(
-                    previous.utf16Range.upperBound,
-                    range.utf16Range.upperBound
-                )
-                merged[merged.count - 1] = TechnicalTokenRange(
-                    text: UnicodeClassifier.substring(text, utf16Range: combined),
-                    utf16Range: combined,
-                    kind: previous.kind
-                )
+        // Merge positions first: copying the text on every overlap is quadratic.
+        var merged: [(range: Range<Int>, kind: TechnicalTokenKind)] = []
+        for token in ranges {
+            let range = token.utf16Range
+            if let previous = merged.last?.range, range.lowerBound <= previous.upperBound {
+                merged[merged.count - 1].range = previous.lowerBound..<max(previous.upperBound, range.upperBound)
             } else {
-                merged.append(range)
+                merged.append((range, token.kind))
             }
         }
-        return merged
-    }
-
-    private static func addStandaloneFenceDelimiters(
-        _ text: String,
-        range: Range<Int>,
-        value: String,
-        ranges: inout [TechnicalTokenRange]
-    ) {
-        let units = Array(value.utf16)
-        let firstMarkerLength = units.prefix { $0 == 0x60 || $0 == 0x7e }.count
-        let firstCodeLength = 2 * (firstMarkerLength / 2)
-        if firstCodeLength > 0 {
-            let codeRange = range.lowerBound..<(range.lowerBound + firstCodeLength)
-            ranges.append(TechnicalTokenRange(
-                text: UnicodeClassifier.substring(text, utf16Range: codeRange),
-                utf16Range: codeRange,
-                kind: .code
-            ))
-        }
-
-        let closingStart = (units.lastIndex(of: 0x0a).map { $0 + 1 }) ?? 0
-        var closingMarkerLength = 0
-        while closingStart + closingMarkerLength < units.count
-                && (units[closingStart + closingMarkerLength] == 0x60
-                    || units[closingStart + closingMarkerLength] == 0x7e) {
-            closingMarkerLength += 1
-        }
-        let closingCodeLength = 2 * (closingMarkerLength / 2)
-        if closingCodeLength > 0 {
-            let start = range.lowerBound + closingStart
-            let codeRange = start..<(start + closingCodeLength)
-            ranges.append(TechnicalTokenRange(
-                text: UnicodeClassifier.substring(text, utf16Range: codeRange),
-                utf16Range: codeRange,
-                kind: .code
-            ))
+        return merged.map { token in
+            TechnicalTokenRange(
+                text: UnicodeClassifier.substring(text, utf16Range: token.range),
+                utf16Range: token.range,
+                kind: token.kind
+            )
         }
     }
 
@@ -393,6 +359,7 @@ public enum BidiAnalyzer {
     }
 
     private static func resolve(
+        _ text: String,
         _ counts: StrongCharacterCounts,
         first: BidiDirection,
         options: BidiOptions
@@ -406,6 +373,10 @@ public enum BidiAnalyzer {
             return first == .neutral ? options.fallback : first
         case .contentMajority:
             if counts.total < options.minimumStrongCharacters { return options.fallback }
+            if options.excludeTechnicalTokens, counts.rightToLeft > 0, counts.leftToRight > 0,
+               GrammarEvidence.hasRTLGrammar(text) {
+                return .rightToLeft
+            }
             if counts.rightToLeft > counts.leftToRight,
                Double(counts.rightToLeft) / Double(counts.total) >= options.majorityThreshold {
                 return .rightToLeft
@@ -440,23 +411,16 @@ public enum BidiAnalyzer {
         blockDirection: BidiDirection,
         technical recognized: [TechnicalTokenRange]
     ) -> [BidiIsolation] {
-        let runs = segmentDirectionalRuns(text)
+        let source = ScalarSource(text)
+        let runs = segmentDirectionalRuns(source.items)
         let technical = blockDirection == .leftToRight
-            ? withoutEnclosedNumbers(text, technical: recognized, runs: runs)
+            ? withoutEnclosedNumbers(source.items, technical: recognized, runs: runs)
             : recognized
-        var result = technical.map { range in
-            BidiIsolation(
-                text: range.text,
+        var spans = technical.map { token in
+            IsolationSpan(
                 direction: .leftToRight,
-                utf16Range: range.utf16Range,
-                codePointRange: UnicodeClassifier.codePointOffset(
-                    text,
-                    utf16Offset: range.utf16Range.lowerBound
-                )..<UnicodeClassifier.codePointOffset(
-                    text,
-                    utf16Offset: range.utf16Range.upperBound
-                ),
-                kind: BidiIsolationKind(rawValue: range.kind.rawValue) ?? .identifier
+                range: source.scalarRange(token.utf16Range),
+                kind: BidiIsolationKind(rawValue: token.kind.rawValue) ?? .identifier
             )
         }
         var technicalIndex = 0
@@ -467,48 +431,88 @@ public enum BidiAnalyzer {
                 technicalIndex += 1
             }
             var cursor = run.range.lowerBound
-            var index = technicalIndex
-            while index < technical.count {
-                let technicalRange = technical[index].utf16Range
-                if technicalRange.upperBound <= cursor {
-                    index += 1
-                    continue
-                }
-                if technicalRange.lowerBound >= run.range.upperBound { break }
-                let partEnd = min(technicalRange.lowerBound, run.range.upperBound)
-                if cursor < partEnd {
+            for token in technical[technicalIndex...] {
+                let range = token.utf16Range
+                if range.lowerBound >= run.range.upperBound || cursor >= run.range.upperBound { break }
+                if cursor < range.lowerBound {
                     addOppositeRun(
-                        text,
-                        result: &result,
+                        source.items,
+                        to: &spans,
                         direction: run.direction,
-                        originalRange: cursor..<partEnd
+                        range: source.scalarRange(cursor..<range.lowerBound)
                     )
                 }
-                cursor = max(cursor, technicalRange.upperBound)
-                if cursor >= run.range.upperBound { break }
-                index += 1
+                cursor = max(cursor, range.upperBound)
             }
             if cursor < run.range.upperBound {
                 addOppositeRun(
-                    text,
-                    result: &result,
+                    source.items,
+                    to: &spans,
                     direction: run.direction,
-                    originalRange: cursor..<run.range.upperBound
+                    range: source.scalarRange(cursor..<run.range.upperBound)
                 )
             }
         }
-        return normalizeIsolationPlan(text, isolations: result)
+        return graphemeSafePlan(source.items, normalizeIsolationPlan(source.items, spans)).map { span in
+            let range = source.utf16Range(span.range)
+            return BidiIsolation(
+                text: UnicodeClassifier.substring(text, utf16Range: range),
+                direction: span.direction,
+                utf16Range: range,
+                codePointRange: span.range,
+                kind: span.kind
+            )
+        }
+    }
+
+    /// Planning works on scalar positions only. Text and UTF-16 offsets are
+    /// filled in once at the end, so a long message stays linear.
+    private struct IsolationSpan {
+        var direction: BidiDirection
+        var range: Range<Int>
+        var kind: BidiIsolationKind
+    }
+
+    /// Constant-time conversion between UTF-16 and scalar positions.
+    private struct ScalarSource {
+        let items: [UnicodeClassifier.Item]
+        private let scalarIndex: [Int]
+
+        init(_ text: String) {
+            items = UnicodeClassifier.enumerate(text)
+            var index: [Int] = []
+            index.reserveCapacity(text.utf16.count + 1)
+            for item in items {
+                index.append(item.codePoint)
+                // The middle of a surrogate pair rounds up to the next scalar.
+                if item.scalar.value > 0xffff { index.append(item.codePoint + 1) }
+            }
+            index.append(items.count)
+            scalarIndex = index
+        }
+
+        func scalarRange(_ range: Range<Int>) -> Range<Int> {
+            scalarIndex[range.lowerBound]..<scalarIndex[range.upperBound]
+        }
+
+        func utf16Range(_ range: Range<Int>) -> Range<Int> {
+            utf16(range.lowerBound)..<utf16(range.upperBound)
+        }
+
+        private func utf16(_ index: Int) -> Int {
+            index < items.count ? items[index].utf16 : scalarIndex.count - 1
+        }
     }
 
     /// Drops plain numbers that an RTL phrase encloses. In an LTR block,
     /// isolating them would cut one RTL phrase into siblings laid out left to
     /// right.
     private static func withoutEnclosedNumbers(
-        _ text: String,
+        _ items: [UnicodeClassifier.Item],
         technical: [TechnicalTokenRange],
         runs: [DirectionalRun]
     ) -> [TechnicalTokenRange] {
-        let strongOffsets = UnicodeClassifier.enumerate(text).filter {
+        let strongOffsets = items.filter {
             UnicodeClassifier.classifyNatural($0.scalar.value) == .rightToLeft
         }.map { $0.utf16 }
         var runIndex = 0
@@ -542,8 +546,7 @@ public enum BidiAnalyzer {
         var range: Range<Int>
     }
 
-    private static func segmentDirectionalRuns(_ text: String) -> [DirectionalRun] {
-        let items = UnicodeClassifier.enumerate(text)
+    private static func segmentDirectionalRuns(_ items: [UnicodeClassifier.Item]) -> [DirectionalRun] {
         guard let firstItem = items.first else { return [] }
         var raw: [DirectionalRun] = []
         var currentDirection = UnicodeClassifier.classifyNatural(firstItem.scalar.value)
@@ -598,46 +601,29 @@ public enum BidiAnalyzer {
         return merged
     }
 
-    private static func trimNeutralBoundaries(
-        _ text: String,
+    private static func addOppositeRun(
+        _ items: [UnicodeClassifier.Item],
+        to spans: inout [IsolationSpan],
+        direction: BidiDirection,
         range: Range<Int>
-    ) -> Range<Int> {
-        let items = UnicodeClassifier.enumerate(text)
+    ) {
+        func isOuterNeutral(_ scalar: UnicodeScalar) -> Bool {
+            UnicodeClassifier.classifyNatural(scalar.value) == .neutral
+                && !UnicodeClassifier.isCombiningMark(scalar.value)
+        }
         var start = range.lowerBound
         var end = range.upperBound
-        while start < end,
-              let item = items.first(where: { $0.utf16 == start }),
-              UnicodeClassifier.classifyNatural(item.scalar.value) == .neutral,
-              !UnicodeClassifier.isCombiningMark(item.scalar.value) {
-            start += item.scalar.value > 0xffff ? 2 : 1
-        }
-        while end > start,
-              let item = items.last(where: { $0.utf16 < end }),
-              UnicodeClassifier.classifyNatural(item.scalar.value) == .neutral,
-              !UnicodeClassifier.isCombiningMark(item.scalar.value) {
-            end = item.utf16
-        }
-        return start..<end
+        while start < end, isOuterNeutral(items[start].scalar) { start += 1 }
+        while end > start, isOuterNeutral(items[end - 1].scalar) { end -= 1 }
+        guard start < end else { return }
+        spans.append(IsolationSpan(direction: direction, range: start..<end, kind: .oppositeDirectionRun))
     }
 
-    private static func addOppositeRun(
-        _ text: String,
-        result: inout [BidiIsolation],
-        direction: BidiDirection,
-        originalRange: Range<Int>
-    ) {
-        let range = trimNeutralBoundaries(text, range: originalRange)
-        guard !range.isEmpty else { return }
-        result.append(BidiIsolation(
-            text: UnicodeClassifier.substring(text, utf16Range: range),
-            direction: direction,
-            utf16Range: range,
-            codePointRange: UnicodeClassifier.codePointOffset(
-                text,
-                utf16Offset: range.lowerBound
-            )..<UnicodeClassifier.codePointOffset(text, utf16Offset: range.upperBound),
-            kind: .oppositeDirectionRun
-        ))
+    private static func isParagraphBreak(_ scalar: UnicodeScalar) -> Bool {
+        switch scalar.value {
+        case 0x0a, 0x0d, 0x85, 0x1c...0x1e, 0x2029: return true
+        default: return false
+        }
     }
 
     /// RTL punctuation separates LTR fragments of an RTL sentence. ASCII
@@ -645,122 +631,113 @@ public enum BidiAnalyzer {
     private static let hardFragmentSeparators: Set<UInt32> = [0x060c, 0x061b, 0x061f, 0x7c]
 
     private static func normalizeIsolationPlan(
-        _ text: String,
-        isolations: [BidiIsolation]
-    ) -> [BidiIsolation] {
-        var split: [BidiIsolation] = []
+        _ items: [UnicodeClassifier.Item],
+        _ isolations: [IsolationSpan]
+    ) -> [IsolationSpan] {
+        var split: [IsolationSpan] = []
         for isolation in isolations {
             // An RTL phrase in an LTR block is never split; its own order is RTL.
             guard isolation.kind == .oppositeDirectionRun, isolation.direction != .rightToLeft else {
                 split.append(isolation)
                 continue
             }
-            var pieceStart = isolation.utf16Range.lowerBound
-            for item in UnicodeClassifier.enumerate(text)
-            where isolation.utf16Range.contains(item.utf16) {
-                let end = item.utf16 + (item.scalar.value > 0xffff ? 2 : 1)
-                if hardFragmentSeparators.contains(item.scalar.value) {
-                    addNormalizedPiece(
-                        text,
-                        split: &split,
-                        template: isolation,
-                        originalRange: pieceStart..<item.utf16
-                    )
-                    pieceStart = end
-                }
+            var pieceStart = isolation.range.lowerBound
+            for index in isolation.range where hardFragmentSeparators.contains(items[index].scalar.value) {
+                addOppositeRun(items, to: &split, direction: isolation.direction, range: pieceStart..<index)
+                pieceStart = index + 1
             }
-            addNormalizedPiece(
-                text,
-                split: &split,
-                template: isolation,
-                originalRange: pieceStart..<isolation.utf16Range.upperBound
+            addOppositeRun(
+                items,
+                to: &split,
+                direction: isolation.direction,
+                range: pieceStart..<isolation.range.upperBound
             )
         }
-
-        var merged: [BidiIsolation] = []
-        for isolation in split.sorted(by: {
-            $0.utf16Range.lowerBound == $1.utf16Range.lowerBound
-                ? $0.utf16Range.upperBound < $1.utf16Range.upperBound
-                : $0.utf16Range.lowerBound < $1.utf16Range.lowerBound
-        }) {
-            if let previous = merged.last {
-                let nonOverlapping = previous.utf16Range.upperBound <= isolation.utf16Range.lowerBound
-                let gap: String? = nonOverlapping ? UnicodeClassifier.substring(
-                    text,
-                    utf16Range: previous.utf16Range.upperBound..<isolation.utf16Range.lowerBound
-                ) : nil
-                let orderedGap = gap.map {
-                    $0.allSatisfy(\.isWhitespace) || (previous.direction == .leftToRight
-                        && $0.trimmingCharacters(in: CharacterSet(charactersIn: " \t")) == "+")
-                } ?? false
-                if previous.direction == isolation.direction && orderedGap {
-                    let range = previous.utf16Range.lowerBound..<isolation.utf16Range.upperBound
-                    merged[merged.count - 1] = BidiIsolation(
-                        text: UnicodeClassifier.substring(text, utf16Range: range),
-                        direction: previous.direction,
-                        utf16Range: range,
-                        codePointRange: (
-                            previous.codePointRange.lowerBound
-                        )..<UnicodeClassifier.codePointOffset(
-                                text,
-                                utf16Offset: range.upperBound
-                            ),
-                        kind: previous.kind == isolation.kind
-                            ? previous.kind
-                            : .oppositeDirectionRun
-                    )
-                    continue
-                }
-            }
-            merged.append(isolation)
+        split.sort {
+            $0.range.lowerBound == $1.range.lowerBound
+                ? $0.range.upperBound < $1.range.upperBound
+                : $0.range.lowerBound < $1.range.lowerBound
         }
-        let units = Array(text.utf16)
-        var paragraphs: [BidiIsolation] = []
-        for isolation in merged {
-            var start = isolation.utf16Range.lowerBound
-            func append(_ end: Int) {
-                guard start < end else { return }
-                paragraphs.append(BidiIsolation(
-                    text: UnicodeClassifier.substring(text, utf16Range: start..<end),
-                    direction: isolation.direction,
-                    utf16Range: start..<end,
-                    codePointRange: UnicodeClassifier.codePointOffset(text, utf16Offset: start)..<UnicodeClassifier.codePointOffset(text, utf16Offset: end),
-                    kind: isolation.kind
-                ))
-            }
-            for index in isolation.utf16Range {
-                if [0x0a, 0x0d, 0x85, 0x1c, 0x1d, 0x1e, 0x2029].contains(units[index]) {
-                    append(index)
-                    start = index + 1
-                }
-            }
-            if start == isolation.utf16Range.lowerBound {
-                paragraphs.append(isolation)
+
+        var merged: [IsolationSpan] = []
+        for isolation in split {
+            if let previous = merged.last,
+               previous.direction == isolation.direction,
+               previous.range.upperBound <= isolation.range.lowerBound,
+               isOrderedGap(items[previous.range.upperBound..<isolation.range.lowerBound], previous.direction) {
+                merged[merged.count - 1].range = previous.range.lowerBound..<isolation.range.upperBound
+                if previous.kind != isolation.kind { merged[merged.count - 1].kind = .oppositeDirectionRun }
             } else {
-                append(isolation.utf16Range.upperBound)
+                merged.append(isolation)
+            }
+        }
+
+        var paragraphs: [IsolationSpan] = []
+        for isolation in merged {
+            var piece = isolation
+            var start = isolation.range.lowerBound
+            for index in isolation.range where isParagraphBreak(items[index].scalar) {
+                if start < index {
+                    piece.range = start..<index
+                    paragraphs.append(piece)
+                }
+                start = index + 1
+            }
+            if start < isolation.range.upperBound {
+                piece.range = start..<isolation.range.upperBound
+                paragraphs.append(piece)
             }
         }
         return paragraphs
     }
 
-    private static func addNormalizedPiece(
-        _ text: String,
-        split: inout [BidiIsolation],
-        template: BidiIsolation,
-        originalRange: Range<Int>
-    ) {
-        let range = trimNeutralBoundaries(text, range: originalRange)
-        guard !range.isEmpty else { return }
-        split.append(BidiIsolation(
-            text: UnicodeClassifier.substring(text, utf16Range: range),
-            direction: template.direction,
-            utf16Range: range,
-            codePointRange: UnicodeClassifier.codePointOffset(
-                text,
-                utf16Offset: range.lowerBound
-            )..<UnicodeClassifier.codePointOffset(text, utf16Offset: range.upperBound),
-            kind: template.kind
-        ))
+    /// Whitespace, or a `+` between LTR terms, keeps two isolates in one phrase.
+    private static func isOrderedGap(
+        _ gap: ArraySlice<UnicodeClassifier.Item>,
+        _ direction: BidiDirection
+    ) -> Bool {
+        if gap.allSatisfy({ $0.scalar.properties.isWhitespace }) { return true }
+        guard direction == .leftToRight else { return false }
+        return gap.filter { $0.scalar != " " && $0.scalar != "\t" }.map(\.scalar) == ["+"]
     }
 
+    /// Widens isolates to whole graphemes. Mirrors graphemeSafePlan in the web core.
+    private static func graphemeSafePlan(
+        _ items: [UnicodeClassifier.Item],
+        _ plan: [IsolationSpan]
+    ) -> [IsolationSpan] {
+        var result: [IsolationSpan] = []
+        var conflictedEnd = -1
+        for isolation in plan {
+            var first = isolation.range.lowerBound
+            var last = isolation.range.upperBound
+            while first > 0 {
+                let before = items[first - 1].scalar
+                guard !isParagraphBreak(before),
+                      UnicodeClassifier.extendsGrapheme(items[first].scalar.value)
+                        || UnicodeClassifier.prependsGrapheme(before.value) else { break }
+                first -= 1
+            }
+            while last < items.count, UnicodeClassifier.extendsGrapheme(items[last].scalar.value) { last += 1 }
+            if first < conflictedEnd {
+                conflictedEnd = max(conflictedEnd, last)
+                continue
+            }
+            if let previous = result.last {
+                let end = previous.range.upperBound
+                if previous.direction != isolation.direction, first < end {
+                    // Never impose two directions on parts of one grapheme.
+                    result.removeLast()
+                    conflictedEnd = max(end, last)
+                    continue
+                }
+                if previous.direction == isolation.direction, first <= end {
+                    result[result.count - 1].range = previous.range.lowerBound..<max(end, last)
+                    continue
+                }
+            }
+            result.append(IsolationSpan(direction: isolation.direction, range: first..<last, kind: isolation.kind))
+        }
+        return result
+    }
 }

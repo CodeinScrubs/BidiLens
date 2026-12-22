@@ -64,7 +64,10 @@ options are supplied, the explicit Markdown boundary policy takes precedence
 in core and framework rendering.
 
 The default `content-majority` policy excludes technical tokens before
-counting natural-language evidence. Raw-text analysis recognizes closed
+counting natural-language evidence. When a block contains both scripts, grammar
+words decide before letter counts: `spherocyte واضح ندارد` is RTL because its
+verb is Persian, although most letters are Latin. Set `strategy: 'majority'` to
+count letters only. Raw-text analysis recognizes closed
 multiline backtick/tilde fences embedded in surrounding prose; standalone and
 incomplete fences retain their literal evidence. Parser-aware Markdown
 integrations remain the preferred path for structured documents. Use
