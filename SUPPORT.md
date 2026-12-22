@@ -25,6 +25,8 @@ Kotlin, Views, and Compose libraries. Swift/UIKit/SwiftUI, .NET/WPF, and Rust
 implementations are available in source with platform CI gates; they are not
 registry releases or production-certified integrations.
 
+Tested versions are in the [compatibility guide](docs/COMPATIBILITY.md).
+
 Use the [release status](README.md), [platform limitations](docs/LIMITATIONS.md),
 and [production review](docs/PRODUCTION_READINESS.md) to distinguish published
 artifacts, unreleased fixes, supported renderer boundaries, and remaining
