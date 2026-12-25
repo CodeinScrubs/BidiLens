@@ -1,0 +1,20 @@
+/*
+ * Used only on elements that page.ts has marked. The `dir` attribute does most
+ * of the work; these rules handle sides that Google fixes to left or right.
+ */
+[data-bidilens-dir="rtl"][data-bidilens-align] { text-align: right !important; }
+[data-bidilens-dir="ltr"][data-bidilens-align] { text-align: left !important; }
+
+/* No specificity, so any alignment of the page itself wins. */
+:where([data-bidilens-align] [data-bidilens-dir]:not([data-bidilens-align])) { text-align: start; }
+
+/* Browsers align a list item to the side of its list, not to its own. */
+:where(li[data-bidilens-dir]) { text-align: start; }
+
+/* Google fades the end of a long query, which is now the start. */
+:is(input, textarea)[data-bidilens-dir] { mask-image: none !important; }
+
+[data-bidilens-gap] { margin-inline-start: var(--bidilens-gap) !important; }
+
+/* An invisible left-to-right mark keeps `8 Oct 2023` in one piece. */
+[data-bidilens-lead]::before { content: "\200e" / ""; }

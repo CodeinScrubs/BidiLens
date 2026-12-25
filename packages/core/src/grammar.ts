@@ -7,7 +7,7 @@ import { isDefaultParagraphBoundaryCharacter } from './paragraph.js';
 // are the evidence. Arabic yeh and kaf are stored in their Persian forms.
 
 /** Finite verbs and copulas: evidence wherever they occur outside quotes. */
-export const RTL_CLAUSE_WORDS = 'است هست هستند نیست نیستند بود بودند نبود شد شدند نشد باشد باشند دارد دارند ندارد ندارند داره نداره داشت می نمی '
+export const RTL_CLAUSE_WORDS = 'است هست هستند نیست نیستند بود بودند نبود شد شدند نشد باشد باشند دارد دارند ندارد ندارند داره نداره داشت چیست چیه کیست کجاست می نمی '
   + 'میشود نمیشود میشوند میشه نمیشه میکند نمیکند میکنند میکنم میکنیم میکنه میتواند نمیتواند میتوانند میتوان میدهد میدهند میگوید میخواهد میخواهم کرد کردند کنید کنیم کنم کند کنند باید '
   + 'کان کانت یکون تکون لیس لیست یمکن یجب یوجد '
   + 'יש אין היה הייתה היתה היו '

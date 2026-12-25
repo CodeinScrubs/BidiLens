@@ -17,7 +17,11 @@ const rtlSentences = [
   'استخدم الـAPI مع authentication token',
   'ה-API של GitHub',
   'הפעל את ה-Docker container לפני deployment',
-  'authentication service ٹھیک ہے'
+  'authentication service ٹھیک ہے',
+  'placenta accreta چیست',
+  'machine learning چیه؟',
+  'Guido van Rossum کیست؟',
+  'Silicon Valley کجاست؟'
 ];
 
 const ltrSentences = [
@@ -36,7 +40,9 @@ const ltrSentences = [
   'Chapter 3: از تهران',
   'Hepatitis A کبد',
   'Install IT support for کتاب',
-  'Meeting notes say שלום 10:30 שלום today'
+  'Meeting notes say שלום 10:30 שלום today',
+  'In Persian, "چیست" means "what is"',
+  'best restaurants in تهران'
 ];
 
 describe('sentence grammar as direction evidence', () => {

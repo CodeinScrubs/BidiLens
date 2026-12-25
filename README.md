@@ -73,6 +73,10 @@ BidiLens chose the wrong direction for 55, `dir="auto"` for 1,202, and the best
 other npm library tested for 478. That library did better on lines from English
 files. See the [direction benchmark](docs/DIRECTION_BENCHMARK.md).
 
+**Is Google Search the problem?** The [browser extension](apps/extension/README.md)
+fixes right-to-left answers and results on English Google pages in Chromium
+browsers and Firefox. It is not in a store yet, so you load it yourself.
+
 **Adding BidiLens to an existing app?** Follow the
 [integration guide](docs/GETTING_STARTED.md) for one-package setup, copyable
 recipes, compatibility checks, and rollback. You do not need every package

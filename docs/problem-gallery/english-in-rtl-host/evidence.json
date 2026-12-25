@@ -1,7 +1,7 @@
 {
   "id": "english-in-rtl-host",
   "title": "English prose inside an RTL container",
-  "capturedAt": "2026-12-25T18:45:01.236Z",
+  "capturedAt": "2026-12-25T19:46:38.368Z",
   "renderer": "Chromium 161.0.8219.4",
   "artifactStatus": "unreleased source checkout; not a deployed host integration",
   "baseline": "rtl",

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width">
+    <meta name="color-scheme" content="light dark">
+    <title>BidiLens</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main>
+      <h1><img src="icons/icon-48.png" width="24" height="24" alt=""> BidiLens</h1>
+      <p>Persian, Arabic, Hebrew and Urdu text on Google Search is laid out from right to left. English stays as it is.</p>
+      <form id="settings">
+        <label>
+          <span>Fix text on Google Search</span>
+          <input type="checkbox" role="switch" name="enabled">
+        </label>
+        <label>
+          <span>Fix the search box while I type</span>
+          <input type="checkbox" role="switch" name="searchBox">
+        </label>
+      </form>
+      <p class="note" id="status" role="status"></p>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

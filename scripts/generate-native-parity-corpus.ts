@@ -19,6 +19,8 @@ const authored: readonly Authored[] = [
   ['rtl', 'macrophageها phagocytosis'],
   ['rtl', 'macrophage‌ها phagocytosis'],
   ['rtl', '"The Lord of the Rings" یک فیلم است'],
+  ['rtl', 'placenta accreta چیست'],
+  ['rtl', 'Silicon Valley کجاست؟'],
   ['rtl', 'استخدم الـAPI مع authentication token'],
   ['rtl', 'Machine learning في المستشفى'],
   ['rtl', 'ה-API של GitHub'],
