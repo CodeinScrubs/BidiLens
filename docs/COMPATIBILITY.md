@@ -16,6 +16,9 @@ that npm accepts the version, not that every version in it was tested.
 | `@playwright/test` | `>=1.50.0 <2` | The version pinned in `pnpm-lock.yaml` |
 | Browsers | Not enforced | Chromium, Firefox and WebKit from the pinned Playwright, on Windows |
 
+- **Checked by hand, not in CI.** On 2026-12-25 the packed Vue adapter worked with
+  Vue 3.5.0, and the packed Svelte adapter with Svelte 4.0.0, 4.2.20 and 5.0.0,
+  including server rendering.
 - **Module format.** Packages are ES modules with no CommonJS build. From
   CommonJS, use `await import('@bidilens/core')`.
 - **Bundling.** Packages are marked free of side effects, except
