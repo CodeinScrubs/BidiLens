@@ -48,12 +48,12 @@ const RTL_DIGIT = /[\u0660-\u0669\u06F0-\u06F9]/u;
 /** Digits, vulgar fractions, superscripts and subscripts. */
 const DIGIT = /[0-9\u0660-\u0669\u06F0-\u06F9\u00B2\u00B3\u00B9\u00BC-\u00BE\u2070-\u209C\u2150-\u215F]/u;
 /** Symbols that hold one unspaced term together. Commas and colons do not. */
-const SYMBOLS = '-\u2010\u2011\u2013\u2212+=<>\u2264\u2265\u2260\u2248~\u00B1\u00D7\u00F7*^/\\\u00B0\'\u2019\u2032\u2033%\u066A\u2030_.\u00B7#$\u20AC\u00A3@&\u00AE\u2122\u2190\u2192\u2194\u21D2';
-const OPERATORS = new Set(['+', '=', '<', '>', '\u2264', '\u2265', '\u2260', '\u2248', '~', '\u00B1', '\u00D7', '\u00F7', '*', '^', '\u2212', '&', '==', '<=', '>=', '!=']);
+const SYMBOLS = '-\u2010\u2011\u2013\u2212+=<>\u2264\u2265\u2260\u2248~\u00B1\u00D7\u00F7*^/\\\u00B0\'\u2019\u2032\u2033%\u066A\u2030_.\u00B7#$\u20AC\u00A3@&\u00AE\u2122\u2190\u2191\u2192\u2193\u2194\u21D2';
+const OPERATOR = /^(?:[+=<>\u2264\u2265\u2260\u2248~\u00B1\u00D7\u00F7*^\u2212&/\u2190\u2192\u2194\u21D0\u21D2\u21D4\u27F5\u27F6\u27F9]|[=<>!]=|->|<-|=>)$/u;
 /** Signs that may open a term before any word, and only before a number. */
-const WORD_PREFIX = '#@$\u20AC\u00A3.\u00B0';
+const WORD_PREFIX = '#@$\u20AC\u00A3.\u00B0\u2191\u2193';
 const NUMBER_PREFIX = '\u00B1~\u2248<>\u2264\u2265+\u2212-';
-const SUFFIX = '+\u2212\u00B0\u2032\u2033%\u066A\u2030#\u00AE\u2122$\u20AC\u00A3';
+const SUFFIX = '+\u2212\u00B0\u2032\u2033%\u066A\u2030#\u00AE\u2122$\u20AC\u00A3\u2191\u2193';
 
 const isDigit = (character: string | undefined): boolean => character !== undefined && DIGIT.test(character);
 /** `1,000` and `10:30` hold together; a comma or colon elsewhere separates. */
@@ -126,7 +126,7 @@ export function joinsTerms(text: string, start: number, end: number): boolean {
   let last = end;
   while (first < last && /[ \t]/u.test(text[first]!)) first += 1;
   while (last > first && /[ \t]/u.test(text[last - 1]!)) last -= 1;
-  if (last - first <= 2 && OPERATORS.has(text.slice(first, last))) return true;
+  if (last - first <= 2 && OPERATOR.test(text.slice(first, last))) return true;
   if (first !== start || last !== end || start === end) return false;
   if (end - start === 1 && endsListMarker(text, start)) return false;
   for (let index = start; index < end; index += 1) if (!isTight(text, index)) return false;

@@ -230,10 +230,9 @@ editable selection. `UITextView` and `UITextField` use the native
 `UITextInput.setBaseWritingDirection` API; `UILabel` uses a copied paragraph
 style whose base direction and alignment are separate fields. The adapter does
 not force the layout direction of a screen or mirror sibling controls.
-The generated mark ranges retain trailing Unicode `Mn`, `Mc`, and `Me` scalars
-in opposite-direction runs. This is not full extended-grapheme parity: the
-JavaScript core now applies the pinned Unicode 17 grapheme-break rules, while
-native parity and UIKit multi-paragraph ownership repairs remain audit work.
+Isolates widen to whole graphemes with the Unicode 17 Extend, Prepend and
+Control sets. The [parity table](CONFORMANCE.md#ports) checks the result against
+the JavaScript core. UIKit multi-paragraph ownership repairs remain audit work.
 `BidiText` is a read-only `UIViewRepresentable` that owns its label, restores
 prior BidiLens state before each SwiftUI update, reapplies caller styling, and
 then assigns and analyzes the immutable source. Editable SwiftUI bridging is

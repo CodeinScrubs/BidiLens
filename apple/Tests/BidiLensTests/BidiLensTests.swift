@@ -32,7 +32,7 @@ final class BidiLensTests: XCTestCase {
         let rows = try String(contentsOf: url, encoding: .utf8)
             .components(separatedBy: "\n")
             .filter { !$0.isEmpty }
-        XCTAssertEqual(rows.count, 1555)
+        XCTAssertEqual(rows.count, 2186)
         func name(_ direction: BidiDirection) -> String {
             switch direction {
             case .leftToRight: return "ltr"

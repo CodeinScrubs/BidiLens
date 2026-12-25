@@ -1,0 +1,43 @@
+# Compatibility
+
+The versions below run in CI for the current source. A wider peer range means
+that npm accepts the version, not that every version in it was tested.
+[API.md](API.md) lists every public export.
+
+## npm packages
+
+| Dependency | Accepted range | Tested |
+|---|---|---|
+| Node.js | `>=22.12.0` | 22.12.0 and 24.15.0 on Linux; 24.15.0 on Windows and macOS |
+| React | `>=18 <20` | 18 and 19, including server rendering |
+| Vue | `>=3.5 <4` | One 3.5 release, including server rendering |
+| Svelte | `>=4 <6` | One 5.x release |
+| Markdown-It | `^13.0.2 \|\| ^14.0.0 \|\| ^15.0.0` | 13.0.2, 14.3.1, 15.0.1 and the 15.x version pinned in `pnpm-lock.yaml` |
+| `@playwright/test` | `>=1.50.0 <2` | The version pinned in `pnpm-lock.yaml` |
+| Browsers | Not enforced | Chromium, Firefox and WebKit from the pinned Playwright, on Windows |
+
+- **Module format.** Packages are ES modules with no CommonJS build. From
+  CommonJS, use `await import('@bidilens/core')`.
+- **Bundling.** Packages are marked free of side effects, except
+  `@bidilens/web-component/auto` and `/standalone`, which register the element.
+- **Not tested.** Web workers, Deno, Bun, and older browsers.
+
+## Native source
+
+| Platform | Minimum | Tested |
+|---|---|---|
+| Android core and Views | API 21 | API 35 emulator, and JVM unit tests |
+| Android Compose | API 23 | API 35 emulator, and JVM unit tests |
+| Swift package | iOS 15, macOS 12 | The macOS runner and one iPhone simulator |
+| .NET and WPF | .NET 8 | .NET 8 on Windows |
+| Rust | 1.85 | 1.85 on Linux, Windows and macOS |
+
+Only the Android libraries are published to a registry. The rest is source.
+
+## Changes between releases
+
+Packages are below 1.0. A minor release can change a default direction, an
+isolation range, or a type. A patch release fixes behavior without removing an
+export. Each package's `CHANGELOG.md` lists the changes.
+
+A deprecated export keeps working and is marked in [API.md](API.md).

@@ -155,9 +155,9 @@ layout paragraphs. No-op LTR input retains the exact `AnnotatedString` instance.
 
 These changes are not in Maven `0.1.2`. Unit tests and compilation are separate
 from native rendering, IME and clipboard acceptance; run the instrumentation
-suite before releasing a new Android artifact. Native isolation currently
-retains combining marks but is not yet equivalent to the JavaScript core's
-complete pinned Unicode 17 extended-grapheme implementation.
+suite before releasing a new Android artifact. Native isolation
+widens to whole graphemes and matches the JavaScript core on the shared
+[parity table](../docs/CONFORMANCE.md#ports).
 
 ## Use with Android Views
 

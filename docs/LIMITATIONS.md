@@ -44,10 +44,13 @@ An unquoted command such as `npm install react` ends at the first English
 function word (`to`, `the`, `before`). Prose in another Latin-script language,
 or English without a function word, can still be absorbed into the command.
 In an RTL block, an isolate covers the whole visible term: attached digits and
-symbols (`5mg`, `C++`, `37.5°C`), spaced math operators (`p < 0.05`), and
+symbols (`5mg`, `C++`, `Hb↓`), spaced operators, slashes and arrows
+(`p < 0.05`, `ATP → ADP`), and
 bracket or quote pairs that enclose only its direction (`GPT-4 (Turbo)`).
-A spaced comma, colon, or arrow next to a technical token (`IgM: complement`,
-`A → B`) still separates two isolates, which then follow the RTL sentence order.
+A spaced comma or colon next to a technical token (`IgM: complement`) still
+separates two isolates, which then follow the RTL sentence order. So does an
+arrow between text of both directions: in `API → سرور` the arrow keeps its shape
+and points right, although the RTL sentence continues to the left.
 Punctuation inside an ordinary phrase does not separate it. `1.API` at the start
 of a paragraph is read as a list number followed by `API`.
 
@@ -99,10 +102,11 @@ inventing translations or relabeling existing examples would not close that gap.
 
 The current audit branch is not a production certification. The JavaScript
 core now validates full extended-grapheme rules against pinned Unicode 17
-vectors; native engines keep combining marks, joiners, emoji modifiers, and
-Arabic number signs with their base but do not yet share those full rules. Do not infer equivalent native cluster boundaries from the
-common direction corpus. UIKit multi-paragraph bases/restoration and marked
-composition remain open audit repairs. Plain Android Views and WPF
+vectors. Native engines do not segment graphemes in general; their isolation
+ranges match the JavaScript core on every single-line vector in the shared
+[parity table](CONFORMANCE.md#ports). UIKit multi-paragraph bases and
+restoration remain open audit repairs. UIKit replays the latest request after
+marked text ends, which is tested only with a simulated composition. Plain Android Views and WPF
 `TextBlock`/`TextBox` adapters use a whole-control base; independent paragraph
 policies require a supported paragraph renderer (Compose or WPF documents).
 

@@ -1,0 +1,90 @@
+# Conformance report
+
+This page says which behavior follows a published standard, which is a BidiLens
+heuristic, and what has not been verified. It describes the current source, not
+a released package. Release evidence is in
+[npm 0.5.0](releases/npm-0.5.0.md).
+
+BidiLens does not reorder text. The browser or native text engine runs the
+Unicode Bidirectional Algorithm (UAX #9). BidiLens chooses a base direction and
+the ranges to isolate.
+
+## Rules that come from a standard
+
+All tables use Unicode 17.0.0. [unicode/README.md](../unicode/README.md) lists
+the source files and checksums.
+
+| Behavior | Standard | Check |
+|---|---|---|
+| `strict-uax9` base direction | UAX #9 P2 and P3 | All 222,944 applicable sequences in the official `BidiTest.txt` (`packages/core/src/uax9.test.ts`) |
+| Strong character classes | UCD `Bidi_Class` | Tables generated from `DerivedBidiClass.txt` for all five implementations; `pnpm run unicode:check` |
+| Grapheme boundaries in the web core | UAX #29 | Every vector in the official `GraphemeBreakTest.txt` |
+| Paragraph splitting | UAX #9 P1 separators | Unit tests, including CR, LF and CRLF |
+| Unbalanced isolates, embeddings and overrides | UAX #9 X1–X8 and BD9 | Unit tests in all five implementations |
+
+`BidiTest.txt` lists sequences of bidi classes and their resolved levels. A
+sequence is applicable when its automatic result equals exactly one of the LTR
+and RTL results, because that identifies the paragraph level. Sequences with a
+paragraph separator are left out. UAX #9 gives level 0 to a paragraph without a
+strong character; BidiLens reports it as `neutral`, and the test treats that as
+LTR.
+
+`first-strong` ignores existing isolate controls when it looks for the first
+strong character, so it is not a P2 implementation. Use `strict-uax9` for that.
+
+## Rules that are heuristics
+
+No standard defines these. Their tests show that behavior is stable, not that it
+is right for every sentence.
+
+- `content-majority`, the default, and its grammar-word evidence.
+- Technical-token recognition: names, commands, paths, versions and formulas.
+- Isolation of a whole visible term, such as `5mg` or `f(x)`.
+- `HIDDEN_*` security findings, such as a zero-width space in an identifier.
+
+## Ports
+
+The TypeScript core is the reference. Kotlin, Rust, Swift and .NET each check
+948 direction fixtures and the 2,186 rows of
+[`native-parity.tsv`](../corpus/README.md#native-parity-table), which hold the
+direction and exact isolation ranges. CI fails when any port differs. The rows
+include every single-line official grapheme vector beside a word.
+
+The ports do not include direction streaming. One known difference remains: when
+an Adlam letter directly precedes `../a/b`, Kotlin and .NET start the path two
+code units later.
+
+## Rendering
+
+| Engine | Where it runs | What is measured |
+|---|---|---|
+| Chromium, Firefox, WebKit | CI, on Windows | Painted glyph order, copied text, selection, alignment and screenshots |
+| Android Views and Compose | CI, API 35 emulator | Layout direction and the parity table on the device's regex engine |
+| UIKit and SwiftUI | CI, iPhone simulator | Direction, alignment, restoration and simulated composition |
+| WPF | CI, on Windows | Flow direction and restoration |
+
+Screenshots are compared only on Windows with Arial. `tests/visual/terms.spec.ts`
+reads the painted position of every character in 44 terms.
+
+## Language coverage
+
+Counts are fixtures by first tag. None has been reviewed by a native speaker.
+
+| Language | Fixtures | With expected isolates |
+|---|---:|---:|
+| Persian | 281 | 69 |
+| Arabic | 141 | 40 |
+| Hebrew | 132 | 30 |
+| Urdu | 90 | 30 |
+| Kurdish Sorani | 60 | 0 |
+| Pashto | 40 | 0 |
+
+Sindhi, Syriac, Divehi and Yiddish have no dedicated fixtures.
+
+## Not verified
+
+- Judgment of the expected results by native readers.
+- Physical phones and tablets, and Android versions other than API 35.
+- Real input methods, dictation and third-party keyboards.
+- Screen-reader output.
+- Accuracy on unseen text. The corpus is a regression set.

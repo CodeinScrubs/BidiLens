@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import process from 'node:process';
 import { analyzeBlock } from '../packages/core/src/index.js';
+import { CHATGPT_PERSIAN_LINES } from './fixtures/chatgpt-persian-lines.js';
 
 // The four native ports implement the core planner by hand. Every suite reads
 // this file, so a rule changed in one language and forgotten in another fails
@@ -45,7 +46,20 @@ const authored: readonly Authored[] = [
   ['ltr', 'Nizar Qabbani wrote قصائد من نزار'],
   ['ltr', 'Chapter 3: از تهران'],
   ['ltr', 'Hepatitis A کبد'],
-  ['ltr', 'Watch the film در این at home']
+  ['ltr', 'Watch the film در این at home'],
+  // Spaced arrows and slashes keep one expression in order; attached arrows stay.
+  ['rtl', 'مقدار ATP → ADP در خون است'],
+  ['rtl', 'مسیر glucose → ATP → ADP است'],
+  ['rtl', 'این API → سرور است'],
+  ['rtl', 'تبدیل A -> B و x => y و A ⇔ B است'],
+  ['rtl', 'علت sepsis / meningitis / OPSI است'],
+  ['rtl', 'مقدار Hb↓ و ↑ATP و BPG↑ → O₂ است'],
+  ['rtl', 'این API ↑ است'],
+  ['rtl', 'این API↑سرور است'],
+  ['rtl', 'از 5 → 10 است'],
+  ['rtl', 'API ← React ⇐ Vue است'],
+  ['rtl', 'این API --> React است'],
+  ['rtl', 'این IgM/ IgG و CT /MRI است']
 ];
 
 const words = [
@@ -91,6 +105,33 @@ while (rows.size < authored.length + SEEDED_ROWS) {
     text += words[random(words.length)]! + (count > 1 ? joiners[random(joiners.length)]! : '');
   }
   if (!rows.has(text)) rows.set(text, row(text));
+}
+
+for (const [direction, text] of CHATGPT_PERSIAN_LINES) {
+  const actual = analyzeBlock(text).direction;
+  if (actual !== direction) throw new Error(`Expected ${direction}, received ${actual}: ${text}`);
+  rows.set(text, row(text));
+}
+
+// Emoji and every single-line official grapheme vector, placed next to words of
+// both directions. They pin that no port isolates part of a grapheme.
+const emoji = ['👨‍👩‍👧', '🇮🇷', '❤️', '⚠️', '✅', '👍🏽', '🏳️‍🌈', '👩‍⚕️', '1️⃣', '©️'];
+for (const value of emoji) {
+  for (const text of [`این API${value} است`, `این hello ${value} است`, `سلام${value}API است`, `see سلام ${value} here now`]) rows.set(text, row(text));
+}
+const frames = [
+  (value: string) => `این React${value} است`, (value: string) => `این ${value}React است`, (value: string) => `سلام${value}API است`,
+  (value: string) => `API${value}سلام است`, (value: string) => `the word سلام${value} is here`
+];
+const vectors = await readFile('unicode/GraphemeBreakTest-17.0.0.txt', 'utf8');
+let vector = 0;
+for (const line of vectors.split(/\r?\n/u)) {
+  const codePoints = line.split('#')[0]!.match(/[0-9A-F]{4,}/gu)?.map((value) => Number.parseInt(value, 16)) ?? [];
+  // The table is one row per line with tab-separated fields.
+  if (!codePoints.length || codePoints.some((value) => value < 0x20 || value === 0x85 || value === 0x2028 || value === 0x2029)) continue;
+  const text = frames[vector % frames.length]!(String.fromCodePoint(...codePoints));
+  vector += 1;
+  rows.set(text, row(text));
 }
 
 const generated = `${[...rows.values()].join('\n')}\n`;

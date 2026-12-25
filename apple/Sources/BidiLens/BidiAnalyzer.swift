@@ -619,9 +619,11 @@ public enum BidiAnalyzer {
         range: Range<Int>,
         pairs: [Int]?
     ) {
-        func isOuterNeutral(_ scalar: UnicodeScalar) -> Bool {
-            UnicodeClassifier.classifyNatural(scalar.value) == .neutral
-                && !UnicodeClassifier.isCombiningMark(scalar.value)
+        func isNeutral(_ index: Int) -> Bool {
+            UnicodeClassifier.classifyNatural(items[index].scalar.value) == .neutral
+        }
+        func isMark(_ index: Int) -> Bool {
+            UnicodeClassifier.isCombiningMark(items[index].scalar.value)
         }
         var start = range.lowerBound
         var end = range.upperBound
@@ -630,8 +632,17 @@ public enum BidiAnalyzer {
             return partner >= start && partner < end
         }
         while true {
-            while start < end, !isPairedInside(start), isOuterNeutral(items[start].scalar) { start += 1 }
-            while end > start, !isPairedInside(end - 1), isOuterNeutral(items[end - 1].scalar) { end -= 1 }
+            // A combining mark stays or goes with its base, so `❤️` is trimmed
+            // like `✅` but `مثلاً` keeps its tanwin. A mark whose base is
+            // outside the range stays.
+            let from = start
+            while start < end, !isPairedInside(start), isNeutral(start), start > from || !isMark(start) { start += 1 }
+            while end > start, !isPairedInside(end - 1) {
+                var base = end - 1
+                while base > start, isMark(base) { base -= 1 }
+                guard isNeutral(base), !isMark(base) else { break }
+                end = base
+            }
             guard let pairs, end - start >= 2, pairs[start] == end - 1 else { break }
             start += 1
             end -= 1
@@ -824,10 +835,12 @@ public enum BidiAnalyzer {
             var first = isolation.range.lowerBound
             var last = isolation.range.upperBound
             while first > 0 {
-                let before = items[first - 1].scalar
-                guard !isParagraphBreak(before),
-                      UnicodeClassifier.extendsGrapheme(items[first].scalar.value)
-                        || UnicodeClassifier.prependsGrapheme(before.value) else { break }
+                let before = items[first - 1].scalar.value
+                let current = items[first].scalar.value
+                guard !UnicodeClassifier.isGraphemeControl(before),
+                      UnicodeClassifier.extendsGrapheme(current)
+                        || UnicodeClassifier.prependsGrapheme(before)
+                        && !UnicodeClassifier.isGraphemeControl(current) else { break }
                 first -= 1
             }
             while last < items.count, UnicodeClassifier.extendsGrapheme(items[last].scalar.value) { last += 1 }

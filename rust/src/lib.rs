@@ -663,7 +663,10 @@ fn trim_neutral_boundaries(
     trimmed
 }
 
+/// A combining mark stays or goes with its base, so `❤️` is trimmed like `✅`
+/// but `مثلاً` keeps its tanwin. A mark whose base is outside the range stays.
 fn trim_once(text: &str, mut range: Range<usize>, pairs: Option<&[usize]>) -> Range<usize> {
+    let from = range.start;
     let pairs_inside = |index: usize, range: &Range<usize>| {
         pairs.is_some_and(|pairs| range.contains(&pairs[index]))
     };
@@ -672,7 +675,9 @@ fn trim_once(text: &str, mut range: Range<usize>, pairs: Option<&[usize]>) -> Ra
         if pairs_inside(range.start, &range) {
             break;
         }
-        if classify_natural(character) != Direction::Neutral || is_combining_mark(character) {
+        if classify_natural(character) != Direction::Neutral
+            || (range.start == from && is_combining_mark(character))
+        {
             break;
         }
         range.start += character.len_utf8();
@@ -685,10 +690,16 @@ fn trim_once(text: &str, mut range: Range<usize>, pairs: Option<&[usize]>) -> Ra
         if pairs_inside(range.end - character.len_utf8(), &range) {
             break;
         }
-        if classify_natural(character) != Direction::Neutral || is_combining_mark(character) {
-            break;
+        let base = text[range.clone()]
+            .char_indices()
+            .rev()
+            .find(|(_, value)| !is_combining_mark(*value));
+        match base {
+            Some((index, value)) if classify_natural(value) == Direction::Neutral => {
+                range.end = range.start + index;
+            }
+            _ => break,
         }
-        range.end -= character.len_utf8();
     }
     range
 }
@@ -953,15 +964,40 @@ fn normalize_isolations(
     paragraphs
 }
 
+// The three sets below equal the Unicode 17 Grapheme_Cluster_Break values
+// Extend/SpacingMark/ZWJ, Prepend, and Control/CR/LF.
+
 /// Scalars that stay in the grapheme of the character before them.
 fn extends_grapheme(character: char) -> bool {
-    matches!(
+    let added = matches!(
         character,
-        '\u{200c}' | '\u{200d}' | '\u{1f3fb}'..='\u{1f3ff}'
-    ) || is_combining_mark(character)
+        '\u{200c}'..='\u{200d}'
+            | '\u{0e33}'
+            | '\u{0eb3}'
+            | '\u{ff9e}'..='\u{ff9f}'
+            | '\u{1f3fb}'..='\u{1f3ff}'
+            | '\u{e0020}'..='\u{e007f}'
+    );
+    let excluded = matches!(
+        character,
+        '\u{102b}'..='\u{102c}'
+            | '\u{1038}'
+            | '\u{1062}'..='\u{1064}'
+            | '\u{1067}'..='\u{106d}'
+            | '\u{1083}'
+            | '\u{1087}'..='\u{108c}'
+            | '\u{108f}'
+            | '\u{109a}'..='\u{109c}'
+            | '\u{1a61}'
+            | '\u{1a63}'..='\u{1a64}'
+            | '\u{aa7b}'
+            | '\u{aa7d}'
+            | '\u{11720}'..='\u{11721}'
+    );
+    added || (!excluded && is_combining_mark(character))
 }
 
-/// Arabic and Syriac number signs, which join the character after them.
+/// Scalars that join the character after them, such as Arabic number signs.
 fn prepends_grapheme(character: char) -> bool {
     matches!(
         character,
@@ -970,6 +1006,40 @@ fn prepends_grapheme(character: char) -> bool {
             | '\u{070f}'
             | '\u{0890}'..='\u{0891}'
             | '\u{08e2}'
+            | '\u{0d4e}'
+            | '\u{110bd}'
+            | '\u{110cd}'
+            | '\u{111c2}'..='\u{111c3}'
+            | '\u{113d1}'
+            | '\u{1193f}'
+            | '\u{11941}'
+            | '\u{11a84}'..='\u{11a89}'
+            | '\u{11d46}'
+            | '\u{11f02}'
+    )
+}
+
+/// Controls, which never share a grapheme with a neighbor.
+fn is_grapheme_control(character: char) -> bool {
+    matches!(
+        character,
+        '\u{0000}'..='\u{001f}'
+            | '\u{007f}'..='\u{009f}'
+            | '\u{00ad}'
+            | '\u{061c}'
+            | '\u{180e}'
+            | '\u{200b}'
+            | '\u{200e}'..='\u{200f}'
+            | '\u{2028}'..='\u{202e}'
+            | '\u{2060}'..='\u{206f}'
+            | '\u{feff}'
+            | '\u{fff0}'..='\u{fffb}'
+            | '\u{13430}'..='\u{1343f}'
+            | '\u{1bca0}'..='\u{1bca3}'
+            | '\u{1d173}'..='\u{1d17a}'
+            | '\u{e0000}'..='\u{e001f}'
+            | '\u{e0080}'..='\u{e00ff}'
+            | '\u{e01f0}'..='\u{e0fff}'
     )
 }
 
@@ -983,8 +1053,9 @@ fn grapheme_safe_plan(text: &str, plan: Vec<IsolationSpan>) -> Vec<IsolationSpan
             text[..start].chars().next_back(),
             text[start..].chars().next(),
         ) {
-            if is_paragraph_break(before) || !(extends_grapheme(first) || prepends_grapheme(before))
-            {
+            let joined = extends_grapheme(first)
+                || (prepends_grapheme(before) && !is_grapheme_control(first));
+            if is_grapheme_control(before) || !joined {
                 break;
             }
             start -= before.len_utf8();

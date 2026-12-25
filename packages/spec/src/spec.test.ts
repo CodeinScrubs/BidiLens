@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { Ajv } from 'ajv';
 import { describe, expect, it } from 'vitest';
 import { analyzeBlock, createBidiStream, scanBidiSecurity } from '@bidilens/core';
@@ -42,6 +43,30 @@ describe('@bidilens/spec', () => {
     expect(getBidiLensSchema(schemaIds.blockAnalysis)).toBe(blockAnalysisSchema);
     expect(() => getBidiLensSchema('missing' as typeof schemaIds.index)).toThrow(RangeError);
   });
+
+  it('validates every output of the core for the whole corpus', () => {
+    const ajv = validator();
+    const corpus = JSON.parse(readFileSync(new URL('../../../corpus/cases.json', import.meta.url), 'utf8')) as Array<{ text: string }>;
+    const texts = [...corpus.map((entry) => entry.text), '', 'a\u202eb\u200bc', 'م\u202a\u202a', 'x\u2069 \u202b'];
+    const failures = new Set<string>();
+    const check = (id: typeof schemaIds[keyof typeof schemaIds], value: unknown): void => {
+      const validate = ajv.getSchema(id)!;
+      if (!validate(value)) failures.add(`${id} ${ajv.errorsText(validate.errors)}`);
+    };
+    for (const text of texts) {
+      check(schemaIds.securityReport, scanBidiSecurity(text));
+      for (const strategy of ['content-majority', 'majority', 'strict-uax9'] as const) {
+        check(schemaIds.blockAnalysis, analyzeBlock(text, { strategy }));
+        // Streams keep a base direction as text arrives; strict-uax9 is batch only.
+        const stream = createBidiStream(strategy === 'strict-uax9' ? {} : { strategy });
+        stream.push(text.slice(0, text.length >> 1));
+        check(schemaIds.streamSnapshot, stream.snapshot());
+        stream.push(text.slice(text.length >> 1));
+        check(schemaIds.streamSnapshot, stream.finish());
+      }
+    }
+    expect([...failures]).toEqual([]);
+  }, 30_000);
 
   it('validates real core block analysis with dual source offsets', () => {
     const ajv = validator();

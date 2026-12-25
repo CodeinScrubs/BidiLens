@@ -2,6 +2,7 @@ import { DEFAULT_TECHNICAL_IDENTIFIERS, countStrongCharacters, detectDirection }
 import { classifyBidiStrongCharacter, classifyCharacter } from './classify.js';
 import { boundedNumberOption } from './options.js';
 import { isCommandArgument, isCommandProse } from './commands.js';
+import { directionFromLetters } from './letters.js';
 import { GrammarEvidence } from './grammar.js';
 import {
   DEFAULT_PARAGRAPH_SEPARATOR_SOURCE,
@@ -692,16 +693,9 @@ export class BidiStream {
 
     const reachedLengthCheckpoint = this.#currentText.length >= this.#nextAnalysisLength;
     const reachedStrongCheckpoint = this.#strongCharacters >= this.#nextStrongAnalysisCount;
+    const counts = this.#countCurrentLetters();
     // Letters decide first; settled sentence grammar is applied below.
-    let candidate = detectForStrategy(
-      this.#currentText,
-      'majority',
-      this.#fallback,
-      this.#minimumStrongCharacters,
-      this.#threshold,
-      this.#excludeTechnicalTokens,
-      this.#technicalIdentifiers
-    );
+    let candidate = this.#letterDirection(counts);
     this.#analysisDue = false;
     const checkpointGrowth = this.#adoptedDirection ? 4 : 2;
     if (reachedLengthCheckpoint) {
@@ -721,13 +715,6 @@ export class BidiStream {
       return;
     }
 
-    const counts = countStrongCharacters(this.#currentText, {
-      strategy: 'content-majority',
-      ...(this.#excludeTechnicalTokens === undefined
-        ? {}
-        : { excludeTechnicalTokens: this.#excludeTechnicalTokens }),
-      technicalIdentifiers: this.#technicalIdentifiers
-    });
     if (this.#hasRtlSentenceGrammar(counts.ltr, counts.rtl)) candidate = 'rtl';
     const margin = this.#evidenceMargin(counts.ltr, counts.rtl);
     const sticky = this.#strategy === 'sticky-majority';
@@ -747,25 +734,29 @@ export class BidiStream {
     }
   }
 
-  #reconcileExactLiveDirection(): void {
-    if (this.#locked || this.#strategy === 'first-strong') return;
-    // Letters decide first; settled sentence grammar is applied below.
-    let candidate = detectForStrategy(
-      this.#currentText,
-      'majority',
-      this.#fallback,
-      this.#minimumStrongCharacters,
-      this.#threshold,
-      this.#excludeTechnicalTokens,
-      this.#technicalIdentifiers
-    );
-    const counts = countStrongCharacters(this.#currentText, {
+  #countCurrentLetters(): ReturnType<typeof countStrongCharacters> {
+    return countStrongCharacters(this.#currentText, {
       strategy: 'content-majority',
       ...(this.#excludeTechnicalTokens === undefined
         ? {}
         : { excludeTechnicalTokens: this.#excludeTechnicalTokens }),
       technicalIdentifiers: this.#technicalIdentifiers
     });
+  }
+
+  #letterDirection(counts: ReturnType<typeof countStrongCharacters>): Direction {
+    return directionFromLetters(counts, {
+      fallback: this.#fallback,
+      majorityThreshold: this.#threshold,
+      minimumStrongCharacters: this.#minimumStrongCharacters
+    });
+  }
+
+  #reconcileExactLiveDirection(): void {
+    if (this.#locked || this.#strategy === 'first-strong') return;
+    const counts = this.#countCurrentLetters();
+    // Letters decide first; settled sentence grammar is applied below.
+    let candidate = this.#letterDirection(counts);
     this.#policyCorrectionLtr = counts.ltr - this.#policyLtr;
     this.#policyCorrectionRtl = counts.rtl - this.#policyRtl;
     this.#policyFirstStrong = counts.firstStrong;

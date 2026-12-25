@@ -3473,6 +3473,14 @@ function classifyCharacter(character) {
   return containsCodePoint(NATURAL_LETTER_RANGES, codePoint) ? classifyBidiStrongCharacter(character) : "neutral";
 }
 
+// packages/core/src/letters.ts
+function directionFromLetters(counts, options) {
+  if (counts.total < options.minimumStrongCharacters) return options.fallback;
+  if (counts.rtl > counts.ltr && counts.rtl / counts.total >= options.majorityThreshold) return "rtl";
+  if (counts.ltr > counts.rtl && counts.ltr / counts.total >= options.majorityThreshold) return "ltr";
+  return counts.firstStrong === "neutral" ? options.fallback : counts.firstStrong;
+}
+
 // packages/core/src/options.ts
 function boundedNumberOption(name, value, defaultValue, minimum, maximum) {
   const resolved = value ?? defaultValue;
@@ -4220,9 +4228,7 @@ function directionFromCounts(text, counts, normalized) {
     return counts.firstStrong === "neutral" ? fallbackDirection(normalized) : counts.firstStrong;
   }
   if (hasRtlSentenceGrammar(text, counts, normalized)) return "rtl";
-  if (counts.rtl > counts.ltr && counts.rtl / counts.total >= normalized.majorityThreshold) return "rtl";
-  if (counts.ltr > counts.rtl && counts.ltr / counts.total >= normalized.majorityThreshold) return "ltr";
-  return counts.firstStrong === "neutral" ? fallbackDirection(normalized) : counts.firstStrong;
+  return directionFromLetters(counts, normalized);
 }
 function confidenceFor(counts, direction) {
   if (counts.total === 0 || direction === "neutral") return 0;
@@ -4770,11 +4776,11 @@ function pairedMarks(text) {
 }
 var RTL_DIGIT = /[\u0660-\u0669\u06F0-\u06F9]/u;
 var DIGIT = /[0-9\u0660-\u0669\u06F0-\u06F9\u00B2\u00B3\u00B9\u00BC-\u00BE\u2070-\u209C\u2150-\u215F]/u;
-var SYMBOLS = "-\u2010\u2011\u2013\u2212+=<>\u2264\u2265\u2260\u2248~\xB1\xD7\xF7*^/\\\xB0'\u2019\u2032\u2033%\u066A\u2030_.\xB7#$\u20AC\xA3@&\xAE\u2122\u2190\u2192\u2194\u21D2";
-var OPERATORS = /* @__PURE__ */ new Set(["+", "=", "<", ">", "\u2264", "\u2265", "\u2260", "\u2248", "~", "\xB1", "\xD7", "\xF7", "*", "^", "\u2212", "&", "==", "<=", ">=", "!="]);
-var WORD_PREFIX = "#@$\u20AC\xA3.\xB0";
+var SYMBOLS = "-\u2010\u2011\u2013\u2212+=<>\u2264\u2265\u2260\u2248~\xB1\xD7\xF7*^/\\\xB0'\u2019\u2032\u2033%\u066A\u2030_.\xB7#$\u20AC\xA3@&\xAE\u2122\u2190\u2191\u2192\u2193\u2194\u21D2";
+var OPERATOR = /^(?:[+=<>\u2264\u2265\u2260\u2248~\u00B1\u00D7\u00F7*^\u2212&/\u2190\u2192\u2194\u21D0\u21D2\u21D4\u27F5\u27F6\u27F9]|[=<>!]=|->|<-|=>)$/u;
+var WORD_PREFIX = "#@$\u20AC\xA3.\xB0\u2191\u2193";
 var NUMBER_PREFIX = "\xB1~\u2248<>\u2264\u2265+\u2212-";
-var SUFFIX2 = "+\u2212\xB0\u2032\u2033%\u066A\u2030#\xAE\u2122$\u20AC\xA3";
+var SUFFIX2 = "+\u2212\xB0\u2032\u2033%\u066A\u2030#\xAE\u2122$\u20AC\xA3\u2191\u2193";
 var isDigit = (character) => character !== void 0 && DIGIT.test(character);
 var isTight = (text, index) => {
   const character = text[index];
@@ -4832,7 +4838,7 @@ function joinsTerms(text, start, end) {
   let last = end;
   while (first < last && /[ \t]/u.test(text[first])) first += 1;
   while (last > first && /[ \t]/u.test(text[last - 1])) last -= 1;
-  if (last - first <= 2 && OPERATORS.has(text.slice(first, last))) return true;
+  if (last - first <= 2 && OPERATOR.test(text.slice(first, last))) return true;
   if (first !== start || last !== end || start === end) return false;
   if (end - start === 1 && endsListMarker(text, start)) return false;
   for (let index = start; index < end; index += 1) if (!isTight(text, index)) return false;
@@ -4907,23 +4913,28 @@ function trimNeutralBoundaries(text, from, to, pairs) {
     end -= 1;
   }
 }
-function trimOnce(text, start, end, pairs) {
+function isMark(text, index) {
+  return containsCodePoint(COMBINING_MARK_RANGES, text.codePointAt(index));
+}
+function previousIndex(text, index) {
+  const last = text.charCodeAt(index - 1);
+  const before = text.charCodeAt(index - 2);
+  return index - (last >= 56320 && last <= 57343 && before >= 55296 && before <= 56319 ? 2 : 1);
+}
+function trimOnce(text, from, end, pairs) {
+  let start = from;
   while (start < end) {
     if (pairs && pairs[start] > start && pairs[start] < end) break;
     const character = String.fromCodePoint(text.codePointAt(start));
-    const codePoint = character?.codePointAt(0);
-    if (!character || classifyCharacter(character) !== "neutral" || codePoint !== void 0 && containsCodePoint(COMBINING_MARK_RANGES, codePoint)) break;
+    if (classifyCharacter(character) !== "neutral" || start === from && isMark(text, start)) break;
     start += character.length;
   }
   while (end > start) {
     if (pairs && pairs[end - 1] >= start && pairs[end - 1] < end) break;
-    const last = text.charCodeAt(end - 1);
-    const before = text.charCodeAt(end - 2);
-    const width = last >= 56320 && last <= 57343 && before >= 55296 && before <= 56319 ? 2 : 1;
-    const character = text.slice(end - width, end);
-    const codePoint = character?.codePointAt(0);
-    if (!character || classifyCharacter(character) !== "neutral" || codePoint !== void 0 && containsCodePoint(COMBINING_MARK_RANGES, codePoint)) break;
-    end -= character.length;
+    let base = previousIndex(text, end);
+    while (base > start && isMark(text, base)) base = previousIndex(text, base);
+    if (classifyCharacter(String.fromCodePoint(text.codePointAt(base))) !== "neutral" || isMark(text, base)) break;
+    end = base;
   }
   return { start, end };
 }

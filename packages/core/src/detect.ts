@@ -1,4 +1,5 @@
 import { classifyBidiStrongCharacter, classifyCharacter } from './classify.js';
+import { directionFromLetters } from './letters.js';
 import { boundedNumberOption } from './options.js';
 import { COMMAND_PROSE_PATTERN, isCommandArgument } from './commands.js';
 import { CURRENCY_SYMBOL_RANGES, NATURAL_LETTER_RANGES, NUMBER_CATEGORY_RANGES } from './generated/bidi-ranges.js';
@@ -697,9 +698,7 @@ function directionFromCounts(
   }
 
   if (hasRtlSentenceGrammar(text, counts, normalized)) return 'rtl';
-  if (counts.rtl > counts.ltr && counts.rtl / counts.total >= normalized.majorityThreshold) return 'rtl';
-  if (counts.ltr > counts.rtl && counts.ltr / counts.total >= normalized.majorityThreshold) return 'ltr';
-  return counts.firstStrong === 'neutral' ? fallbackDirection(normalized) : counts.firstStrong;
+  return directionFromLetters(counts, normalized);
 }
 
 export function detectDirection(text: string, options: DetectionOptions = {}): Direction {

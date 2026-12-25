@@ -5,6 +5,7 @@ import ObjectiveC
 private var labelStateKey: UInt8 = 0
 private var textViewStateKey: UInt8 = 0
 private var textFieldStateKey: UInt8 = 0
+private var deferredInputKey: UInt8 = 0
 
 public enum BidiUIKit {
     private struct ParagraphState {
@@ -39,6 +40,58 @@ public enum BidiUIKit {
             self.alignment = alignment
             self.direction = direction
         }
+    }
+
+    /// Holds the latest request made while an input has marked text and runs it
+    /// once composition ends. The control owns this object, so both callbacks
+    /// hold the control weakly.
+    private final class DeferredInput: NSObject {
+        private let isComposing: () -> Bool
+        private let replay: () -> Void
+
+        init(
+            _ input: UIView,
+            notifications: [Notification.Name],
+            isComposing: @escaping () -> Bool,
+            replay: @escaping () -> Void
+        ) {
+            self.isComposing = isComposing
+            self.replay = replay
+            super.init()
+            for name in notifications {
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(inputChanged), name: name, object: input
+                )
+            }
+        }
+
+        @objc private func inputChanged() {
+            if !isComposing() { replay() }
+        }
+    }
+
+    private static func deferRequest(_ input: UITextView, replay: @escaping (UITextView) -> Void) {
+        let request = DeferredInput(
+            input,
+            notifications: [UITextView.textDidChangeNotification, UITextView.textDidEndEditingNotification],
+            isComposing: { [weak input] in input?.markedTextRange != nil },
+            replay: { [weak input] in if let input { replay(input) } }
+        )
+        objc_setAssociatedObject(input, &deferredInputKey, request, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+
+    private static func deferRequest(_ input: UITextField, replay: @escaping (UITextField) -> Void) {
+        let request = DeferredInput(
+            input,
+            notifications: [UITextField.textDidChangeNotification, UITextField.textDidEndEditingNotification],
+            isComposing: { [weak input] in input?.markedTextRange != nil },
+            replay: { [weak input] in if let input { replay(input) } }
+        )
+        objc_setAssociatedObject(input, &deferredInputKey, request, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+
+    private static func cancelDeferredRequest(_ input: UIView) {
+        objc_setAssociatedObject(input, &deferredInputKey, nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
     }
 
     /// Applies direction and alignment without changing `label.text`.
@@ -130,8 +183,9 @@ public enum BidiUIKit {
 
 
     /// Uses UITextInput's native paragraph direction API and preserves selection.
-    /// During marked-text composition this only returns analysis; it does not
-    /// change the input or its managed state. Reapply after composition ends.
+    /// During marked-text composition this only returns analysis. The latest
+    /// request then runs on the current text at the first change or end-editing
+    /// notification after composition ends.
     @discardableResult
     public static func apply(
         to textView: UITextView,
@@ -140,7 +194,11 @@ public enum BidiUIKit {
     ) -> BidiAnalysis {
         let source = textView.text ?? ""
         let analysis = BidiAnalyzer.analyze(source, options: options)
-        guard textView.markedTextRange == nil else { return analysis }
+        guard textView.markedTextRange == nil else {
+            deferRequest(textView) { apply(to: $0, options: options, alignment: alignment) }
+            return analysis
+        }
+        cancelDeferredRequest(textView)
         let selection = textView.selectedRange
         if !analysis.interventionRequired {
             restore(textView)
@@ -178,10 +236,14 @@ public enum BidiUIKit {
 
     /// Restores authored input properties and ends the managed session.
     /// Call before an intentional same-value property ownership handoff.
-    /// Marked-text composition defers restoration without discarding state;
-    /// call again after the host observes composition has ended.
+    /// Marked-text composition defers restoration without discarding state. It
+    /// runs after composition ends unless a later `apply` replaces it.
     public static func restore(_ textView: UITextView) {
-        guard textView.markedTextRange == nil else { return }
+        guard textView.markedTextRange == nil else {
+            deferRequest(textView) { restore($0) }
+            return
+        }
+        cancelDeferredRequest(textView)
         guard let state = objc_getAssociatedObject(
             textView,
             &textViewStateKey
@@ -206,8 +268,9 @@ public enum BidiUIKit {
     }
 
     /// Applies input direction and alignment without changing text or selection.
-    /// During marked-text composition this only returns analysis; it does not
-    /// change the input or its managed state. Reapply after composition ends.
+    /// During marked-text composition this only returns analysis. The latest
+    /// request then runs on the current text at the first change or end-editing
+    /// notification after composition ends.
     @discardableResult
     public static func apply(
         to textField: UITextField,
@@ -216,7 +279,11 @@ public enum BidiUIKit {
     ) -> BidiAnalysis {
         let source = textField.text ?? ""
         let analysis = BidiAnalyzer.analyze(source, options: options)
-        guard textField.markedTextRange == nil else { return analysis }
+        guard textField.markedTextRange == nil else {
+            deferRequest(textField) { apply(to: $0, options: options, alignment: alignment) }
+            return analysis
+        }
+        cancelDeferredRequest(textField)
         let selection = textField.selectedTextRange
         if !analysis.interventionRequired {
             restore(textField)
@@ -254,10 +321,14 @@ public enum BidiUIKit {
 
     /// Restores authored input properties and ends the managed session.
     /// Call before an intentional same-value property ownership handoff.
-    /// Marked-text composition defers restoration without discarding state;
-    /// call again after the host observes composition has ended.
+    /// Marked-text composition defers restoration without discarding state. It
+    /// runs after composition ends unless a later `apply` replaces it.
     public static func restore(_ textField: UITextField) {
-        guard textField.markedTextRange == nil else { return }
+        guard textField.markedTextRange == nil else {
+            deferRequest(textField) { restore($0) }
+            return
+        }
+        cancelDeferredRequest(textField)
         guard let state = objc_getAssociatedObject(
             textField,
             &textFieldStateKey

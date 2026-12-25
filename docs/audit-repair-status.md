@@ -151,15 +151,11 @@ decision and the protected provenance-capable workflow.
 
 ## Remaining repairs and release gates
 
-- UIKit independent paragraph bases, ownership-aware restoration, and
-  marked-text composition still need repair and simulator/device validation.
-  Existing hosted compiler, simulator, and Swift CodeQL results do not close
-  these unimplemented source gaps. Until repaired, keep separate read-only
-  blocks in separate controls and defer applying/restoring editable adapters
-  while marked text is active; see the [Apple guide](../apple/README.md).
-- Native engines do not yet implement the JavaScript core's full pinned
-  extended-grapheme rules. Shared direction fixtures do not establish native
-  cluster-boundary parity.
+- UIKit independent paragraph bases and ownership-aware restoration still need
+  repair and simulator/device validation. Until repaired, keep separate
+  read-only blocks in separate controls. A request made during marked text now
+  runs after composition ends; real IMEs still need device validation. See the
+  [Apple guide](../apple/README.md).
 - Native offset construction and regex complexity still need dedicated
   adversarial workload review. The bounded JavaScript email/path scanners do
   not prove native implementations have equivalent complexity.

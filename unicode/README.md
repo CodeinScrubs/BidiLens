@@ -23,6 +23,12 @@ generation and checks are offline. An explicit `--download` on this generator
 fetches only these exact pinned files and rejects any checksum mismatch before
 writing each file; it never updates version or checksum pins automatically.
 
+`BidiTest-17.0.0.txt.gz` is the official
+[`BidiTest.txt`](https://www.unicode.org/Public/17.0.0/ucd/BidiTest.txt),
+compressed. `packages/core/src/uax9.test.ts` checks the SHA-256 of its contents
+(`888bdfc8090652272d1f859cdb00ae659e2dc6c26740be61ef1d03998a687620`) and tests
+`strict-uax9` against it. It is test data and is not shipped in any package.
+
 The source file and generated table are checked into the repository so normal
 builds and runtime analysis are offline. To verify them:
 

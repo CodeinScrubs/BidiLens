@@ -1,7 +1,7 @@
 {
   "id": "mixed-markdown",
   "title": "AI-style Markdown with lists, quotes, and code",
-  "capturedAt": "2026-12-22T15:59:16.292Z",
+  "capturedAt": "2026-12-22T19:33:29.731Z",
   "renderer": "Chromium 161.0.8219.4",
   "artifactStatus": "unreleased source checkout; not a deployed host integration",
   "baseline": "ltr",
