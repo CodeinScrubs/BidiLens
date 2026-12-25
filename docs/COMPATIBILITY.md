@@ -16,11 +16,25 @@ that npm accepts the version, not that every version in it was tested.
 | `@playwright/test` | `>=1.50.0 <2` | The version pinned in `pnpm-lock.yaml` |
 | Browsers | Not enforced | Chromium, Firefox and WebKit from the pinned Playwright, on Windows |
 
+- **Checked by hand, not in CI.** On 2026-12-25 the packed Vue adapter worked with
+  Vue 3.5.0, and the packed Svelte adapter with Svelte 4.0.0, 4.2.20 and 5.0.0,
+  including server rendering.
 - **Module format.** Packages are ES modules with no CommonJS build. From
   CommonJS, use `await import('@bidilens/core')`.
 - **Bundling.** Packages are marked free of side effects, except
   `@bidilens/web-component/auto` and `/standalone`, which register the element.
-- **Not tested.** Web workers, Deno, Bun, and older browsers.
+- **Web workers.** `@bidilens/core` needs no DOM. A test runs it in a module
+  worker in all three browsers.
+- **Not tested.** Deno, Bun, and older browsers.
+
+## Text input
+
+- Any string is valid, including an empty one or one with broken UTF-16. The text
+  is never changed.
+- A function that takes text throws an error for `null`, `undefined` or another
+  type. A stream ignores an empty or missing chunk.
+- Text without letters is `neutral` in batch functions and `ltr` in a stream,
+  because their default `fallback` differs. Set `fallback` to make them equal.
 
 ## Native source
 

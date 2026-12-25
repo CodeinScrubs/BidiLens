@@ -38,11 +38,21 @@ describe('work per streamed character', () => {
     ['Persian prose', 'این متن درباره یک موضوع است '],
     ['English prose', 'the page is ready to read '],
     ['mixed prose', 'این متن درباره React است و '],
+    ['acronyms', 'این API با JSON کار می‌کند '],
     ['inline code', 'دستور `npm test` را اجرا کنید '],
     ['closed math', 'مقدار \\(x + 1\\) است ']
   ])('reads %s a bounded number of times', (_name, unit) => {
     const text = unit.repeat(Math.ceil(8_000 / unit.length));
     expect(pushEachCharacter(text).characters).toBeLessThan(text.length * 8);
+  });
+
+  it('still treats capitals as emphasis once a long capital word arrives', () => {
+    const text = 'سلام API دنیا PLEASE READ THIS WARNING NOW ';
+    const stream = createBidiStream();
+    const live = [...text].map((character) => stream.push(character).direction);
+    expect(live[text.indexOf('PLEASE') - 1]).toBe('rtl');
+    expect(live.at(-1)).toBe('ltr');
+    expect(stream.finish().direction).toBe('ltr');
   });
 
   it('reads an open display formula once per push, plus the length checkpoints', () => {

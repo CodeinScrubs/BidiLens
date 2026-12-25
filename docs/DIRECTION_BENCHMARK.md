@@ -1,0 +1,51 @@
+# Direction accuracy on text BidiLens did not write
+
+Measured on 2026-12-22 with the current source, not a released package.
+
+The [fixture corpus](../corpus/README.md) was written alongside BidiLens, so it
+cannot show how BidiLens does on new text. This test uses 415 README files from
+public GitHub repositories. The label comes from the file, not from a direction
+library: prose in a Persian README is right-to-left. No rule was changed in
+response to these results.
+
+Each cell is the number of lines given the wrong direction.
+
+| Library | Persian | Arabic | Hebrew | Urdu | English |
+|---|---:|---:|---:|---:|---:|
+| Lines | 1,512 | 1,456 | 964 | 824 | 167 |
+| BidiLens | **21 (1.4%)** | **12 (0.8%)** | **14 (1.5%)** | **8 (1.0%)** | 9 (5.4%) |
+| `react-rtl-utils` 1.0.1 | 148 (9.8%) | 117 (8.0%) | 104 (10.8%) | 109 (13.2%) | **2 (1.2%)** |
+| `@rtl-resolver/core` 0.2.0 | 311 (20.6%) | 301 (20.7%) | 185 (19.2%) | 310 (37.6%) | 17 (10.2%) |
+| `dir="auto"`, by `bidi-js` 1.1.0 | 328 (21.7%) | 335 (23.0%) | 211 (21.9%) | 328 (39.8%) | 16 (9.6%) |
+| `direction` 2.0.1 | 381 (25.2%) | 343 (23.6%) | 225 (23.3%) | 333 (40.4%) | 16 (9.6%) |
+
+`marked-bidi` and `markdown-it-bidi` write `dir="auto"`, so the browser gives
+the `dir="auto"` row for them.
+
+## Where BidiLens is wrong
+
+- **English lines that quote RTL text.** `react-rtl-utils` counts every letter
+  and does better here. BidiLens leaves out technical names, so a line such as
+  `lang = DataHelper.detect_language("سلام دنیا")` has only Persian letters left.
+  Marking code as code avoids this.
+- **RTL lines with a long English list or aside**, such as a sentence that ends
+  in twelve product names. Ignoring text in round and square brackets was tried.
+  Over all five languages it fixed 15 of the 64 errors and caused 44 new ones.
+
+## Limits
+
+- READMEs are technical text. Chat, medicine and news may differ.
+- Only lines that mix both scripts are counted. Code blocks, tables and language
+  switchers are left out.
+- The English sample is small. Six of its lines were Hebrew or Arabic sentences
+  and were removed by hand; `mislabelledLines` in
+  [`readme-sources.json`](../corpus/readme-sources.json) identifies them. Some
+  RTL files may contain mislabelled lines that were not removed.
+- This measures base direction only. The other libraries do not plan inline
+  isolates, so isolation is not compared.
+
+## Run it again
+
+The sources are pinned to exact commits. Their text is not copied into this
+repository. The commands are at the top of
+[`compare-direction-libraries.ts`](../scripts/compare-direction-libraries.ts).

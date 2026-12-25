@@ -31,7 +31,29 @@ budget failure. The isolated per-PR CI job and `verify:production` command run
 this shorter guard; the scheduled/manual workflow retains the full comparative
 matrix. Neither provides a universal latency certification.
 
-## Current audit measurement (2026-10-01)
+## Current measurement (2026-12-25)
+
+One run of `pnpm run benchmark` on Windows 10.0.19045 x64, Node.js 25.2.1, and an
+Intel Core i7-4810MQ at 2.80 GHz. The source is unreleased.
+
+| Workload | Average | Full reparse on every chunk |
+| --- | ---: | ---: |
+| 100,000 core units / 1,000 chunks | 868 ms | 78,902 ms |
+| 20,000 Markdown units / 400 chunks, rich updates | 835 ms | 20,249 ms |
+| 20,000 inline sibling groups (budget 2,000 ms) | 998 ms | |
+| 400 streamed list items (budget 2,000 ms) | 425 ms | |
+
+The Markdown row took 8,706 ms in October. Every capital word, such as `API`,
+made the live stream read its whole paragraph again. It now does so only after a
+capital word longer than five letters, the only case in which capitals can mean
+emphasis instead of an acronym. A unit test counts the characters read.
+
+Batch analysis is slower than in July because it now also reads sentence grammar
+and more kinds of number: 1,024 units took 1.75 ms, against 0.51 ms. The two runs
+are not a controlled comparison; the security scan, which gained neither of those,
+also took 1.6 times as long.
+
+## Audit measurement (2026-10-01)
 
 An isolated run on Windows 10.0.19045 x64, Node.js 24.19.0, and an Intel Core
 i7-4810MQ at 2.80 GHz (eight logical CPUs) completed both unchanged 2,000 ms
@@ -47,12 +69,8 @@ without V8 coverage or concurrent test/build jobs:
 | 20,000 Markdown units / 400 chunks, checkpointed rich updates | 8,706.2715 ms | Comparative only |
 | Same Markdown input, full rich reparse on every chunk | 17,917.7596 ms | Comparative only |
 
-The general rich Markdown workload therefore demonstrates about a 2.06x
-advantage on this audit revision, not the much larger ratio in the historical
-July table below. Its 8.7-second aggregate cost is a remaining limitation, not
-a fast-rendering guarantee: rich parse counts alone do not bound repeated
-snapshot projection and reconciliation. The runtime and implementation have
-also changed since July, so these snapshots do not isolate a causal regression.
+The general rich Markdown workload demonstrated about a 2.06x advantage on that
+revision. The measurement above explains and removes most of its cost.
 
 ## Environment
 
@@ -172,8 +190,9 @@ a clean committed tree on 2026-09-27, measured core at 144,748 raw bytes and
 numeric scanner and streaming reconciliation cost 2,299 raw bytes and 519 gzip
 bytes versus `81119bc`; no size budget was raised to accommodate these repairs.
 
-Release gates bound both aggregate raw bytes (145/28/88 KiB) and gzip bytes
-(32/7/18 KiB) for those packages. These are full emitted facades, not a claim
+Release gates bound both aggregate raw bytes (164/28/88 KiB) and gzip bytes
+(36/7/18 KiB) for those packages. The core limits grew from 145 and 32 KiB with
+sentence grammar and whole-term isolation. These are full emitted facades, not a claim
 about a tree-shaken application's final bundle. The July timing tables above
 are historical snapshots, not measurements of this audit branch.
 
