@@ -215,6 +215,8 @@ export class BidiStream {
   #policyCommandPriorFirstStrong: Direction = 'neutral';
   #requiresExactLiveAnalysis = false;
   #exactLiveAnalysisDue = false;
+  /** Length of the open run of capitals; stops at the first run too long for an acronym. */
+  #capitalRun = 0;
   #policyTechnicalContinuation: 'command-url' | null = null;
   #policyTechnicalContinuationLastCharacter = '';
   #policyTechnicalContinuationWord = '';
@@ -326,6 +328,7 @@ export class BidiStream {
     this.#hadAdoptionEvidence = false;
     this.#requiresExactLiveAnalysis = false;
     this.#exactLiveAnalysisDue = false;
+    this.#capitalRun = 0;
     this.#policyTechnicalContinuation = null;
     this.#policyTechnicalContinuationLastCharacter = '';
     this.#policyTechnicalContinuationWord = '';
@@ -461,6 +464,9 @@ export class BidiStream {
     }
     const grammarBefore = this.#grammar.settledRtl;
     this.#grammar.push(character);
+    if (this.#capitalRun <= ACRONYM_MAXIMUM_LENGTH) {
+      this.#capitalRun = /[A-Z]/u.test(character) ? this.#capitalRun + 1 : 0;
+    }
     this.#policyCharacterEscaped = this.#policyEscapeNext;
     this.#policyEscapeNext = character === '\\' && !this.#policyEscapeNext;
     if (this.#policyDollarRollback !== null) {
@@ -536,6 +542,7 @@ export class BidiStream {
     this.#hadAdoptionEvidence = false;
     this.#requiresExactLiveAnalysis = false;
     this.#exactLiveAnalysisDue = false;
+    this.#capitalRun = 0;
     this.#policyTechnicalContinuation = null;
     this.#policyTechnicalContinuationLastCharacter = '';
     this.#policyTechnicalContinuationWord = '';
@@ -652,6 +659,7 @@ export class BidiStream {
     this.#hadAdoptionEvidence = false;
     this.#requiresExactLiveAnalysis = false;
     this.#exactLiveAnalysisDue = false;
+    this.#capitalRun = 0;
     this.#policyTechnicalContinuation = null;
     this.#policyTechnicalContinuationLastCharacter = '';
     this.#policyTechnicalContinuationWord = '';
@@ -944,10 +952,10 @@ export class BidiStream {
         this.#policyTokenPendingDotSeparator = false;
         this.#policyTokenTrailingSeparator = false;
         const allCapitalWord = this.#policyTokenAllUpper && this.#policyTokenUppercaseCount >= 2;
-        // Whether capitals mean "acronym" or "emphasized prose" depends on the
-        // whole block, which a per-character pass cannot know. Hand this block
-        // to the exact batch policy instead of guessing from the prefix.
-        if (allCapitalWord) this.#exactLiveAnalysisDue = true;
+        // Capitals can mean "emphasized prose" only in a block with a capital
+        // word too long for an acronym. From there on the answer depends on the
+        // whole block, so hand it to the exact batch policy.
+        if (allCapitalWord && this.#capitalRun > ACRONYM_MAXIMUM_LENGTH) this.#exactLiveAnalysisDue = true;
         const acronym = allCapitalWord
           && this.#policyTokenUppercaseCount <= ACRONYM_MAXIMUM_LENGTH;
         this.#policyTokenIdentifierTechnical = this.#policyTokenIdentifierHasShapeMarker

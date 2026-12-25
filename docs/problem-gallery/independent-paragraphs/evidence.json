@@ -1,7 +1,7 @@
 {
   "id": "independent-paragraphs",
   "title": "Independent message paragraph directions",
-  "capturedAt": "2026-12-22T20:02:51.606Z",
+  "capturedAt": "2026-12-25T18:34:59.711Z",
   "renderer": "Chromium 161.0.8219.4",
   "artifactStatus": "unreleased source checkout; not a deployed host integration",
   "baseline": "ltr",
