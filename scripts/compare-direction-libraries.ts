@@ -49,6 +49,16 @@ async function readmes(): Promise<Line[]> {
 
 const count = (text: string, pattern: RegExp): number => text.match(pattern)?.length ?? 0;
 
+/** Removing one tag can join the two halves of another, so this repeats. */
+function withoutTags(text: string): string {
+  let result = text;
+  for (let before = ''; before !== result;) {
+    before = result;
+    result = result.replace(/<[^>]*>/gu, '');
+  }
+  return result;
+}
+
 /** Prose lines that mix both scripts, as a reader sees them. */
 function mixedLines(files: readonly Line[]): Line[] {
   const seen = new Set<string>();
@@ -59,7 +69,7 @@ function mixedLines(files: readonly Line[]): Line[] {
     if (language === 'en' ? rtlLetters > count(text, /\p{Script=Latin}/gu) * 0.1 : rtlLetters < 200) continue;
     let taken = 0;
     for (const raw of text.replace(/^(```|~~~)[\s\S]*?^\1/gmu, '').split('\n')) {
-      const line = raw.replace(/<[^>]*>/gu, '')
+      const line = withoutTags(raw)
         .replace(/!\[[^\]]*\]\([^)]*\)/gu, '')
         .replace(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
         .replace(/^[\s>]*(?:[-*+]\s+|\d+[.)]\s+|#{1,6}\s+)?/u, '')
