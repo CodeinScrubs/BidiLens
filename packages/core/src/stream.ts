@@ -11,6 +11,7 @@ import {
 import type {
   BidiStreamOptions,
   BidiStreamSnapshot,
+  DetectionOptions,
   Direction,
   StreamParagraph,
   StreamStrategy
@@ -48,31 +49,6 @@ function technicalIdentifierTrie(values: readonly string[]): IdentifierTrieNode 
 // The immutable built-in vocabulary is shared by every stream. Only explicit
 // per-stream additions allocate an overlay trie.
 const DEFAULT_TECHNICAL_TRIE = technicalIdentifierTrie(DEFAULT_TECHNICAL_IDENTIFIERS)!;
-
-function batchStrategy(strategy: StreamStrategy): 'content-majority' | 'first-strong' | 'majority' {
-  if (strategy === 'first-strong') return 'first-strong';
-  if (strategy === 'majority') return 'majority';
-  return 'content-majority';
-}
-
-function detectForStrategy(
-  text: string,
-  strategy: StreamStrategy,
-  fallback: Direction,
-  minimumStrongCharacters: number,
-  threshold: number,
-  excludeTechnicalTokens: boolean | undefined,
-  technicalIdentifiers: readonly string[]
-): Direction {
-  return detectDirection(text, {
-    strategy: batchStrategy(strategy),
-    fallback,
-    minimumStrongCharacters,
-    majorityThreshold: threshold,
-    ...(excludeTechnicalTokens === undefined ? {} : { excludeTechnicalTokens }),
-    technicalIdentifiers
-  });
-}
 
 function normalizedSeparator(separator: RegExp): RegExp {
   const flags = separator.flags.replaceAll('y', '').includes('g')
@@ -215,7 +191,7 @@ export class BidiStream {
   #policyCommandPriorFirstStrong: Direction = 'neutral';
   #requiresExactLiveAnalysis = false;
   #exactLiveAnalysisDue = false;
-  /** Length of the open run of capitals; stops at the first run too long for an acronym. */
+  /** The open run of capitals. Stops at the first run too long for an acronym. */
   #capitalRun = 0;
   #policyTechnicalContinuation: 'command-url' | null = null;
   #policyTechnicalContinuationLastCharacter = '';
@@ -308,44 +284,14 @@ export class BidiStream {
   /** Clears the session and optionally analyzes replacement source in one step. */
   reset(initialText = ''): BidiStreamSnapshot {
     this.#text = '';
-    this.#currentText = '';
     this.#completedParagraphs = [];
     this.#paragraphStarts = [0];
-    this.#direction = this.#fallback;
-    this.#locked = false;
     this.#lastChanged = false;
     this.#finished = false;
     this.#pendingCarriageReturn = false;
     this.#pendingMarkdownSeparator = '';
     this.#markdownBoundaryOpen = false;
-    this.#pendingHighSurrogate = null;
-    this.#analysisDue = false;
-    this.#nextAnalysisLength = 1;
-    this.#strongCharacters = 0;
-    this.#rawFirstStrong = 'neutral';
-    this.#nextStrongAnalysisCount = 1;
-    this.#adoptedDirection = false;
-    this.#hadAdoptionEvidence = false;
-    this.#requiresExactLiveAnalysis = false;
-    this.#exactLiveAnalysisDue = false;
-    this.#capitalRun = 0;
-    this.#policyTechnicalContinuation = null;
-    this.#policyTechnicalContinuationLastCharacter = '';
-    this.#policyTechnicalContinuationWord = '';
-    this.#policySingleDollarOpen = false;
-    this.#policyPreviousCharacter = '';
-    this.#policyEscapeNext = false;
-    this.#policyDollarRollback = null;
-    this.#policyDormantBacktickDelimiter = 0;
-    this.#policyBacktickAmbiguousDelimiter = 0;
-    this.#resetPolicyToken();
-    this.#policyLtr = 0;
-    this.#policyRtl = 0;
-    this.#policyCorrectionLtr = 0;
-    this.#policyCorrectionRtl = 0;
-    this.#policyFirstStrong = 'neutral';
-    this.#grammar = new GrammarEvidence();
-    this.#resetPolicyStructure();
+    this.#resetParagraph();
     return initialText ? this.push(initialText) : this.snapshot();
   }
 
@@ -360,15 +306,7 @@ export class BidiStream {
     }
     this.#flushPendingHighSurrogate();
     const previous = this.#direction;
-    this.#direction = detectForStrategy(
-      this.#currentText,
-      this.#strategy,
-      this.#fallback,
-      this.#minimumStrongCharacters,
-      this.#threshold,
-      this.#excludeTechnicalTokens,
-      this.#technicalIdentifiers
-    );
+    this.#direction = this.#detectCurrent();
     this.#locked = this.#direction !== 'neutral';
     this.#lastChanged = previous !== this.#direction;
     this.#finished = true;
@@ -383,17 +321,7 @@ export class BidiStream {
   snapshot(): BidiStreamSnapshot {
     const currentParagraph: StreamParagraph = {
       text: this.#currentText,
-      direction: this.#finished
-        ? detectForStrategy(
-            this.#currentText,
-            this.#strategy,
-            this.#fallback,
-            this.#minimumStrongCharacters,
-            this.#threshold,
-            this.#excludeTechnicalTokens,
-            this.#technicalIdentifiers
-          )
-        : this.#direction,
+      direction: this.#finished ? this.#detectCurrent() : this.#direction,
       completed: this.#finished,
       index: this.#completedParagraphs.length
     };
@@ -517,18 +445,35 @@ export class BidiStream {
     this.#flushPendingHighSurrogate();
     this.#completedParagraphs.push({
       text: this.#currentText,
-      direction: detectForStrategy(
-        this.#currentText,
-        this.#strategy,
-        this.#fallback,
-        this.#minimumStrongCharacters,
-        this.#threshold,
-        this.#excludeTechnicalTokens,
-        this.#technicalIdentifiers
-      ),
+      direction: this.#detectCurrent(),
       completed: true,
       index: this.#completedParagraphs.length
     });
+    this.#resetParagraph();
+  }
+
+  /** The batch result for the current paragraph. */
+  #detectCurrent(): Direction {
+    const strategy = this.#strategy;
+    return detectDirection(this.#currentText, {
+      ...this.#tokenOptions(),
+      strategy: strategy === 'first-strong' || strategy === 'majority' ? strategy : 'content-majority',
+      fallback: this.#fallback,
+      minimumStrongCharacters: this.#minimumStrongCharacters,
+      majorityThreshold: this.#threshold
+    });
+  }
+
+  #tokenOptions(): Pick<DetectionOptions, 'excludeTechnicalTokens' | 'technicalIdentifiers'> {
+    return {
+      ...(this.#excludeTechnicalTokens === undefined
+        ? {}
+        : { excludeTechnicalTokens: this.#excludeTechnicalTokens }),
+      technicalIdentifiers: this.#technicalIdentifiers
+    };
+  }
+
+  #resetParagraph(): void {
     this.#currentText = '';
     this.#pendingHighSurrogate = null;
     this.#direction = this.#fallback;
@@ -646,37 +591,7 @@ export class BidiStream {
   #finalizeCustomSeparators(): void {
     const combined = this.#currentText;
     const separator = normalizedSeparator(this.#separator);
-    this.#currentText = '';
-    this.#pendingHighSurrogate = null;
-    this.#direction = this.#fallback;
-    this.#locked = false;
-    this.#analysisDue = false;
-    this.#nextAnalysisLength = 1;
-    this.#strongCharacters = 0;
-    this.#rawFirstStrong = 'neutral';
-    this.#nextStrongAnalysisCount = 1;
-    this.#adoptedDirection = false;
-    this.#hadAdoptionEvidence = false;
-    this.#requiresExactLiveAnalysis = false;
-    this.#exactLiveAnalysisDue = false;
-    this.#capitalRun = 0;
-    this.#policyTechnicalContinuation = null;
-    this.#policyTechnicalContinuationLastCharacter = '';
-    this.#policyTechnicalContinuationWord = '';
-    this.#policySingleDollarOpen = false;
-    this.#policyPreviousCharacter = '';
-    this.#policyEscapeNext = false;
-    this.#policyDollarRollback = null;
-    this.#policyDormantBacktickDelimiter = 0;
-    this.#policyBacktickAmbiguousDelimiter = 0;
-    this.#resetPolicyToken();
-    this.#policyLtr = 0;
-    this.#policyRtl = 0;
-    this.#policyCorrectionLtr = 0;
-    this.#policyCorrectionRtl = 0;
-    this.#policyFirstStrong = 'neutral';
-    this.#grammar = new GrammarEvidence();
-    this.#resetPolicyStructure();
+    this.#resetParagraph();
     let start = 0;
     let match: RegExpExecArray | null;
     while ((match = separator.exec(combined)) !== null) {
@@ -743,13 +658,7 @@ export class BidiStream {
   }
 
   #countCurrentLetters(): ReturnType<typeof countStrongCharacters> {
-    return countStrongCharacters(this.#currentText, {
-      strategy: 'content-majority',
-      ...(this.#excludeTechnicalTokens === undefined
-        ? {}
-        : { excludeTechnicalTokens: this.#excludeTechnicalTokens }),
-      technicalIdentifiers: this.#technicalIdentifiers
-    });
+    return countStrongCharacters(this.#currentText, { ...this.#tokenOptions(), strategy: 'content-majority' });
   }
 
   #letterDirection(counts: ReturnType<typeof countStrongCharacters>): Direction {

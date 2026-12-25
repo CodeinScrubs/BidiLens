@@ -20,7 +20,18 @@ that npm accepts the version, not that every version in it was tested.
   CommonJS, use `await import('@bidilens/core')`.
 - **Bundling.** Packages are marked free of side effects, except
   `@bidilens/web-component/auto` and `/standalone`, which register the element.
-- **Not tested.** Web workers, Deno, Bun, and older browsers.
+- **Web workers.** `@bidilens/core` needs no DOM. A test runs it in a module
+  worker in all three browsers.
+- **Not tested.** Deno, Bun, and older browsers.
+
+## Text input
+
+- Any string is valid, including an empty one or one with broken UTF-16. The text
+  is never changed.
+- A function that takes text throws an error for `null`, `undefined` or another
+  type. A stream ignores an empty or missing chunk.
+- Text without letters is `neutral` in batch functions and `ltr` in a stream,
+  because their default `fallback` differs. Set `fallback` to make them equal.
 
 ## Native source
 

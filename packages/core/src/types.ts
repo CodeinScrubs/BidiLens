@@ -20,6 +20,7 @@ export type DetectionStrategy =
 
 export interface DetectionOptions {
   strategy?: DetectionStrategy;
+  /** Direction for text without enough letters. Default: `neutral`. */
   fallback?: Direction;
   inheritedDirection?: ResolvedDirection;
   minimumStrongCharacters?: number;
@@ -101,6 +102,7 @@ export type StreamStrategy = 'content-majority' | 'semantic-dominant' | 'first-s
 
 export interface BidiStreamOptions {
   strategy?: StreamStrategy;
+  /** Direction for text without enough letters. Default: `ltr`; batch functions default to `neutral`. */
   fallback?: Direction;
   /**
    * Paragraph separator used when `finish()` reconciles the complete source.
