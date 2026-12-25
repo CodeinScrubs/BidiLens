@@ -63,8 +63,8 @@ importers:
         specifier: ^29.1.1
         version: 29.1.1
       markdown-it:
-        specifier: ^15.1.1
-        version: 15.1.1
+        specifier: ^15.2.0
+        version: 15.2.0
       tsx:
         specifier: ^4.23.16
         version: 4.23.16
@@ -90,8 +90,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/react
       markdown-it:
-        specifier: ^15.1.1
-        version: 15.1.1
+        specifier: ^15.2.0
+        version: 15.2.0
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -192,8 +192,8 @@ importers:
         version: 5.2.0
     devDependencies:
       markdown-it:
-        specifier: ^15.1.1
-        version: 15.1.1
+        specifier: ^15.2.0
+        version: 15.2.0
       rehype-stringify:
         specifier: ^10.0.1
         version: 10.0.1
@@ -1879,8 +1879,8 @@ packages:
     resolution: {integrity: sha512-hXdUTZYIVOt1Ex//jAQi+wTZZpUpwBj/0QsOzqegb3rGMMeJiSEu5xLHnYfBrRV4RH2+OCSOO95Is/7x1WJ4bw==}
     engines: {node: '>=10'}
 
-  markdown-it@15.1.1:
-    resolution: {integrity: sha512-WFl3qzM6UE+l16RsKrMG36JkOZKNiKWqnhDvw5ImDyMyqsxYET5IZa8sl1q2I3kal99j+9MKi8xmvIaQ4DG2xg==}
+  markdown-it@15.2.0:
+    resolution: {integrity: sha512-VNZbudCJJe79woBxhGjMtsUuJ3tyh+G7hG0HQRv5QpXx0CgoprqUuGsgeFPF5SjDe1IREN5OchFqx9YWVLk3NQ==}
     hasBin: true
 
   markdown-table@3.0.4:
@@ -4097,7 +4097,7 @@ snapshots:
     dependencies:
       semver: 7.8.6
 
-  markdown-it@15.1.1:
+  markdown-it@15.2.0:
     dependencies:
       argparse: 3.0.5
       entities: 8.1.0
