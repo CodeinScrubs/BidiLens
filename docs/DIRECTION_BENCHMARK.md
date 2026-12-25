@@ -29,8 +29,8 @@ the `dir="auto"` row for them.
   `lang = DataHelper.detect_language("سلام دنیا")` has only Persian letters left.
   Marking code as code avoids this.
 - **RTL lines with a long English list or aside**, such as a sentence that ends
-  in twelve product names. Ignoring text in brackets was tried. It fixed 11 of 57
-  errors, which did not justify another rule in five languages.
+  in twelve product names. Ignoring text in round and square brackets was tried.
+  Over all five languages it fixed 15 of the 64 errors and caused 44 new ones.
 
 ## Limits
 
