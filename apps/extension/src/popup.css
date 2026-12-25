@@ -1,0 +1,67 @@
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#1b1c20, #ecedf1);
+  --muted: light-dark(#5a5d66, #a9adb8);
+  --line: light-dark(#dcdee4, #3a3d46);
+  --accent: light-dark(#1f5fd0, #8ab4ff);
+  --off: light-dark(#737680, #8d919c);
+  --knob: light-dark(#ffffff, #1b1c20);
+  background: light-dark(#ffffff, #1f2026);
+  color: var(--text);
+  font: 14px/1.45 system-ui, sans-serif;
+}
+
+body { inline-size: 304px; margin: 0; }
+main { padding: 16px; }
+h1 { align-items: center; display: flex; font-size: 16px; gap: 8px; margin: 0 0 8px; }
+p { color: var(--muted); margin: 0; }
+form { border-block: 1px solid var(--line); margin-block: 14px 0; }
+.note { font-size: 12px; margin-block-start: 12px; min-block-size: 1.45em; }
+
+label {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  min-block-size: 44px;
+}
+label + label { border-block-start: 1px solid var(--line); }
+label:has(:disabled) { color: var(--muted); cursor: default; }
+
+input {
+  appearance: none;
+  background: var(--off);
+  block-size: 22px;
+  border-radius: 11px;
+  cursor: inherit;
+  flex: none;
+  inline-size: 38px;
+  margin: 0;
+  position: relative;
+  transition: background-color 120ms;
+}
+input::before {
+  background: var(--knob);
+  block-size: 16px;
+  border-radius: 50%;
+  content: "";
+  inline-size: 16px;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  position: absolute;
+  transition: translate 120ms;
+}
+input:checked { background: var(--accent); }
+input:checked::before { translate: 16px; }
+input:disabled { opacity: 0.45; }
+input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  input, input::before { transition: none; }
+}
+@media (forced-colors: active) {
+  input { border: 1px solid ButtonText; box-sizing: border-box; }
+  input::before { background: ButtonText; forced-color-adjust: none; inset: 2px auto auto 2px; }
+  input:checked::before { background: Highlight; }
+}

@@ -45,7 +45,7 @@
     "docs:check": "node --import tsx scripts/check-docs.ts && node --import tsx scripts/generate-api-inventory.ts --check",
     "gallery:generate": "node --import tsx scripts/generate-problem-gallery.ts",
     "gallery:check": "node --import tsx scripts/generate-problem-gallery.ts --check",
-    "build:visual-fixtures": "pnpm --filter @bidilens/core run build && pnpm --filter @bidilens/markdown run build && pnpm --filter @bidilens/react run build && pnpm --filter @bidilens/web-component run build",
+    "build:visual-fixtures": "pnpm --filter @bidilens/core run build && pnpm --filter @bidilens/markdown run build && pnpm --filter @bidilens/react run build && pnpm --filter @bidilens/web-component run build && pnpm --filter @bidilens/extension run build",
     "test:visual": "pnpm run build:visual-fixtures && playwright test",
     "unicode:generate": "node --import tsx scripts/generate-bidi-data.ts && node --import tsx scripts/generate-grapheme-data.ts",
     "unicode:check": "node --import tsx scripts/generate-bidi-data.ts --check && node --import tsx scripts/generate-grapheme-data.ts --check",

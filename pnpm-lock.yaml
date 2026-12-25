@@ -118,6 +118,19 @@ importers:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)
 
+  apps/extension:
+    dependencies:
+      '@bidilens/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      '@playwright/test':
+        specifier: ^1.66.1
+        version: 1.66.1
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+
   packages/cli:
     dependencies:
       '@bidilens/core':

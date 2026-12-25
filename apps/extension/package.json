@@ -1,0 +1,20 @@
+{
+  "name": "@bidilens/extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser extension that lays out Persian, Arabic, Hebrew and Urdu text on Google Search from right to left.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "icons": "node scripts/icons.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "dependencies": {
+    "@bidilens/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "esbuild": "0.28.2"
+  }
+}
