@@ -74,7 +74,7 @@ const box = (page: Page, selector: string): Promise<{ left: number; right: numbe
 
 /** The position of everything that must not move, and its markup where nothing is Persian. */
 const places = (page: Page): Promise<unknown[]> => page.evaluate(() => [
-  ...['english', 'missing', 'title', 'address'].map((id) => document.getElementById(id)!.outerHTML),
+  ...['english', 'missing', 'title', 'address', 'language'].map((id) => document.getElementById(id)!.outerHTML),
   ...[...document.querySelectorAll('#english, #missing, #title, #address, #tabs, #tabs li')].map((element) => {
     const { left, right, top } = element.getBoundingClientRect();
     return [element.textContent, left, right, top];
@@ -115,6 +115,9 @@ test.describe('text on a Google result page', () => {
     expect(after).toEqual(before);
     expect(await direction(page, 'html')).toBe('ltr');
     expect(await direction(page, 'main')).toBe('ltr');
+
+    // A menu item that mixes both scripts would read in the wrong order.
+    expect(await direction(page, '#mixed-menu-item div')).toBe('rtl');
 
     // English inside a Persian list or table is still English.
     expect(await direction(page, '#english-item')).toBe('ltr');

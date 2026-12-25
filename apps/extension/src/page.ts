@@ -49,6 +49,9 @@ const NUMBER_AND_WORD = /^\s*\p{Nd}+(?:[.,:/-]\p{Nd}+)*\s?\p{Script=Latin}/u;
 /** Isolating an outer dash or bracket would move it to the wrong side. */
 const TIGHT = /^\s*[\p{L}\p{N}].*[\p{L}\p{N}]\s*$/su;
 
+/** Right-to-left words alone read the same on a left-to-right page. */
+const ONLY_RTL_WORDS = /^(?:(?!\p{Script=Latin})[\p{L}\p{M}\p{Cf}\s])+$/u;
+
 /** Text here is not prose, or it belongs to the user. */
 const SKIPPED = [
   'script', 'style', 'noscript', 'template', 'svg', 'math', 'textarea', 'input', 'select',
@@ -436,6 +439,8 @@ export function createPageFixer(document: Document): PageFixer {
   /** Whether text that reads in another direction than the page looks wrong. */
   function needsTurn(element: HTMLElement, wanted: PageDirection): boolean {
     if (element.getAttribute(APPLIED) === wanted) return true;
+    // A name such as `فارسی` stays in line with the rest of its menu.
+    if (element.closest('[role^="menuitem"]') && ONLY_RTL_WORDS.test(known.get(element)?.text ?? '')) return false;
     // The words of a one-line title are in order when the page has marked them.
     // The lines of a longer text still start on the wrong side.
     if (isOrderedByPage(element, wanted)) return isWrapped(element);

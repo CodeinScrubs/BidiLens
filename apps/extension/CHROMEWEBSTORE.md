@@ -134,7 +134,8 @@ bundled but not minified, and this repository is the source.
 
 ### Known Issues / Limitations
 
-- AI Mode answers have not been checked on the live site.
+- Live result pages and AI Mode answers have not been checked: Google does not
+  show them to an automated browser. Saved result pages were.
 - A number before a Latin unit inside one piece of Persian text can still look
   out of order.
 - Google can change its page structure at any time.

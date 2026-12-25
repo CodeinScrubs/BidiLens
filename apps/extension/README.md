@@ -68,10 +68,10 @@ also loads the built extension and uses its switches. The Firefox build was
 loaded once in Firefox 162, on 2026-12-25, with the same page and result. The
 extension was also run on two saved Google result pages with AI Overviews.
 
-AI Mode answers have not been checked on the live site, because Google did not
-answer in the test browser. AI Mode has the same `/search` address, so the
-extension runs there.
-Google can change its pages at any time. Please
+On the live site, the search box and its suggestions were checked in Chrome on
+2026-12-25. Result pages and AI Mode answers were not, because Google does not
+show them to an automated browser. AI Mode has the same `/search` address, so
+the extension runs there. Google can change its pages at any time. Please
 [report](https://github.com/CodeinScrubs/BidiLens/issues) text that looks wrong.
 
 ## Files
