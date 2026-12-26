@@ -268,7 +268,9 @@ pub(crate) fn term_end(text: &str, end: usize, limit: usize) -> usize {
 /// A name of one letter, as in `x - 1`.
 fn is_name(text: &str, index: usize) -> bool {
     let mut characters = text[index..].chars();
-    characters.next().is_some_and(|value| value.is_ascii_alphabetic())
+    characters
+        .next()
+        .is_some_and(|value| value.is_ascii_alphabetic())
         && !characters
             .next()
             .is_some_and(|value| is_letter(value) || is_digit(value))
@@ -287,8 +289,7 @@ fn closes_call(text: &str, end: usize) -> bool {
             matches!(value, '(' | ')') || is_space(*value) || is_paragraph_break(*value)
         });
     open.is_some_and(|(index, value)| {
-        value == '('
-            && before(text, index).is_some_and(|value| is_letter(value) || is_digit(value))
+        value == '(' && before(text, index).is_some_and(|value| is_letter(value) || is_digit(value))
     })
 }
 
@@ -387,7 +388,10 @@ pub(crate) fn joins_terms(text: &str, start: usize, end: usize) -> bool {
             return true;
         }
     }
-    if matches!(trimmed, "==" | "<=" | ">=" | "!=" | "->" | "<-" | "=>" | "&&" | "||") {
+    if matches!(
+        trimmed,
+        "==" | "<=" | ">=" | "!=" | "->" | "<-" | "=>" | "&&" | "||"
+    ) {
         return true;
     }
     let spaced = gap.starts_with(is_blank) && gap.ends_with(is_blank);
