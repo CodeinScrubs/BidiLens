@@ -30,6 +30,26 @@ describe('Vue adapter', () => {
     expect(await renderToString(app)).toContain('style="text-align:center;"');
   });
 
+  it.each([
+    ['مدت 10-20 دقیقه', '[مدت {10-20} دقیقه]'],
+    ['مرحبا 12:30 PM يا عالم', '[مرحبا {12:30 PM} يا عالم]'],
+    ['از 10-20 تا 30-40 دقیقه', '[از {10-20} تا {30-40} دقیقه]'],
+    ['مدت 10 دقیقه', '[مدت 10 دقیقه]'],
+    ['سلام API دنیا', '[سلام] {API} [دنیا]']
+  ])('keeps the quoted phrase %s whole', async (value, phrase) => {
+    const app = createSSRApp({ render: () => h(BidiMessage, { text: `Meeting notes say ${value} this morning.` }) });
+    // `[` stands for a right-to-left isolate and `{` for a left-to-right one.
+    const shape = (await renderToString(app)).split(/(<[^>]*>)/u).reduce<{ out: string; open: string[] }>((state, part) => {
+      if (part.startsWith('<bdi')) {
+        const rtl = part.includes('dir="rtl"');
+        return { out: state.out + (rtl ? '[' : '{'), open: [...state.open, rtl ? ']' : '}'] };
+      }
+      if (part === '</bdi>') return { out: state.out + state.open.at(-1)!, open: state.open.slice(0, -1) };
+      return part.startsWith('<') ? state : { ...state, out: state.out + part };
+    }, { out: '', open: [] }).out;
+    expect(shape).toBe(`Meeting notes say ${phrase} this morning.`);
+  });
+
   it('starts over when the text changes after finish()', () => {
     const source = ref('hello');
     const stream = useBidiStream(source);

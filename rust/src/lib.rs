@@ -1196,7 +1196,10 @@ pub fn nested_isolations(analysis: &Analysis) -> Vec<InlineIsolation> {
         while let [value, next, rest @ ..] = flat {
             if !matches!(value.kind, IsolationKind::Number | IsolationKind::Version)
                 || next.direction != Direction::Rtl
-                || !is_neutral_gap(phrase.source_range.bytes.end, value.source_range.bytes.start)
+                || !is_neutral_gap(
+                    phrase.source_range.bytes.end,
+                    value.source_range.bytes.start,
+                )
                 || !is_neutral_gap(value.source_range.bytes.end, next.source_range.bytes.start)
             {
                 break;

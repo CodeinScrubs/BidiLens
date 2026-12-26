@@ -361,12 +361,13 @@ public enum BidiAnalyzer {
                 if plainNumber?.firstMatch(in: child.text, range: full) != nil { continue }
                 let offset = phrase.utf16Range.lowerBound
                 let scalarOffset = phrase.codePointRange.lowerBound
+                let start = child.utf16Range.lowerBound + offset
+                let scalarStart = child.codePointRange.lowerBound + scalarOffset
                 result.append(BidiIsolation(
                     text: child.text,
                     direction: child.direction,
-                    utf16Range: (child.utf16Range.lowerBound + offset)..<(child.utf16Range.upperBound + offset),
-                    codePointRange: (child.codePointRange.lowerBound + scalarOffset)
-                        ..<(child.codePointRange.upperBound + scalarOffset),
+                    utf16Range: start..<(start + child.utf16Range.count),
+                    codePointRange: scalarStart..<(scalarStart + child.codePointRange.count),
                     kind: child.kind
                 ))
             }

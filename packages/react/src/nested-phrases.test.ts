@@ -3,14 +3,11 @@ import MarkdownIt from 'markdown-it';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { createSSRApp, h } from 'vue';
-import { renderToString } from '@vue/server-renderer';
 import { planInlineIsolation, planNestedIsolation, stripBidiControls } from '../../core/src/index.js';
 import { renderBidiHtml } from '../../html/src/index.js';
 import { markdownItBidi, rehypeBidi } from '../../markdown/src/index.js';
 import { BidiMessage } from './index.js';
 import { formatTerminalText } from '../../terminal/src/index.js';
-import { BidiMessage as VueMessage } from '../../vue/src/index.js';
 import { defineBidiMessageElement } from '../../web-component/src/index.js';
 import { applyBidi, restoreBidi } from '../../dom/src/index.js';
 
@@ -49,10 +46,10 @@ describe.each(CASES)('an English sentence with %s', (value, phrase) => {
   const text = `Meeting notes say ${value} this morning.`;
   const expected = `Meeting notes say ${phrase} this morning.`;
 
-  it('has the same isolates in every adapter', async () => {
+  // The Vue adapter has the same cases in its own tests.
+  it('has the same isolates in every adapter', () => {
     expect(shapeOf(renderBidiHtml(text).html)).toBe(expected);
     expect(shapeOf(renderToStaticMarkup(createElement(BidiMessage, { text })))).toBe(expected);
-    expect(shapeOf(await renderToString(createSSRApp({ render: () => h(VueMessage, { text }) })))).toBe(expected);
     expect(shapeOf(new MarkdownIt().use(markdownItBidi).render(text))).toBe(expected);
 
     const paragraph = { type: 'element', tagName: 'p', properties: {}, children: [{ type: 'text', value: text }] };
