@@ -322,6 +322,43 @@ test.describe('text on a Google result page', () => {
     expect(result).toEqual({ turned: 'rtl', again: ['rtl', 'rtl'], left: false });
   });
 
+  test('a Persian cell with a longer English note follows its table', async ({ page }) => {
+    // AI Mode gives a Persian answer its direction itself; an AI Overview does not.
+    for (const dir of ['rtl', 'ltr']) {
+      await open(page, `<!doctype html><html lang="en"><meta charset="utf-8"><body><div dir="${dir}"><table id="table">
+        <tr><th>ویژگی</th><th>مقدار این بخش</th></tr>
+        <tr><td id="note">حجم باندل (Minified + Gzipped)</td><td>حدود ۴۴ تا ۴۶ کیلوبایت است</td></tr>
+        <tr><td id="english">Tree shaking is supported.</td><td>این بخش پشتیبانی می‌شود</td></tr></table></div>`);
+      await start(page);
+      expect(await direction(page, '#table'), dir).toBe('rtl');
+      expect(await direction(page, '#note'), dir).toBe('rtl');
+      expect(await direction(page, '#english'), dir).toBe('ltr');
+    }
+  });
+
+  test('a list of words with an English explanation stays English', async ({ page }) => {
+    await open(page, `<!doctype html><html lang="en"><meta charset="utf-8"><body><ul id="words" style="width:500px">
+      <li>سلام means hello in the Persian language</li><li>کتاب means book in the Persian language</li></ul>`);
+    await start(page);
+    expect(await page.locator('[data-bidilens-dir]').count()).toBe(0);
+  });
+
+  test('a one-line Persian title in a button keeps its place and its word order', async ({ page }) => {
+    await open(page, `<!doctype html><html lang="en"><meta charset="utf-8"><style>
+      button { display: flex; width: 240px; text-align: left; font: 14px Arial } button div { flex: 1; overflow: hidden }</style><body>
+      <button><div id="english">Heart murmur</div></button><button><div id="persian">تفاوت React و Vue چیست</div></button>
+      <button><div id="long">این یک عنوان بسیار طولانی فارسی درباره React است که در یک خط جا نمی‌شود</div></button>`);
+    await start(page);
+    const left = (await boxOf(page, '#english', 'Heart')).left;
+    expect(await direction(page, '#persian')).toBe('rtl');
+    expect(Math.abs((await boxOf(page, '#persian', 'چیست')).left - left)).toBeLessThan(2);
+    expect((await boxOf(page, '#persian', 'تفاوت')).left).toBeGreaterThan((await boxOf(page, '#persian', 'React')).left);
+    // A longer text is a paragraph and starts on the right.
+    expect((await box(page, '#long')).right - (await boxOf(page, '#long', 'این')).right).toBeLessThan(2);
+    await page.evaluate(() => { (window as unknown as TestWindow).bidilens.stop(); });
+    expect(await page.locator('#persian').evaluate((element) => element.attributes.length)).toBe(1);
+  });
+
   test('English on a right-to-left Google page is fixed only where it looks wrong', async ({ page }) => {
     await open(page, `<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><body style="width:400px">
       <div id="name">Wikipedia</div>

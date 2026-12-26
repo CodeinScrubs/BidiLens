@@ -2,8 +2,7 @@
 
 > Last Updated: 2026-12-26
 >
-> Not submitted. The two fields marked **to fill in** need the publisher. Check
-> one Persian answer in AI Mode on the live site before submitting.
+> Not submitted. The two fields marked **to fill in** need the publisher.
 
 ## Store Listing
 
@@ -125,19 +124,21 @@ decide its direction. That text is not stored or transmitted.
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
-| 0.1.1 | 2026-12-26 | Changes only the search box and the AI question box, not other fields; waits while an input method is composing; keeps the saved switches when they cannot be read | Draft |
+| 0.1.2 | 2026-12-26 | Keeps one-line titles in the AI Mode sidebar on their side; leaves a Persian table cell with a longer English note alone | Draft |
+| 0.1.1 | 2026-12-26 | Changes only the search box and the AI question box, not other fields; waits while an input method is composing; keeps the saved switches when they cannot be read | Not submitted |
 | 0.1.0 | 2026-12-25 | First version | Not submitted |
 
 ## Review Notes
 
-Upload `dist/bidilens-chrome-0.1.1.zip`. Edge Add-ons and Opera add-ons accept
-the same file. Firefox uses `dist/bidilens-firefox-0.1.1.zip`; the scripts are
+Upload `dist/bidilens-chrome-0.1.2.zip`. Edge Add-ons and Opera add-ons accept
+the same file. Firefox uses `dist/bidilens-firefox-0.1.2.zip`; the scripts are
 bundled but not minified, and this repository is the source.
 
 ### Known Issues / Limitations
 
-- Live result pages and AI Mode answers have not been checked: Google does not
-  show them to an automated browser. Saved result pages were.
+- Live pages were checked by hand-driven Chrome on 2026-12-26 with version 0.1.1:
+  one result page with an AI Overview and two AI Mode answers. The automated tests
+  use saved and synthetic pages.
 - A number before a Latin unit inside one piece of Persian text can still look
   out of order.
 - Google can change its page structure at any time.

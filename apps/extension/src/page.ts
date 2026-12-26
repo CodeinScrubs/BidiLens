@@ -32,6 +32,8 @@ const PAGE = 'data-bidilens-page';
 const AUTHORED = 'data-bidilens-authored';
 /** Set when the page aligns the text to a fixed side. */
 const ALIGN = 'data-bidilens-align';
+/** The side on which a one-line title in a button stays, `left` or `right`. */
+const SIDE = 'data-bidilens-side';
 /** Set on a list item that needs room for its bullet on the other side. */
 const GAP = 'data-bidilens-gap';
 /** Set on right-to-left text that starts with a number and a Latin word. */
@@ -87,6 +89,8 @@ interface Change {
   page: PageDirection;
   /** The alignment before this pass, or null when the element was changed earlier. */
   align: string | null;
+  /** Keep the text on the side where the page puts it. */
+  keepsSide: boolean;
 }
 
 /**
@@ -221,6 +225,15 @@ export function createPageFixer(document: Document): PageFixer {
     return direction;
   }
 
+  /**
+   * A Persian text with a longer English note, such as `حجم باندل (Minified +
+   * Gzipped)`. By its letters it is English, but between right-to-left lines it
+   * belongs with them.
+   */
+  function startsRtl(block: Element): boolean {
+    return RTL_LETTER.test(LETTER.exec(known.get(block)?.text ?? '')?.[0] ?? '');
+  }
+
   function eachTextNode(root: Node, visit: (text: Text) => void): void {
     if (root.nodeType === 3) {
       if (!root.parentElement?.closest(SKIPPED)) visit(root as Text);
@@ -262,6 +275,8 @@ export function createPageFixer(document: Document): PageFixer {
     let balance = 0;
     for (const block of blocks) {
       const direction = lineDirection(block);
+      // Its letters say left-to-right, its first word does not. Others decide.
+      if (direction === 'ltr' && startsRtl(block)) continue;
       if (direction) balance += (direction === 'rtl' ? 1 : -1) * known.get(block)!.text.trim().length;
     }
     return balance === 0 ? null : balance > 0 ? 'rtl' : 'ltr';
@@ -321,7 +336,7 @@ export function createPageFixer(document: Document): PageFixer {
       element.style.removeProperty(GAP_PROPERTY);
       if (element.getAttribute('style') === '') element.removeAttribute('style');
     }
-    for (const name of [APPLIED, PAGE, AUTHORED, ALIGN, GAP, LEAD]) element.removeAttribute(name);
+    for (const name of [APPLIED, PAGE, AUTHORED, ALIGN, SIDE, GAP, LEAD]) element.removeAttribute(name);
   }
 
   /**
@@ -342,7 +357,7 @@ export function createPageFixer(document: Document): PageFixer {
       }
       const direction = isInline(child) ? null
         : lineDirection(child) ?? (child.tagName === 'LI' ? contentDirection(child) : null);
-      if (direction === page) writes.push(() => apply(child, page, page));
+      if (direction === page && !(page === 'ltr' && startsRtl(child))) writes.push(() => apply(child, page, page));
       else {
         if (isOwned(child)) writes.push(() => release(child));
         settle(child, page, isolateLatin, turning, writes);
@@ -375,10 +390,11 @@ export function createPageFixer(document: Document): PageFixer {
     if (!element?.isConnected || element.closest(SKIPPED)) return;
     const own = blockOf(element);
     if (own) blocks.add(own);
-    // Inside a changed element, and on a right-to-left page, Latin text matters too.
-    const letter = element.closest(`[${APPLIED}]`) || pageDirection(element) === 'rtl' ? LETTER : RTL_LETTER;
+    // Inside a changed element, and where the page is right-to-left, Latin text matters too.
+    const isTurned = element.closest(`[${APPLIED}]`) !== null || pageDirection(element) === 'rtl';
     eachTextNode(root, (text) => {
-      if (!letter.test(text.data)) return;
+      const isNear = isTurned || text.parentElement!.closest('[dir]')?.getAttribute('dir') === 'rtl';
+      if (!(isNear ? LETTER : RTL_LETTER).test(text.data)) return;
       let block = blockOf(text.parentElement);
       while (block) {
         blocks.add(block);
@@ -425,23 +441,25 @@ export function createPageFixer(document: Document): PageFixer {
           });
         }
         const outer = element.parentElement?.closest(`[${APPLIED}]`);
-        if (wanted === page && outer && outer.getAttribute(APPLIED) !== page) {
+        if (wanted === page && outer && outer.getAttribute(APPLIED) !== page && !(page === 'ltr' && startsRtl(element))) {
           writes.push(() => apply(element, page, page));
         }
         continue;
       }
       const isDone = element.getAttribute(APPLIED) === wanted && element.getAttribute('dir') === wanted;
       changed.push({
-        element, direction: wanted, page, align: isDone ? null : view.getComputedStyle(element).textAlign
+        element, direction: wanted, page, align: isDone ? null : view.getComputedStyle(element).textAlign,
+        keepsSide: !isDone && element.closest('button') !== null && !isWrapped(element)
       });
     }
     const turning = new Set(changed.map(({ element }) => element));
-    for (const { element, direction, page, align } of changed) {
+    for (const { element, direction, page, align, keepsSide } of changed) {
       if (align !== null) {
         writes.push(() => {
           release(element);
           apply(element, direction, page);
-          if (isFixedTo(align, direction === 'rtl' ? 'left' : 'right')) element.setAttribute(ALIGN, '');
+          if (keepsSide) element.setAttribute(SIDE, page === 'ltr' ? 'left' : 'right');
+          else if (isFixedTo(align, direction === 'rtl' ? 'left' : 'right')) element.setAttribute(ALIGN, '');
         });
       }
       settle(element, page, isOrderedByPage(element, direction), turning, writes);
@@ -456,6 +474,7 @@ export function createPageFixer(document: Document): PageFixer {
   /** Whether text that reads in another direction than the page looks wrong. */
   function needsTurn(element: HTMLElement, wanted: PageDirection): boolean {
     if (element.getAttribute(APPLIED) === wanted) return true;
+    if (wanted === 'ltr' && startsRtl(element)) return false;
     // A name such as `فارسی` stays in line with the rest of its menu.
     if (element.closest('[role^="menuitem"]') && ONLY_RTL_WORDS.test(known.get(element)?.text ?? '')) return false;
     // The words of a one-line title are in order when the page has marked them.
