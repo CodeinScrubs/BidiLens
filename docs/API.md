@@ -43,6 +43,7 @@ any release. See the [compatibility guide](COMPATIBILITY.md) for tested versions
 | `DirectionalRun` | type | `text`, `direction`, `start`, `end` |
 | `InlineIsolation` | type | `text`, `direction`, `start`, `end`, `sourceRange`, `kind` |
 | `InlineIsolationKind` | type | `'code'`, `'command'`, `'email'`, `'hash'`, `'html'`, `'identifier'`, `'math'`, `'number'`, `'opposite-direction-run'`, `'path'`, `'url'`, `'version'` |
+| `NestedIsolation` | type | `children`, `text`, `direction`, `start`, `end`, `sourceRange`, `kind` |
 | `ParagraphAnalysis` | type | `text`, `start`, `end`, `direction`, `firstStrong`, `confidence`, `counts` |
 | `ResolvedDirection` | type | `'ltr'`, `'rtl'` |
 | `SanitizeBidiControlsOptions` | type | `remove?`, `removeGroups?` |
@@ -76,6 +77,7 @@ any release. See the [compatibility guide](COMPATIBILITY.md) for tested versions
 | `isolateText` | function |  |
 | `needsBidiIntervention` | function |  |
 | `planInlineIsolation` | function |  |
+| `planNestedIsolation` | function |  |
 | `sanitizeBidiControls` | function |  |
 | `scanBidiSecurity` | function |  |
 | `segmentDirectionalRuns` | function |  |

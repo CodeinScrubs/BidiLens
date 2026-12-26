@@ -460,6 +460,73 @@ fun isolateText(
 }
 
 /**
+ * The isolates to draw, ordered by start; one can lie inside another.
+ *
+ * A value such as `10-20` splits an RTL phrase of an LTR block into neighbors
+ * that the block lays out from left to right. Here the phrase stays whole, and
+ * the value follows it in the list, inside its range.
+ */
+fun nestedIsolations(analysis: BidiAnalysis): List<BidiIsolation> {
+    val text = analysis.text
+    val flat = analysis.isolations
+    val result = mutableListOf<BidiIsolation>()
+    var index = 0
+    while (index < flat.size) {
+        var phrase = flat[index]
+        index += 1
+        if (phrase.direction != BidiDirection.RTL) {
+            result += phrase
+            continue
+        }
+        while (index + 1 < flat.size) {
+            val value = flat[index]
+            val next = flat[index + 1]
+            val isValue = value.kind == BidiIsolationKind.NUMBER || value.kind == BidiIsolationKind.VERSION
+            if (!isValue || next.direction != BidiDirection.RTL ||
+                !isNeutralGap(text, phrase.end, value.start) || !isNeutralGap(text, value.end, next.start)
+            ) break
+            phrase = phrase.copy(
+                text = text.substring(phrase.start, next.end),
+                end = next.end,
+                sourceRange = phrase.sourceRange.copy(
+                    utf16End = next.sourceRange.utf16End,
+                    codePointEnd = next.sourceRange.codePointEnd,
+                ),
+            )
+            index += 2
+        }
+        result += phrase
+        if (phrase.text.none(Char::isDigit)) continue
+        val values = planInlineIsolation(phrase.text, BidiDirection.RTL, findTechnicalTokenRanges(phrase.text))
+        for (child in values) {
+            if (plainNumber.matches(child.text)) continue
+            val range = child.sourceRange
+            result += child.copy(
+                start = child.start + phrase.start,
+                end = child.end + phrase.start,
+                sourceRange = range.copy(
+                    utf16Start = range.utf16Start + phrase.sourceRange.utf16Start,
+                    utf16End = range.utf16End + phrase.sourceRange.utf16Start,
+                    codePointStart = range.codePointStart + phrase.sourceRange.codePointStart,
+                    codePointEnd = range.codePointEnd + phrase.sourceRange.codePointStart,
+                ),
+            )
+        }
+    }
+    return result
+}
+
+/** Punctuation and blanks, but no letter and no paragraph break. */
+private fun isNeutralGap(text: String, start: Int, end: Int): Boolean {
+    text.substring(start, end).forEachCodePoint { codePoint, _, _ ->
+        if (classifyNaturalCodePoint(codePoint) != BidiDirection.NEUTRAL ||
+            (codePoint < 0x10000 && codePoint.toChar() in PARAGRAPH_BREAKS)
+        ) return false
+    }
+    return true
+}
+
+/**
  * Adds isolation only to a transient rendering value. Never persist this
  * result; keep [BidiAnalysis.text] as the source of truth.
  */
@@ -468,10 +535,19 @@ fun formatBidiForDisplay(
 ): String {
     if (!analysis.interventionRequired || analysis.isolations.isEmpty()) return analysis.text
     val output = StringBuilder(analysis.text.length + analysis.isolations.size * 2)
+    val open = ArrayDeque<Int>()
     var cursor = 0
-    for (isolation in analysis.isolations) {
+    fun closeThrough(offset: Int) {
+        while (open.isNotEmpty() && open.last() <= offset) {
+            output.append(analysis.text, cursor, open.last()).append(BidiControls.PDI)
+            cursor = open.removeAt(open.lastIndex)
+        }
+        output.append(analysis.text, cursor, offset)
+        cursor = offset
+    }
+    for (isolation in nestedIsolations(analysis)) {
         if (isolation.start < cursor) continue
-        output.append(analysis.text, cursor, isolation.start)
+        closeThrough(isolation.start)
         output.append(
             when (isolation.direction) {
                 BidiDirection.LTR -> BidiControls.LRI
@@ -479,10 +555,8 @@ fun formatBidiForDisplay(
                 BidiDirection.NEUTRAL -> BidiControls.FSI
             },
         )
-        output.append(analysis.text, isolation.start, isolation.end)
-        output.append(BidiControls.PDI)
-        cursor = isolation.end
+        open.addLast(isolation.end)
     }
-    output.append(analysis.text, cursor, analysis.text.length)
+    closeThrough(analysis.text.length)
     return output.toString()
 }

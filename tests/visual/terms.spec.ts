@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { planInlineIsolation } from '../../packages/core/src/index.js';
+import { planInlineIsolation, planNestedIsolation, type NestedIsolation } from '../../packages/core/src/index.js';
 
 // A term reads left to right even inside a Persian sentence. Isolating only
 // its letters displayed `5mg` as `mg5`, which is worse than no isolation.
@@ -57,4 +57,52 @@ test('an emoji follows the RTL sentence, not the English word before it', async 
     const symbol = await page.locator('i').boundingBox();
     expect(symbol!.x, emoji).toBeLessThan(english!.x);
   }
+});
+
+test('a value inside a quoted right-to-left phrase moves neither itself nor the words around it', async ({ page }) => {
+  const cases = [
+    ['مدت', '10-20', 'دقیقه'], ['سلام', '-5', 'دنیا'], ['مرحبا', '$5', 'اليوم'], ['مرحبا', '12:30 PM', 'يا'],
+    // Not `١٢-١٣`: UAX #9 orders a range of Arabic-Indic digits from right to left, also in an LTR isolate.
+    ['مدت', '۱۲-۱۳', 'دقیقه'], ['سلام', '5 - 7 = -2', 'دنیا'], ['נמשך', '10-20', 'דקות'], ['مدت', '10', 'دقیقه']
+  ] satisfies Array<[first: string, value: string, last: string]>;
+  const render = (text: string, isolates: readonly NestedIsolation[]): string => {
+    let html = '';
+    let cursor = 0;
+    for (const isolate of isolates) {
+      html += `${escape(text.slice(cursor, isolate.start))}<bdi dir="${isolate.direction}">${render(isolate.text, isolate.children)}</bdi>`;
+      cursor = isolate.end;
+    }
+    return html + escape(text.slice(cursor));
+  };
+  const texts = cases.map((words) => `Meeting notes say ${words.join(' ')} this morning.`);
+  await page.setContent(`<style>p { font: 20px Arial, sans-serif; white-space: nowrap }</style>${
+    texts.map((text) => `<p>${render(text, planNestedIsolation(text, 'ltr'))}</p>`).join('')}`);
+  const painted = await page.locator('p').evaluateAll((paragraphs, words) => paragraphs.map((paragraph, row) => {
+    const nodes: Text[] = [];
+    const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+    const left = (offset: number): number => {
+      let start = 0;
+      for (const node of nodes) {
+        if (offset < start + node.length) {
+          const range = document.createRange();
+          range.setStart(node, offset - start);
+          range.setEnd(node, offset - start + 1);
+          return range.getBoundingClientRect().left;
+        }
+        start += node.length;
+      }
+      return NaN;
+    };
+    const { first, value, last } = words[row]!;
+    const source = paragraph.textContent!;
+    const from = source.indexOf(value, source.indexOf(first));
+    const glyphs = [...value].map((character, index) => ({ character, left: left(from + index) })).sort((a, b) => a.left - b.left);
+    return {
+      value: glyphs.map(({ character }) => character).join(''),
+      order: left(source.indexOf(first)) > glyphs.at(-1)!.left && glyphs[0]!.left > left(source.indexOf(last, from)),
+      quoted: left(source.indexOf('say')) < left(source.indexOf(last, from)) && left(source.indexOf(first)) < left(source.indexOf('this'))
+    };
+  }), cases.map(([first, value, last]) => ({ first, value, last })));
+  expect(painted).toEqual(cases.map(([, value]) => ({ value, order: true, quoted: true })));
 });

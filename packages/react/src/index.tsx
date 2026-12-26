@@ -2,12 +2,13 @@ import {
   createBidiStream,
   detectDirection,
   needsBidiIntervention,
-  planInlineIsolation,
+  planNestedIsolation,
   type BidiInterventionMode,
   type BidiStreamOptions,
   type BidiStreamSnapshot,
   type DetectionOptions,
-  type Direction
+  type Direction,
+  type NestedIsolation
 } from '@bidilens/core';
 import {
   Fragment,
@@ -97,7 +98,10 @@ function renderIsolatedText(
   technicalIdentifiers: readonly string[] | undefined,
   preserveCarriageReturns: boolean
 ): ReactNode {
-  const isolations = planInlineIsolation(text, direction, { intervention, technicalIdentifiers });
+  return renderIsolations(text, planNestedIsolation(text, direction, { intervention, technicalIdentifiers }), preserveCarriageReturns);
+}
+
+function renderIsolations(text: string, isolations: readonly NestedIsolation[], preserveCarriageReturns: boolean): ReactNode {
   if (!isolations.length) return renderSourceText(text, preserveCarriageReturns);
   const children: ReactNode[] = [];
   let cursor = 0;
@@ -110,7 +114,7 @@ function renderIsolatedText(
       'data-bidilens-isolate': '',
       'data-bidilens-kind': isolation.kind,
       ...(isolation.kind === 'code' ? { 'data-bidilens-code': '' } : {})
-    }, renderSourceText(isolation.text, preserveCarriageReturns)));
+    }, renderIsolations(isolation.text, isolation.children, preserveCarriageReturns)));
     cursor = isolation.end;
   });
   if (cursor < text.length) children.push(renderSourceText(text.slice(cursor), preserveCarriageReturns));

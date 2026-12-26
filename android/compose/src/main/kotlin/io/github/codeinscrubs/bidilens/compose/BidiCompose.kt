@@ -30,6 +30,7 @@ import io.github.codeinscrubs.bidilens.core.BidiControls
 import io.github.codeinscrubs.bidilens.core.BidiDirection
 import io.github.codeinscrubs.bidilens.core.BidiOptions
 import io.github.codeinscrubs.bidilens.core.analyzeBidi
+import io.github.codeinscrubs.bidilens.core.nestedIsolations
 
 val BidiLensDirectionKey = SemanticsPropertyKey<String>("BidiLensDirection")
 var SemanticsPropertyReceiver.bidiLensDirection by BidiLensDirectionKey
@@ -224,10 +225,20 @@ class BidiVisualTransformation(
             }
         }
 
-        val isolations = if (isolateRuns) analysis.isolations else emptyList()
+        val open = ArrayDeque<Int>()
+        fun closeThrough(offset: Int) {
+            while (open.isNotEmpty() && open.last() <= offset) {
+                appendSource(open.removeAt(open.lastIndex))
+                transformedToOriginal += source
+                transformed.append(BidiControls.PDI)
+            }
+            appendSource(offset)
+        }
+
+        val isolations = if (isolateRuns) nestedIsolations(analysis) else emptyList()
         for (isolation in isolations) {
             if (isolation.start < source) continue
-            appendSource(isolation.start)
+            closeThrough(isolation.start)
             transformedToOriginal += source
             transformed.append(
                 when (isolation.direction) {
@@ -237,11 +248,9 @@ class BidiVisualTransformation(
                 },
             )
             originalToTransformed[source] = transformed.length
-            appendSource(isolation.end)
-            transformedToOriginal += source
-            transformed.append(BidiControls.PDI)
+            open.addLast(isolation.end)
         }
-        appendSource(original.length)
+        closeThrough(original.length)
         transformedToOriginal += original.length
 
         val mapping = object : OffsetMapping {

@@ -1,4 +1,4 @@
-import { planInlineIsolation, type BidiInterventionMode, type InlineIsolation } from '@bidilens/core';
+import { planNestedIsolation, type BidiInterventionMode, type InlineIsolation, type NestedIsolation } from '@bidilens/core';
 
 /** Rendering projection only. Original formatting nodes/tokens are never cloned. */
 export interface InlineNode<Value> {
@@ -14,7 +14,7 @@ interface Leaf<Value> { node: InlineNode<Value>; parents: Container<Value>[]; st
 export function isolateForest<Value>(children: InlineNode<Value>[], direction: 'ltr' | 'rtl', options: {
   intervention?: BidiInterventionMode | undefined;
   technicalIdentifiers?: readonly string[] | undefined;
-}): InlineNode<Value>[] {
+}, planned?: readonly NestedIsolation[]): InlineNode<Value>[] {
   const root: Container<Value> = { children };
   const groups: Array<{ text: string; leaves: Leaf<Value>[] }> = [];
   let group = { text: '', leaves: [] as Leaf<Value>[] };
@@ -47,7 +47,7 @@ export function isolateForest<Value>(children: InlineNode<Value>[], direction: '
   // cached indices of the untouched prefix remain valid. Repeated indexOf()
   // scans otherwise become quadratic for densely formatted sibling lists.
   for (const { text, leaves } of [...groups].reverse()) {
-    const plans = planInlineIsolation(text, direction, options);
+    const plans = planned ?? planNestedIsolation(text, direction, options);
     const leafAt = (offset: number, end: boolean): Leaf<Value> | undefined => {
       let low = 0;
       let high = leaves.length;
@@ -105,7 +105,10 @@ export function isolateForest<Value>(children: InlineNode<Value>[], direction: '
         lastIndex += 1;
       }
       const selected = container.children.slice(firstIndex, lastIndex + 1);
-      container.children.splice(firstIndex, selected.length, { children: selected, isolation: plan });
+      container.children.splice(firstIndex, selected.length, {
+        children: plan.children.length ? isolateForest(selected, plan.direction, options, plan.children) : selected,
+        isolation: plan
+      });
     }
   }
   return root.children;

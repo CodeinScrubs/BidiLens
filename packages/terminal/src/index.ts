@@ -1,9 +1,10 @@
 import {
   analyzeText,
   isolateText,
-  planInlineIsolation,
+  planNestedIsolation,
   type DetectionOptions,
-  type Direction
+  type Direction,
+  type NestedIsolation
 } from '@bidilens/core';
 
 export type TerminalBidiMode = 'plain' | 'unicode-isolates' | 'annotated';
@@ -138,16 +139,19 @@ function isolateParagraph(
   // Controls before the first visible character stay in front of the isolate.
   const start = paragraph.start === 0 ? 0 : visible.positions[paragraph.start - 1]! + 1;
   const end = visible.positions[paragraph.end] ?? source.length;
-  const plans = planInlineIsolation(visible.text.slice(paragraph.start, paragraph.end), direction, { technicalIdentifiers });
-  let output = '';
-  let cursor = start;
-  for (const plan of plans) {
-    const from = visible.positions[paragraph.start + plan.start]!;
-    const to = visible.positions[paragraph.start + plan.end - 1]! + 1;
-    output += source.slice(cursor, from) + isolateText(source.slice(from, to), plan.direction);
-    cursor = to;
-  }
-  return { text: isolateText(output + source.slice(cursor, end), direction), end };
+  const isolate = (plans: readonly NestedIsolation[], base: number, from: number, to: number): string => {
+    let output = '';
+    let cursor = from;
+    for (const plan of plans) {
+      const first = visible.positions[base + plan.start]!;
+      const last = visible.positions[base + plan.end - 1]! + 1;
+      output += source.slice(cursor, first) + isolateText(isolate(plan.children, base + plan.start, first, last), plan.direction);
+      cursor = last;
+    }
+    return output + source.slice(cursor, to);
+  };
+  const plans = planNestedIsolation(visible.text.slice(paragraph.start, paragraph.end), direction, { technicalIdentifiers });
+  return { text: isolateText(isolate(plans, paragraph.start, start, end), direction), end };
 }
 
 /**

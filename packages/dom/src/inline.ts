@@ -1,4 +1,4 @@
-import { planInlineIsolation, type BidiInterventionMode, type InlineIsolation } from '@bidilens/core';
+import { planNestedIsolation, type BidiInterventionMode, type InlineIsolation, type NestedIsolation } from '@bidilens/core';
 import { preserveSelection } from './selection.js';
 import { isInUnrenderedSubtree, isUnrenderedElement } from './rendered.js';
 
@@ -39,6 +39,11 @@ function canLift(leaf: Text, offset: number, container: Node, end: boolean, owne
   return true;
 }
 
+/** A nested isolate with the offsets of its group. */
+function within(parent: InlineIsolation, child: InlineIsolation): InlineIsolation {
+  return { ...child, start: parent.start + child.start, end: parent.start + child.end };
+}
+
 function representable(group: Group, plan: InlineIsolation, owned: WeakSet<HTMLElement>): boolean {
   const first = leafAt(group, plan.start, false);
   const last = leafAt(group, plan.end, true);
@@ -48,14 +53,14 @@ function representable(group: Group, plan: InlineIsolation, owned: WeakSet<HTMLE
     && canLift(last.node, plan.end - last.start, container, true, owned);
 }
 
-function wrap(group: Group, plan: InlineIsolation, owned: WeakSet<HTMLElement>): boolean {
+function wrap(group: Group, plan: InlineIsolation, owned: WeakSet<HTMLElement>): HTMLElement | null {
   const first = leafAt(group, plan.start, false);
   const last = leafAt(group, plan.end, true);
-  if (!first || !last) return false;
+  if (!first || !last) return null;
   const container = commonContainer(first.node, last.node);
   const startOffset = plan.start - first.start;
   const endOffset = plan.end - last.start;
-  if (!canLift(first.node, startOffset, container, false) || !canLift(last.node, endOffset, container, true)) return false;
+  if (!canLift(first.node, startOffset, container, false) || !canLift(last.node, endOffset, container, true)) return null;
   let startNode: Node = first.node;
   let endNode: Node = last.node;
   if (endOffset < last.node.length) last.node.splitText(endOffset);
@@ -79,7 +84,7 @@ function wrap(group: Group, plan: InlineIsolation, owned: WeakSet<HTMLElement>):
     isolate.appendChild(current);
     current = next;
   }
-  return true;
+  return isolate;
 }
 
 export function isolateInlineForest(
@@ -101,7 +106,7 @@ export function isolateInlineForest(
       && (node.matches(`${blockSelector},${codeSelector},bdi,br,script,style,textarea,[dir],[data-bidilens-isolate]`)
         || /^(?:isolate|isolate-override|embed|bidi-override|plaintext)$/u.test(node.ownerDocument.defaultView?.getComputedStyle(node).unicodeBidi ?? '')))) unwrap(wrapper);
   }
-  const collect = (): Group[] => {
+  const collect = (root: HTMLElement): Group[] => {
     const groups: Group[] = [];
     let group: Group = { text: '', leaves: [], owned: [] };
     const flush = (): void => {
@@ -130,13 +135,18 @@ export function isolateInlineForest(
       for (const descendant of [...child.childNodes]) visit(descendant);
       if (generated && startGroup === group) group.owned.push({ node: child, start, end: group.text.length });
     };
-    for (const child of [...element.childNodes]) visit(child);
+    for (const child of [...root.childNodes]) visit(child);
     flush();
     return groups;
   };
-  const planned = collect().map((group) => ({ group, plans: planInlineIsolation(group.text, direction, { intervention, technicalIdentifiers })
-    .filter((plan) => representable(group, plan, owned)) }));
-  const matches = (group: Group, plans: InlineIsolation[]): boolean => {
+  const planned = collect(element).map((group) => ({ group, plans: planNestedIsolation(group.text, direction, { intervention, technicalIdentifiers })
+    .filter((plan) => representable(group, plan, owned))
+    .map((plan): NestedIsolation => ({
+      ...plan,
+      children: plan.children.filter((child) => representable(group, within(plan, child), owned))
+    })) }));
+  const matches = (group: Group, nested: NestedIsolation[]): boolean => {
+    const plans = nested.flatMap((plan) => [plan, ...plan.children.map((child) => within(plan, child))]);
     const existing = group.owned.sort((a, b) => a.start - b.start);
     return existing.length === plans.length && existing.every((value, index) => {
       const plan = plans[index]!;
@@ -148,7 +158,14 @@ export function isolateInlineForest(
     if (matches(group, plans)) continue;
     for (const value of group.owned) unwrap(value.node);
     // Unwrapping moves original nodes; leaves and local source offsets remain valid.
-    for (const plan of [...plans].reverse()) if (wrap(group, plan, owned)) created += 1;
+    for (const plan of [...plans].reverse()) {
+      const outer = wrap(group, plan, owned);
+      if (!outer) continue;
+      created += 1;
+      if (!plan.children.length) continue;
+      const [inner] = collect(outer);
+      for (const child of [...plan.children].reverse()) if (inner && wrap(inner, child, owned)) created += 1;
+    }
   }
   restoreSelection();
   return created;

@@ -8,7 +8,7 @@ import { graphemeRangeExpander } from './graphemes.js';
 import { requireText } from './options.js';
 import type { BidiInterventionMode } from './intervention.js';
 import { includeBrackets, joinsTerms, pairedMarks, termEnd, termStart } from './terms.js';
-import type { Direction, DirectionalRun, InlineIsolation } from './types.js';
+import type { Direction, DirectionalRun, InlineIsolation, NestedIsolation } from './types.js';
 import { containsCodePoint } from './unicode-ranges.js';
 
 type PlannedIsolation = Omit<InlineIsolation, 'sourceRange'>;
@@ -445,4 +445,53 @@ export function planInlineIsolation(
   }
 
   return attachSourceRanges(text, graphemeSafePlan(text, normalizeIsolationPlan(text, isolations, blockDirection, pairs)));
+}
+
+/**
+ * Like {@link planInlineIsolation}, for a renderer that can put one isolate
+ * inside another. A value such as `10-20` splits an RTL phrase of an LTR block
+ * into neighbors, which the block puts in LTR order. Here the phrase stays
+ * whole and holds the value as a child.
+ */
+export function planNestedIsolation(
+  text: string,
+  blockDirection: Exclude<Direction, 'neutral'>,
+  options: Parameters<typeof planInlineIsolation>[2] = {}
+): NestedIsolation[] {
+  const flat = planInlineIsolation(text, blockDirection, options);
+  const nested: NestedIsolation[] = [];
+  const touches = (first: InlineIsolation, second: InlineIsolation): boolean => {
+    const gap = text.slice(first.end, second.start);
+    return !/\p{L}/u.test(gap) && gap.search(PARAGRAPH_SEPARATOR) < 0;
+  };
+  for (let index = 0; index < flat.length; index += 1) {
+    let phrase: InlineIsolation = flat[index]!;
+    const isPhrase = blockDirection === 'ltr' && phrase.direction === 'rtl';
+    while (isPhrase) {
+      const value = flat[index + 1];
+      const next = flat[index + 2];
+      if (!value || (value.kind !== 'number' && value.kind !== 'version') || next?.direction !== 'rtl'
+        || !touches(phrase, value) || !touches(value, next)) break;
+      phrase = {
+        ...phrase,
+        end: next.end,
+        sourceRange: {
+          utf16: { start: phrase.start, end: next.end },
+          codePoint: { ...phrase.sourceRange.codePoint, end: next.sourceRange.codePoint.end }
+        }
+      };
+      index += 2;
+    }
+    const inner = text.slice(phrase.start, phrase.end);
+    nested.push({
+      ...phrase,
+      text: inner,
+      children: isPhrase && /\p{Nd}/u.test(inner)
+        ? planInlineIsolation(inner, 'rtl', options)
+            .filter((child) => !PLAIN_NUMBER.test(child.text))
+            .map((child) => ({ ...child, children: [] }))
+        : []
+    });
+  }
+  return nested;
 }

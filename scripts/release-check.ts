@@ -47,13 +47,15 @@ const DIST_BUDGETS = new Map<string, number>([
   // common Latin-script ones, plus an incremental scanner) adds ~9 KiB raw /
   // ~2.5 KiB gzip. Whole-term isolation (`5mg`, `f(x)`) adds ~7 KiB / ~1.7 KiB.
   // Spaced expressions (`3 - 4 = -1`) and evidence that a live stream can take
-  // back when a token proves technical add ~14 KiB / ~3.7 KiB.
-  ['@bidilens/core', 176 * 1024],
+  // back when a token proves technical add ~14 KiB / ~3.7 KiB. Nested isolates
+  // add ~1.4 KiB / ~0.4 KiB.
+  ['@bidilens/core', 177 * 1024],
   // Ownership-aware live direction/style restoration adds deliberate DOM
   // integration code; keep a tight but realistic unminified ceiling.
   // Cross-format isolation, source-selection retention and fresh CSS cascade
-  // probes: ~25 KiB raw / 5.6 KiB gzip in the audit build.
-  ['@bidilens/dom', 28 * 1024],
+  // probes: ~25 KiB raw / 5.6 KiB gzip in the audit build. Isolates inside an
+  // isolate add ~0.6 KiB.
+  ['@bidilens/dom', 29 * 1024],
   ['@bidilens/html', 12 * 1024],
   // Includes batch adapters plus the grammar-aware checkpointed Markdown
   // stream plus cross-format projection. The audit build is ~16.4 KiB gzip and the

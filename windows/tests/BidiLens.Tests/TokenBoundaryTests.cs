@@ -36,6 +36,31 @@ internal static class TokenBoundaryTests
         }
         foreach (var quote in new[] { "\"", "'", "“", "”", "«", "»" })
             Equal(BidiAnalyzer.FindTechnicalTokenRanges($"مسیر {quote}/usr/local/bin{quote} است.").Select(range => range.Text), "/usr/local/bin");
+        // "[" opens an RTL isolate and "{" an LTR one.
+        foreach (var phrase in new[]
+        {
+            "[مدت {10-20} دقیقه]",
+            "[سلام {-5} دنیا]",
+            "[مرحبا {12:30 PM} يا عالم]",
+            "[سلام {5 + 7} دنیا]",
+            "[از {10-20} تا {30-40} دقیقه]",
+            "[مدت 10 دقیقه]",
+            "[سلام] and {10-20} [دنیا]",
+            "[سلام] {API} [دنیا]",
+            "😀 [مدت {10-20} دقیقه]",
+        })
+        {
+            var expected = $"Meeting notes say {phrase} this morning.";
+            var source = string.Concat(expected.Where(character => !"[]{}".Contains(character)));
+            var analysis = BidiAnalyzer.Analyze(source);
+            Equal(new[] { BidiAnalyzer.FormatForDisplay(analysis) }, expected
+                .Replace('[', '\u2067').Replace('{', '\u2066').Replace(']', '\u2069').Replace('}', '\u2069'));
+            foreach (var isolation in BidiAnalyzer.NestedIsolations(analysis))
+            {
+                Equal(new[] { source[isolation.Utf16Start..isolation.Utf16End] }, isolation.Text);
+                Equal(new[] { source[..isolation.Utf16Start].EnumerateRunes().Count().ToString() }, isolation.CodePointStart.ToString());
+            }
+        }
         foreach (var token in new[] { "1\uFE0F\u20E3", "1\u20E3", "React\u0301", "10\uFE0F\u20E3" })
         {
             var source = $"فارسی {token}";

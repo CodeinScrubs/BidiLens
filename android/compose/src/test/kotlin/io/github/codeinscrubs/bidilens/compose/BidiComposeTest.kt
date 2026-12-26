@@ -12,6 +12,7 @@ import androidx.compose.ui.text.style.TextDirection
 import io.github.codeinscrubs.bidilens.core.BidiControls
 import io.github.codeinscrubs.bidilens.core.BidiDirection
 import io.github.codeinscrubs.bidilens.core.analyzeBidi
+import io.github.codeinscrubs.bidilens.core.formatBidiForDisplay
 import io.github.codeinscrubs.bidilens.core.stripBidiControls
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,6 +45,22 @@ class BidiComposeTest {
         assertFalse(analysis.isolations.any { it.text == "Plain English" })
         for (offset in 0..source.length) {
             assertEquals(offset, output.offsetMapping.transformedToOriginal(output.offsetMapping.originalToTransformed(offset)))
+        }
+    }
+
+    @Test
+    fun nestedIsolatesKeepEveryOffset() {
+        for (source in listOf("مدت 10-20 دقیقه this is an English line\nMeeting notes say از 10-20 تا 30-40 دقیقه", "notes say سلام -5 دنیا")) {
+            val analysis = analyzeBidi(source)
+            val output = BidiVisualTransformation(analysis).filter(AnnotatedString(source))
+            assertEquals(formatBidiForDisplay(analysis), output.text.text)
+            var previous = 0
+            for (offset in 0..source.length) {
+                val transformed = output.offsetMapping.originalToTransformed(offset)
+                assertTrue(transformed >= previous)
+                previous = transformed
+                assertEquals(offset, output.offsetMapping.transformedToOriginal(transformed))
+            }
         }
     }
 

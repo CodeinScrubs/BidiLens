@@ -5328,6 +5328,39 @@ function planInlineIsolation(text, blockDirection, options = {}) {
   }
   return attachSourceRanges(text, graphemeSafePlan(text, normalizeIsolationPlan(text, isolations, blockDirection, pairs)));
 }
+function planNestedIsolation(text, blockDirection, options = {}) {
+  const flat = planInlineIsolation(text, blockDirection, options);
+  const nested = [];
+  const touches = (first, second) => {
+    const gap = text.slice(first.end, second.start);
+    return !new RegExp("\\p{L}", "u").test(gap) && gap.search(PARAGRAPH_SEPARATOR) < 0;
+  };
+  for (let index = 0; index < flat.length; index += 1) {
+    let phrase = flat[index];
+    const isPhrase = blockDirection === "ltr" && phrase.direction === "rtl";
+    while (isPhrase) {
+      const value = flat[index + 1];
+      const next = flat[index + 2];
+      if (!value || value.kind !== "number" && value.kind !== "version" || next?.direction !== "rtl" || !touches(phrase, value) || !touches(value, next)) break;
+      phrase = {
+        ...phrase,
+        end: next.end,
+        sourceRange: {
+          utf16: { start: phrase.start, end: next.end },
+          codePoint: { ...phrase.sourceRange.codePoint, end: next.sourceRange.codePoint.end }
+        }
+      };
+      index += 2;
+    }
+    const inner = text.slice(phrase.start, phrase.end);
+    nested.push({
+      ...phrase,
+      text: inner,
+      children: isPhrase && new RegExp("\\p{Nd}", "u").test(inner) ? planInlineIsolation(inner, "rtl", options).filter((child) => !PLAIN_NUMBER.test(child.text)).map((child) => ({ ...child, children: [] })) : []
+    });
+  }
+  return nested;
+}
 
 // packages/html/src/index.ts
 var SAFE_TAG = /^[a-z][a-z0-9-]*$/u;
@@ -5392,17 +5425,19 @@ function classAttribute(value) {
 }
 function renderInlineBidiHtml(source, direction, options = {}) {
   const includeData = options.includeDataAttributes ?? true;
-  const isolations = planInlineIsolation(source, direction, {
+  return serialize(source, planNestedIsolation(source, direction, {
     intervention: options.intervention,
     technicalIdentifiers: options.technicalIdentifiers
-  });
+  }), includeData);
+}
+function serialize(source, isolations, includeData) {
   let html = "";
   let cursor = 0;
   for (const isolation of isolations) {
     html += escapeHtml(source.slice(cursor, isolation.start));
     const tag = isolation.kind === "code" ? "code" : "bdi";
     const data = includeData ? ` data-bidilens-isolate="" data-bidilens-kind="${isolation.kind}"${isolation.kind === "code" ? ' data-bidilens-code=""' : ""}` : "";
-    html += `<${tag} dir="${isolation.direction}"${data}>${escapeHtml(isolation.text)}</${tag}>`;
+    html += `<${tag} dir="${isolation.direction}"${data}>${serialize(isolation.text, isolation.children, includeData)}</${tag}>`;
     cursor = isolation.end;
   }
   return html + escapeHtml(source.slice(cursor));

@@ -3,12 +3,13 @@ import {
   analyzeText,
   createBidiStream,
   needsBidiIntervention,
-  planInlineIsolation,
+  planNestedIsolation,
   type BidiInterventionMode,
   type BidiStreamOptions,
   type BidiStreamSnapshot,
   type DetectionOptions,
-  type Direction
+  type Direction,
+  type NestedIsolation
 } from '@bidilens/core';
 
 type TextSource = Ref<string> | (() => string) | string;
@@ -57,6 +58,24 @@ export function useBidiStream(source: TextSource, options: BidiStreamOptions = {
   };
 }
 
+function renderIsolations(text: string, isolations: readonly NestedIsolation[]): ReturnType<typeof h>[] {
+  const children: ReturnType<typeof h>[] = [];
+  let cursor = 0;
+  for (const isolation of isolations) {
+    if (cursor < isolation.start) children.push(h('span', text.slice(cursor, isolation.start)));
+    const isCode = isolation.kind === 'code';
+    children.push(h(isCode ? 'code' : 'bdi', {
+      dir: isolation.direction,
+      'data-bidilens-isolate': '',
+      'data-bidilens-kind': isolation.kind,
+      ...(isCode ? { 'data-bidilens-code': '' } : {})
+    }, isolation.children.length ? renderIsolations(isolation.text, isolation.children) : isolation.text));
+    cursor = isolation.end;
+  }
+  if (cursor < text.length) children.push(h('span', text.slice(cursor)));
+  return children;
+}
+
 export const BidiMessage = defineComponent({
   name: 'BidiMessage',
   props: {
@@ -98,23 +117,10 @@ export const BidiMessage = defineComponent({
       });
       const alignment = props.textAlign === undefined ? {} : { style: { textAlign: props.textAlign } };
       if (!intervene) return h(props.as, { ...(props.className ? { class: props.className } : {}), ...alignment }, props.text);
-      const children = [] as ReturnType<typeof h>[];
-      let cursor = 0;
-      for (const isolation of planInlineIsolation(props.text, direction, {
+      const children = renderIsolations(props.text, planNestedIsolation(props.text, direction, {
         intervention: props.intervention,
         technicalIdentifiers: props.technicalIdentifiers
-      })) {
-        if (cursor < isolation.start) children.push(h('span', props.text.slice(cursor, isolation.start)));
-        const tag = isolation.kind === 'code' ? 'code' : 'bdi';
-        children.push(h(tag, {
-          dir: isolation.direction,
-          'data-bidilens-isolate': '',
-          'data-bidilens-kind': isolation.kind,
-          ...(isolation.kind === 'code' ? { 'data-bidilens-code': '' } : {})
-        }, isolation.text));
-        cursor = isolation.end;
-      }
-      if (cursor < props.text.length) children.push(h('span', props.text.slice(cursor)));
+      }));
       return h(props.as, {
         dir: direction,
         class: props.className ?? 'bidilens-block',
