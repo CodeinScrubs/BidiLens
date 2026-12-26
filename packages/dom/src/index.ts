@@ -303,7 +303,13 @@ function rememberOriginalDirection(element: HTMLElement, direction: ResolvedDire
 }
 
 function textForDirection(element: HTMLElement, codeSelector: string): string {
-  return renderedText(element, element.matches(codeSelector) ? undefined : codeSelector);
+  if (element.matches(codeSelector)) return renderedText(element);
+  if (element.localName === 'li') {
+    // A nested list has items of its own. It decides only for an item without text.
+    const own = renderedText(element, `${codeSelector}, ul, ol`);
+    if (/\p{L}/u.test(own)) return own;
+  }
+  return renderedText(element, codeSelector);
 }
 
 function annotateCode(element: HTMLElement, hostDirection = inheritedDirection(element)): void {
@@ -378,6 +384,8 @@ export function applyBidi(root: ParentNode, options: ApplyBidiOptions = {}): App
 
   const result: ApplyBidiResult = { scanned: 0, annotated: 0, rtl: 0, ltr: 0, neutral: 0, isolated: 0 };
   const candidateSet = new Set(candidates);
+  // A selection can start in one block and end in another, or outside the root.
+  const restoreSelection = preserveSelection(root, true);
 
   for (const candidate of candidates) {
     if (!isHTMLElement(candidate)) continue;
@@ -416,7 +424,8 @@ export function applyBidi(root: ParentNode, options: ApplyBidiOptions = {}): App
 
     rememberState(candidate, ['dir', markAttribute]);
     candidate.setAttribute(markAttribute, '');
-    if (options.isolateInline === false) removeVisibleInlineIsolates(candidate);
+    // Neutral content has no base to isolate against.
+    if (options.isolateInline === false || direction === 'neutral') removeVisibleInlineIsolates(candidate);
     if (direction === 'neutral') {
       restoreOriginalAttribute(candidate, 'dir');
       // A previous application may have supplied an inline base direction.
@@ -465,6 +474,7 @@ export function applyBidi(root: ParentNode, options: ApplyBidiOptions = {}): App
     else restoreOwnedSubtree(node);
   });
 
+  restoreSelection();
   return result;
 }
 

@@ -149,7 +149,8 @@ export const BidiText = forwardRef<HTMLElement, PropsWithChildren<BidiTextProps>
   },
   ref
 ) {
-  const content = text ?? (typeof children === 'string' ? children : '');
+  // String children are what the reader sees. `text` describes richer children.
+  const content = typeof children === 'string' ? children : text ?? '';
   const detectionOptions: UseBidiDirectionOptions = {};
   if (fallback !== undefined) detectionOptions.fallback = fallback;
   if (strategy !== undefined) detectionOptions.strategy = strategy;
@@ -245,14 +246,16 @@ export interface UseBidiStreamResult {
 }
 
 function bidiStreamOptionsKey(options: BidiStreamOptions): string {
+  // JSON has no NaN or infinity. As `null` they would pass for a missing option
+  // and skip the validation that a new stream does.
   return JSON.stringify([
     options.strategy ?? null,
     options.fallback ?? null,
-    options.minimumStrongCharacters ?? null,
-    options.majorityThreshold ?? null,
+    String(options.minimumStrongCharacters),
+    String(options.majorityThreshold),
     options.excludeTechnicalTokens ?? null,
-    options.lockAfterStrongCharacters ?? null,
-    options.lockMargin ?? null,
+    String(options.lockAfterStrongCharacters),
+    String(options.lockMargin),
     options.technicalIdentifiers ?? null,
     options.paragraphBoundary ?? null,
     options.paragraphSeparator?.source ?? null,
@@ -349,19 +352,41 @@ function useStreamLayout(text: string, options: BidiStreamOptions = {}, complete
 
 export interface StreamingBidiMessageProps extends Omit<BidiMessageProps, 'text' | 'forceDirection'> {
   text: string;
+  /** Options for the live stream. They win over the props of the same name. */
   streamOptions?: BidiStreamOptions;
   completed?: boolean;
 }
 
+/** The stream takes the same policy props as `BidiMessage`. */
+function resolveStreamOptions(props: Omit<StreamingBidiMessageProps, 'text'>): BidiStreamOptions {
+  const { strategy, minimumStrongCharacters, majorityThreshold, excludeTechnicalTokens, technicalIdentifiers } = props;
+  const fallback = props.fallback ?? props.inheritedDirection;
+  const options: BidiStreamOptions = {};
+  if (strategy === 'strict-uax9') options.strategy = 'first-strong';
+  else if (strategy !== undefined && strategy !== 'ltr' && strategy !== 'rtl' && strategy !== 'inherit') options.strategy = strategy;
+  if (fallback !== undefined) options.fallback = fallback;
+  if (minimumStrongCharacters !== undefined) options.minimumStrongCharacters = minimumStrongCharacters;
+  if (majorityThreshold !== undefined) options.majorityThreshold = majorityThreshold;
+  if (excludeTechnicalTokens !== undefined) options.excludeTechnicalTokens = excludeTechnicalTokens;
+  if (technicalIdentifiers !== undefined) options.technicalIdentifiers = technicalIdentifiers;
+  return { ...options, ...props.streamOptions };
+}
+
 export const StreamingBidiMessage = forwardRef<HTMLElement, StreamingBidiMessageProps>(function StreamingBidiMessage(
-  { text, streamOptions, completed = false, children, preserveCarriageReturns = false, ...props },
+  { text: sourceText, streamOptions, completed = false, children, preserveCarriageReturns = false, ...hostProps },
   ref
 ) {
-  const { snapshot, paragraphStarts } = useStreamLayout(text, streamOptions, completed);
+  const text = typeof children === 'string' ? children : sourceText;
+  const options = resolveStreamOptions({ ...hostProps, ...(streamOptions ? { streamOptions } : {}) });
+  const props = options.technicalIdentifiers === undefined
+    ? hostProps : { ...hostProps, technicalIdentifiers: options.technicalIdentifiers };
+  const { snapshot, paragraphStarts } = useStreamLayout(text, options, completed);
   const paragraphDirections = new Set(snapshot.paragraphs
     .filter((paragraph) => paragraph.text.length > 0)
     .map((paragraph) => paragraph.direction));
-  const canRenderParagraphs = children === undefined || children === snapshot.text;
+  const isFixed = streamOptions?.strategy === undefined
+    && (props.strategy === 'ltr' || props.strategy === 'rtl' || props.strategy === 'inherit');
+  const canRenderParagraphs = !isFixed && (children === undefined || children === snapshot.text);
   if (canRenderParagraphs && snapshot.paragraphs.length > 1 && paragraphDirections.size > 1) {
     const {
       as = 'article',
@@ -403,13 +428,15 @@ export const StreamingBidiMessage = forwardRef<HTMLElement, StreamingBidiMessage
     return createElement(as, { ...outerProps, ref },
       renderSourceText(snapshot.text.slice(0, paragraphStarts[0]), preserveCarriageReturns), blocks);
   }
-  const streamNeedsIntervention = snapshot.direction === 'rtl'
+  // The paragraph after a final line break is empty and has no direction of its own.
+  const direction = paragraphDirections.size === 1 ? [...paragraphDirections][0]! : snapshot.direction;
+  const streamNeedsIntervention = direction === 'rtl'
     || needsBidiIntervention(text, {
       intervention: props.intervention,
       inheritedDirection: props.inheritedDirection
     });
-  const streamDirectionProps = streamNeedsIntervention && snapshot.direction !== 'neutral'
-    ? { forceDirection: snapshot.direction }
+  const streamDirectionProps = !isFixed && streamNeedsIntervention && direction !== 'neutral'
+    ? { forceDirection: direction }
     : {};
   return (
     <BidiMessage

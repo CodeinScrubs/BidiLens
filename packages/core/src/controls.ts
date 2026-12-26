@@ -1,3 +1,5 @@
+import { requireText } from './options.js';
+import { DEFAULT_PARAGRAPH_SEPARATOR_SOURCE } from './paragraph.js';
 import type { Direction } from './types.js';
 
 /**
@@ -28,13 +30,17 @@ export const BIDI_CONTROLS = Object.freeze({
 
 const ALL_CONTROLS_RE = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u206F]/g;
 
+/** Isolates end with their paragraph (UAX #9), so every non-empty paragraph gets its own pair. */
 export function isolateText(text: string, direction: Direction = 'neutral'): string {
+  requireText(text);
   const opener = direction === 'ltr'
     ? BIDI_CONTROLS.LRI
     : direction === 'rtl'
       ? BIDI_CONTROLS.RLI
       : BIDI_CONTROLS.FSI;
-  return `${opener}${text}${BIDI_CONTROLS.PDI}`;
+  if (!text) return `${opener}${BIDI_CONTROLS.PDI}`;
+  return text.split(new RegExp(`(${DEFAULT_PARAGRAPH_SEPARATOR_SOURCE})`, 'u'))
+    .map((part, index) => (index % 2 === 1 || !part ? part : `${opener}${part}${BIDI_CONTROLS.PDI}`)).join('');
 }
 
 /**
@@ -51,6 +57,7 @@ export function stripBidiControls(text: string, options?: { preserveLength?: boo
 }
 
 export function hasBidiControls(text: string): boolean {
+  requireText(text);
   ALL_CONTROLS_RE.lastIndex = 0;
   return ALL_CONTROLS_RE.test(text);
 }

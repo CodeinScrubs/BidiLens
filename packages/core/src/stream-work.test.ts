@@ -16,7 +16,8 @@ vi.mock('./detect.js', async (importOriginal) => {
   return {
     ...actual,
     countStrongCharacters: counted(actual.countStrongCharacters),
-    detectDirection: counted(actual.detectDirection)
+    detectDirection: counted(actual.detectDirection),
+    scanTechnicalTokens: counted(actual.scanTechnicalTokens)
   };
 });
 
@@ -40,9 +41,11 @@ describe('work per streamed character', () => {
     ['mixed prose', 'این متن درباره React است و '],
     ['acronyms', 'این API با JSON کار می‌کند '],
     ['inline code', 'دستور `npm test` را اجرا کنید '],
-    ['closed math', 'مقدار \\(x + 1\\) است ']
-  ])('reads %s a bounded number of times', (_name, unit) => {
-    const text = unit.repeat(Math.ceil(8_000 / unit.length));
+    ['closed math', 'مقدار \\(x + 1\\) است '],
+    ['acronyms after a heading in capitals', 'HTTP ', 'WARNING '],
+    ['addresses', 'نشانی https://x.test/a/است را ببینید ']
+  ])('reads %s a bounded number of times', (_name, unit, start = '') => {
+    const text = start + unit.repeat(Math.ceil(8_000 / unit.length));
     expect(pushEachCharacter(text).characters).toBeLessThan(text.length * 8);
   });
 
@@ -53,6 +56,15 @@ describe('work per streamed character', () => {
     expect(live[text.indexOf('PLEASE') - 1]).toBe('rtl');
     expect(live.at(-1)).toBe('ltr');
     expect(stream.finish().direction).toBe('ltr');
+  });
+
+  it('reads the last paragraph once at the end, however often it is asked', () => {
+    const stream = createBidiStream();
+    stream.push('این متن درباره React است '.repeat(100));
+    const before = work.calls;
+    stream.finish();
+    for (let read = 0; read < 5; read += 1) stream.snapshot();
+    expect(work.calls - before).toBe(1);
   });
 
   it('reads an open display formula once per push, plus the length checkpoints', () => {

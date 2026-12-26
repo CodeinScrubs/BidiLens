@@ -21,7 +21,8 @@ declare const chrome: {
   };
 };
 
-export async function loadSettings(): Promise<Settings> {
+/** Null when the browser cannot read them. The user may have turned a switch off. */
+export async function loadSettings(): Promise<Settings | null> {
   try {
     const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
     const settings = { ...DEFAULT_SETTINGS };
@@ -30,8 +31,7 @@ export async function loadSettings(): Promise<Settings> {
     }
     return settings;
   } catch {
-    // Without storage the extension still does its work.
-    return { ...DEFAULT_SETTINGS };
+    return null;
   }
 }
 

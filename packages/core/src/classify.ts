@@ -10,7 +10,7 @@ import {
 import { containsCodePoint } from './unicode-ranges.js';
 
 export function isRtlCodePoint(codePoint: number): boolean {
-  return containsCodePoint(RTL_BIDI_RANGES, codePoint);
+  return Number.isInteger(codePoint) && containsCodePoint(RTL_BIDI_RANGES, codePoint);
 }
 
 /** Returns the Unicode Bidi_Class strong direction, including LRM/RLM/ALM. */

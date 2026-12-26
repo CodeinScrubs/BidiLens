@@ -25,7 +25,7 @@ export interface DetectionOptions {
   inheritedDirection?: ResolvedDirection;
   minimumStrongCharacters?: number;
   majorityThreshold?: number;
-  /** Exclude inline technical tokens from natural-language evidence. */
+  /** Exclude inline technical tokens from natural-language evidence. Isolation is not affected. */
   excludeTechnicalTokens?: boolean;
   /**
    * Additional single-token product or identifier names to exclude from

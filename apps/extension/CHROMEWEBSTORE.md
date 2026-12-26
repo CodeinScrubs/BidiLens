@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — BidiLens: RTL text fix for Google Search
 
-> Last Updated: 2026-12-25
+> Last Updated: 2026-12-26
 >
 > Not submitted. The two fields marked **to fill in** need the publisher. Check
 > one Persian answer in AI Mode on the live site before submitting.
@@ -80,7 +80,8 @@ The extension runs no remote code and makes no network requests.
 
 **Does the extension collect user data?** No
 
-It reads the text of Google Search pages and of the search box on the device to
+It reads the text of Google Search pages, of the search box and of the AI
+question box on the device to
 decide its direction. That text is not stored or transmitted.
 
 | Data Type | Collected? | Transmitted Off-Device? | Purpose | Shared with Third Parties? |
@@ -124,12 +125,13 @@ decide its direction. That text is not stored or transmitted.
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
-| 0.1.0 | 2026-12-25 | First version | Draft |
+| 0.1.1 | 2026-12-26 | Changes only the search box and the AI question box, not other fields; waits while an input method is composing; keeps the saved switches when they cannot be read | Draft |
+| 0.1.0 | 2026-12-25 | First version | Not submitted |
 
 ## Review Notes
 
-Upload `dist/bidilens-chrome-0.1.0.zip`. Edge Add-ons and Opera add-ons accept
-the same file. Firefox uses `dist/bidilens-firefox-0.1.0.zip`; the scripts are
+Upload `dist/bidilens-chrome-0.1.1.zip`. Edge Add-ons and Opera add-ons accept
+the same file. Firefox uses `dist/bidilens-firefox-0.1.1.zip`; the scripts are
 bundled but not minified, and this repository is the source.
 
 ### Known Issues / Limitations

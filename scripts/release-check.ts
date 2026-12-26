@@ -46,7 +46,9 @@ const DIST_BUDGETS = new Map<string, number>([
   // add ~1.5 KiB. Grammar evidence (word lists for four RTL languages and
   // common Latin-script ones, plus an incremental scanner) adds ~9 KiB raw /
   // ~2.5 KiB gzip. Whole-term isolation (`5mg`, `f(x)`) adds ~7 KiB / ~1.7 KiB.
-  ['@bidilens/core', 164 * 1024],
+  // Spaced expressions (`3 - 4 = -1`) and evidence that a live stream can take
+  // back when a token proves technical add ~14 KiB / ~3.7 KiB.
+  ['@bidilens/core', 176 * 1024],
   // Ownership-aware live direction/style restoration adds deliberate DOM
   // integration code; keep a tight but realistic unminified ceiling.
   // Cross-format isolation, source-selection retention and fresh CSS cascade
@@ -68,7 +70,7 @@ const DIST_BUDGETS = new Map<string, number>([
 ]);
 
 const GZIP_BUDGETS = new Map<string, number>([
-  ['@bidilens/core', 36 * 1024],
+  ['@bidilens/core', 40 * 1024],
   ['@bidilens/dom', 7 * 1024],
   ['@bidilens/markdown', 18 * 1024]
 ]);

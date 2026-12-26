@@ -19,7 +19,7 @@ pub use security::{
 };
 use technical::is_plain_number;
 pub use technical::{TechnicalTokenKind, TechnicalTokenRange, find_technical_token_ranges};
-use terms::{UNPAIRED, joins_terms, paired_marks, term_end, term_start};
+use terms::{UNPAIRED, include_brackets, joins_terms, paired_marks, term_end, term_start};
 
 /// Logical base direction. `Neutral` is intentionally unresolved.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -412,7 +412,7 @@ fn direction_from_counts(text: &str, result: &CountResult, options: &AnalysisOpt
     if options.excludes_technical_tokens()
         && result.counts.rtl > 0
         && result.counts.ltr > 0
-        && grammar::has_rtl_grammar(text)
+        && grammar::has_rtl_grammar(text, &result.technical_tokens)
     {
         return Direction::Rtl;
     }
@@ -911,6 +911,9 @@ fn normalize_isolations(
             if span.direction == Direction::Ltr {
                 span.bytes.start = term_start(text, span.bytes.start, previous_end);
                 span.bytes.end = term_end(text, span.bytes.end, next_start);
+                if let Some(pairs) = pairs {
+                    include_brackets(text, &mut span.bytes, pairs, previous_end, next_start);
+                }
             }
             previous_end = span.bytes.end;
         }

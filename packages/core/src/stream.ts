@@ -1,6 +1,8 @@
-import { DEFAULT_TECHNICAL_IDENTIFIERS, countStrongCharacters, detectDirection } from './detect.js';
+import { DEFAULT_TECHNICAL_IDENTIFIERS, countStrongCharacters, detectDirection, isOpaqueRange, scanTechnicalTokens } from './detect.js';
 import { classifyBidiStrongCharacter, classifyCharacter } from './classify.js';
-import { boundedNumberOption } from './options.js';
+import { ACRONYM_MAXIMUM_LENGTH, capitalsAreProse, newCapitalStyle, pushCapital } from './capitals.js';
+import type { CapitalStyle } from './capitals.js';
+import { boundedNumberOption, requireText } from './options.js';
 import { isCommandArgument, isCommandProse } from './commands.js';
 import { directionFromLetters } from './letters.js';
 import { GrammarEvidence } from './grammar.js';
@@ -19,8 +21,15 @@ import type {
 
 const DEFAULT_SEPARATOR = new RegExp(DEFAULT_PARAGRAPH_SEPARATOR_SOURCE, 'g');
 const COMMAND_STARTERS = new Set(['npm', 'pnpm', 'yarn', 'npx', 'git', 'pip', 'python', 'node', 'cargo', 'go', 'docker', 'kubectl']);
-/** Mirrors the batch acronym bound in `detect.ts`. */
-const ACRONYM_MAXIMUM_LENGTH = 5;
+/** `CN IX` and `API 2`: the second word names the first, so neither is prose. */
+const LABEL = /^[A-Z]{1,4}$/u;
+const LABEL_NUMBER = /^(?:[IVXLCDM]{1,8}|\d{1,3})$/u;
+const STRUCTURE_OPENER = /[`<$\\]/u;
+const STRUCTURE_MODES = new Set(['backtick', 'html', 'dollar', 'double-dollar', 'paren']);
+
+/** Sentence evidence before a token that may still prove to be technical. */
+interface EvidenceMark { at: number; grammar: GrammarEvidence; capitals: CapitalStyle }
+type OpaqueRange = { start: number; end: number; capitals?: boolean };
 
 interface IdentifierTrieNode {
   terminal: boolean;
@@ -76,6 +85,17 @@ export class BidiStream {
   #paragraphStarts = [0];
   #direction: Direction;
   #grammar = new GrammarEvidence();
+  #capitals = newCapitalStyle();
+  #tokenMark: EvidenceMark | null = null;
+  #openerMark: EvidenceMark | null = null;
+  #structureMark: EvidenceMark | null = null;
+  #commandMark: EvidenceMark | null = null;
+  /** Letters left out only as acronyms. They count once capitals are the prose style. */
+  #acronymLtr = 0;
+  #policyTokenAcronym = false;
+  #policyTokenAcronymLtr = 0;
+  /** The capital word just before this token, with what it contributed. */
+  #label: { ltr: number; acronym: number } | null = null;
   #locked = false;
   #lastChanged = false;
   #finished = false;
@@ -138,7 +158,7 @@ export class BidiStream {
   #policyCharacterEscaped = false;
   #policyDollarRollback: {
     ltr: number; rtl: number; correctionLtr: number; correctionRtl: number;
-    firstStrong: Direction; direction: Direction; adopted: boolean; hadEvidence: boolean;
+    firstStrong: Direction; direction: Direction; adopted: boolean; hadEvidence: boolean; evidence: EvidenceMark;
     doubleDollar: boolean; structureLtr: number; structureRtl: number; structureFirstStrong: Direction;
   } | null = null;
   #policyClosingRun = 0;
@@ -191,8 +211,6 @@ export class BidiStream {
   #policyCommandPriorFirstStrong: Direction = 'neutral';
   #requiresExactLiveAnalysis = false;
   #exactLiveAnalysisDue = false;
-  /** The open run of capitals. Stops at the first run too long for an acronym. */
-  #capitalRun = 0;
   #policyTechnicalContinuation: 'command-url' | null = null;
   #policyTechnicalContinuationLastCharacter = '';
   #policyTechnicalContinuationWord = '';
@@ -245,7 +263,8 @@ export class BidiStream {
 
   push(chunk: string): BidiStreamSnapshot {
     if (this.#finished) throw new Error('Cannot push after finish().');
-    if (!chunk) return this.snapshot();
+    if (chunk === undefined || chunk === null || chunk === '') return this.snapshot();
+    requireText(chunk);
     const previous = this.#direction;
     this.#text += chunk;
     if (this.#usesDefaultSeparator) this.#consumeDefaultSeparators(chunk, false);
@@ -297,15 +316,15 @@ export class BidiStream {
 
   /** Finalizes the open paragraph and reconciles it with batch analysis. */
   finish(): BidiStreamSnapshot {
-    if (!this.#finished) {
-      if (this.#usesDefaultSeparator && this.#pendingCarriageReturn) {
-        this.#consumeDefaultSeparators('', true);
-      }
-      if (this.#usesMarkdownSeparator) this.#consumeMarkdownSeparators('', true);
-      else if (!this.#usesDefaultSeparator) this.#finalizeCustomSeparators();
+    if (this.#finished) {
+      this.#lastChanged = false;
+      return this.snapshot();
     }
-    this.#flushPendingHighSurrogate();
     const previous = this.#direction;
+    if (this.#usesDefaultSeparator && this.#pendingCarriageReturn) this.#consumeDefaultSeparators('', true);
+    if (this.#usesMarkdownSeparator) this.#consumeMarkdownSeparators('', true);
+    else if (!this.#usesDefaultSeparator) this.#finalizeCustomSeparators();
+    this.#flushPendingHighSurrogate();
     this.#direction = this.#detectCurrent();
     this.#locked = this.#direction !== 'neutral';
     this.#lastChanged = previous !== this.#direction;
@@ -321,17 +340,27 @@ export class BidiStream {
   snapshot(): BidiStreamSnapshot {
     const currentParagraph: StreamParagraph = {
       text: this.#currentText,
-      direction: this.#finished ? this.#detectCurrent() : this.#direction,
+      direction: this.#direction,
       completed: this.#finished,
       index: this.#completedParagraphs.length
     };
+    // Completed paragraphs are only ever appended, so copying them can wait
+    // until someone reads them. Most pushes in a long stream never do.
+    const completed = this.#completedParagraphs;
+    const count = completed.length;
+    let paragraphs: StreamParagraph[] | undefined;
     return {
       text: this.#text,
       direction: this.#direction,
       changed: this.#lastChanged,
       locked: this.#locked,
       finished: this.#finished,
-      paragraphs: [...this.#completedParagraphs.map((paragraph) => ({ ...paragraph })), currentParagraph],
+      get paragraphs() {
+        return paragraphs ??= [...completed.slice(0, count).map((paragraph) => ({ ...paragraph })), currentParagraph];
+      },
+      set paragraphs(value) {
+        paragraphs = value;
+      },
       currentParagraph
     };
   }
@@ -390,11 +419,14 @@ export class BidiStream {
       this.#refreshPolicyDirection();
       return;
     }
-    const grammarBefore = this.#grammar.settledRtl;
-    this.#grammar.push(character);
-    if (this.#capitalRun <= ACRONYM_MAXIMUM_LENGTH) {
-      this.#capitalRun = /[A-Z]/u.test(character) ? this.#capitalRun + 1 : 0;
+    const grammarBefore = this.#settledRtl();
+    this.#markEvidence(character);
+    if (this.#label && !this.#policyToken && /[=:\u2192]/u.test(character)) {
+      // `A = 5`: one capital before a sign is a name.
+      this.#policyLtr -= this.#label.ltr;
+      this.#label = null;
     }
+    this.#feedEvidence(character, this.#policyCommandTechnical || this.#policyTechnicalContinuation !== null);
     this.#policyCharacterEscaped = this.#policyEscapeNext;
     this.#policyEscapeNext = character === '\\' && !this.#policyEscapeNext;
     if (this.#policyDollarRollback !== null) {
@@ -411,6 +443,7 @@ export class BidiStream {
         this.#direction = saved.direction;
         this.#adoptedDirection = saved.adopted;
         this.#hadAdoptionEvidence = saved.hadEvidence;
+        this.#replayEvidence(saved.evidence);
         this.#resetPolicyStructure();
         this.#policyMode = saved.doubleDollar ? 'double-dollar' : 'dollar';
         this.#policySingleDollarOpen = !saved.doubleDollar;
@@ -422,9 +455,14 @@ export class BidiStream {
       }
     }
     this.#processPolicyCharacter(character);
+    if (this.#label && !this.#policyToken && !/\s/u.test(character)) this.#label = null;
+    if (this.#openerMark && STRUCTURE_MODES.has(this.#policyMode)
+      && this.#policyStructureLtr + this.#policyStructureRtl === 0 && /[`<$([]/u.test(character)) {
+      this.#structureMark = this.#openerMark;
+    }
     // A finished word can settle the sentence without changing the letter counts.
     // Settle an open token first, so chunk boundaries cannot affect the outcome.
-    if (this.#grammar.settledRtl !== grammarBefore && !this.#reconcilePolicyToken()) {
+    if (this.#settledRtl() !== grammarBefore && !this.#reconcilePolicyToken()) {
       this.#refreshPolicyDirection('neutral', false);
     }
     this.#policyPreviousCharacter = character;
@@ -438,6 +476,47 @@ export class BidiStream {
       this.#analysisDue = true;
     }
     this.#updateLiveDirection();
+  }
+
+  /** Remembers the evidence before a token or a possible formula, tag, or code span. */
+  #markEvidence(character: string): void {
+    const opens = STRUCTURE_OPENER.test(character);
+    const starts = !/\s/u.test(character) && (this.#policyMode === 'plain' || this.#policyMode === 'command')
+      && !this.#policyToken && (this.#policyMode === 'plain' || /\s/u.test(this.#policyPreviousCharacter));
+    if (!opens && !starts) return;
+    const mark = this.#currentEvidence(this.#currentText.length - character.length);
+    if (opens) this.#openerMark = mark;
+    if (starts) this.#tokenMark = mark;
+  }
+
+  #currentEvidence(at = this.#currentText.length): EvidenceMark {
+    return { at, grammar: this.#grammar.clone(), capitals: { ...this.#capitals } };
+  }
+
+  #feedEvidence(character: string, opaque: boolean, countCapitals = !opaque): void {
+    this.#grammar.push(character, opaque);
+    if (countCapitals) pushCapital(this.#capitals, character);
+  }
+
+  /** Reads the text since `mark` again, now that its technical ranges are known. */
+  #replayEvidence(mark: EvidenceMark | null, ranges: readonly OpaqueRange[] = []): void {
+    if (!mark) return;
+    this.#grammar = mark.grammar.clone();
+    this.#capitals = { ...mark.capitals };
+    let index = 0;
+    let range = 0;
+    for (const character of this.#currentText.slice(mark.at)) {
+      while (range < ranges.length && index >= ranges[range]!.end) range += 1;
+      const opaque = range < ranges.length && index >= ranges[range]!.start;
+      this.#feedEvidence(character, opaque, !opaque || ranges[range]!.capitals === true);
+      index += character.length;
+    }
+  }
+
+  /** Sentence evidence outside a URL or path that is still arriving. */
+  #settledRtl(): boolean {
+    return (this.#policyToken && this.#policyTokenContributionRtl < this.#policyTokenRtl && this.#tokenMark
+      ? this.#tokenMark.grammar : this.#grammar).settledRtl;
   }
 
   #completeCurrentParagraph(nextStart: number): void {
@@ -487,7 +566,6 @@ export class BidiStream {
     this.#hadAdoptionEvidence = false;
     this.#requiresExactLiveAnalysis = false;
     this.#exactLiveAnalysisDue = false;
-    this.#capitalRun = 0;
     this.#policyTechnicalContinuation = null;
     this.#policyTechnicalContinuationLastCharacter = '';
     this.#policyTechnicalContinuationWord = '';
@@ -504,6 +582,10 @@ export class BidiStream {
     this.#policyCorrectionRtl = 0;
     this.#policyFirstStrong = 'neutral';
     this.#grammar = new GrammarEvidence();
+    this.#capitals = newCapitalStyle();
+    this.#tokenMark = this.#openerMark = this.#structureMark = this.#commandMark = null;
+    this.#acronymLtr = 0;
+    this.#label = null;
     this.#resetPolicyStructure();
   }
 
@@ -644,6 +726,7 @@ export class BidiStream {
     const requiredCount = Math.max(this.#minimumStrongCharacters, sticky ? 1 : this.#lockAfter);
     const requiredMargin = sticky ? 1 : this.#lockMargin;
     const revisingAdoptedDirection = !sticky
+      && counts.total >= this.#minimumStrongCharacters
       && this.#adoptedDirection
       && candidate !== this.#direction;
     const enoughEvidence = counts.total >= requiredCount && margin >= requiredMargin;
@@ -674,7 +757,9 @@ export class BidiStream {
     const counts = this.#countCurrentLetters();
     // Letters decide first; settled sentence grammar is applied below.
     let candidate = this.#letterDirection(counts);
-    this.#policyCorrectionLtr = counts.ltr - this.#policyLtr;
+    this.#replayEvidence({ at: 0, grammar: new GrammarEvidence(), capitals: newCapitalStyle() },
+      counts.technicalTokens.map((range) => ({ ...range, capitals: !isOpaqueRange(range) })));
+    this.#policyCorrectionLtr = counts.ltr - this.#policyLtr - this.#capitalProseLtr();
     this.#policyCorrectionRtl = counts.rtl - this.#policyRtl;
     this.#policyFirstStrong = counts.firstStrong;
     this.#requiresExactLiveAnalysis = false;
@@ -685,11 +770,11 @@ export class BidiStream {
     if (this.#hasRtlSentenceGrammar(counts.ltr, counts.rtl)) candidate = 'rtl';
     const margin = this.#evidenceMargin(counts.ltr, counts.rtl);
     const sticky = this.#strategy === 'sticky-majority';
-    const enoughEvidence = counts.total >= (sticky ? 1 : this.#lockAfter)
+    const enoughEvidence = counts.total >= Math.max(this.#minimumStrongCharacters, sticky ? 1 : this.#lockAfter)
       && margin >= (sticky ? 1 : this.#lockMargin);
     if (enoughEvidence) this.#hadAdoptionEvidence = true;
     const responsiveEvidence = enoughEvidence
-      || (this.#hadAdoptionEvidence && counts.total > 0 && margin >= this.#lockMargin);
+      || (this.#hadAdoptionEvidence && counts.total >= this.#minimumStrongCharacters && margin >= this.#lockMargin);
     if (responsiveEvidence) {
       this.#direction = candidate;
       this.#adoptedDirection = true;
@@ -701,9 +786,13 @@ export class BidiStream {
   }
 
   #hasRtlSentenceGrammar(ltr: number, rtl: number): boolean {
-    return ltr > 0 && rtl > 0 && this.#excludeTechnicalTokens !== false
+    return ltr > 0 && rtl > 0 && ltr + rtl >= this.#minimumStrongCharacters && this.#excludeTechnicalTokens !== false
       && this.#strategy !== 'majority' && this.#strategy !== 'first-strong'
-      && this.#grammar.settledRtl;
+      && this.#settledRtl();
+  }
+
+  #capitalProseLtr(): number {
+    return this.#acronymLtr > 0 && capitalsAreProse(this.#capitals) ? this.#acronymLtr : 0;
   }
 
   /** Sentence grammar settles a block whose letter counts are close. */
@@ -718,6 +807,20 @@ export class BidiStream {
     if (this.#policyFirstStrong === 'neutral' && counts.firstStrong !== 'neutral') {
       this.#policyFirstStrong = counts.firstStrong;
     }
+    if (counts.ltr + counts.rtl < this.#policyTokenLtr + this.#policyTokenRtl && !this.#policyTokenLettersOnly) {
+      this.#replayEvidence(this.#tokenMark, this.#policyTokenIdentifierShape
+        ? [{ start: 0, end: this.#policyToken.length, capitals: true }]
+        : scanTechnicalTokens(this.#policyToken, this.#technicalIdentifiers, false)
+            .map((range) => ({ ...range, capitals: !isOpaqueRange(range) })));
+    }
+    if (this.#label && LABEL_NUMBER.test(this.#policyToken)) {
+      this.#policyLtr -= this.#label.ltr;
+      this.#acronymLtr -= this.#label.acronym;
+      this.#label = null;
+    } else {
+      this.#label = LABEL.test(this.#policyToken) ? { ltr: counts.ltr, acronym: this.#policyTokenAcronymLtr } : null;
+    }
+    this.#policyTokenAcronymLtr = 0;
     this.#resetPolicyToken();
     this.#refreshPolicyDirection();
     return counts;
@@ -726,13 +829,16 @@ export class BidiStream {
   #reconcilePolicyToken(): { ltr: number; rtl: number; firstStrong: Direction } | null {
     if (!this.#policyToken) return null;
     let counts: { ltr: number; rtl: number; firstStrong: Direction };
+    let acronym = 0;
     if ((this.#policyMode === 'command' && this.#policyCommandPendingArgument && this.#policyCommandTechnical)
-      || this.#policyTokenLtr + this.#policyTokenRtl === 0) {
+      || this.#policyTokenLtr + this.#policyTokenRtl === 0
+      || (this.#label && LABEL_NUMBER.test(this.#policyToken))) {
       counts = { ltr: 0, rtl: 0, firstStrong: 'neutral' };
     } else if (this.#policyTokenIdentifierShape) {
       const technical = this.#policyTokenTrailingSeparator
         ? this.#policyTokenLastWordTechnical
         : this.#policyTokenIdentifierTechnical;
+      if (technical && this.#policyTokenAcronym) acronym = this.#policyTokenLtr;
       counts = technical
         ? { ltr: 0, rtl: 0, firstStrong: 'neutral' }
         : {
@@ -767,11 +873,11 @@ export class BidiStream {
         };
       } else {
         this.#policyTokenStableTechnical = null;
-        const exact = countStrongCharacters(this.#policyToken, {
-          strategy: 'content-majority',
-          technicalIdentifiers: this.#technicalIdentifiers
-        });
+        const exact = this.#countToken(this.#policyToken);
         counts = exact;
+        for (const range of exact.technicalTokens) {
+          if (/^[A-Z]{2,5}$/u.test(range.text) && !this.#isKnownWord(range.text)) acronym += range.text.length;
+        }
         const stableRange = exact.technicalTokens.find((range) => range.end === this.#policyToken.length
           && (range.kind === 'url'
             || range.kind === 'email'
@@ -795,14 +901,43 @@ export class BidiStream {
     }
     this.#policyLtr += counts.ltr - this.#policyTokenContributionLtr;
     this.#policyRtl += counts.rtl - this.#policyTokenContributionRtl;
+    this.#acronymLtr += acronym - this.#policyTokenAcronymLtr;
+    this.#policyTokenAcronymLtr = acronym;
     this.#policyTokenContributionLtr = counts.ltr;
     this.#policyTokenContributionRtl = counts.rtl;
     this.#refreshPolicyDirection(counts.firstStrong, false);
     return counts;
   }
 
+  /** `first-strong` reads marks such as RLM; the other policies read letters. */
+  #classify(character: string): Direction {
+    return this.#strategy === 'first-strong' ? classifyBidiStrongCharacter(character) : classifyCharacter(character);
+  }
+
+  /** Counts one token. Capitals are judged for the whole block, not here. */
+  #countToken(token: string) {
+    const technicalTokens = scanTechnicalTokens(token, this.#technicalIdentifiers, false);
+    const counts = { ltr: 0, rtl: 0, firstStrong: 'neutral' as Direction, technicalTokens };
+    let index = 0;
+    let range = 0;
+    for (const character of token) {
+      while (range < technicalTokens.length && index >= technicalTokens[range]!.end) range += 1;
+      const direction = this.#classify(character);
+      if (direction !== 'neutral' && !(range < technicalTokens.length && index >= technicalTokens[range]!.start)) {
+        counts[direction] += 1;
+        if (counts.firstStrong === 'neutral') counts.firstStrong = direction;
+      }
+      index += character.length;
+    }
+    return counts;
+  }
+
+  #isKnownWord(word: string): boolean {
+    return this.#countToken(word.toLowerCase()).technicalTokens.length > 0;
+  }
+
   #recordPolicyCharacter(character: string, target: 'token' | 'structure'): void {
-    const direction = classifyCharacter(character);
+    const direction = this.#classify(character);
     if (target === 'token') {
       if (direction === 'ltr') this.#policyTokenLtr += 1;
       if (direction === 'rtl') this.#policyTokenRtl += 1;
@@ -861,18 +996,15 @@ export class BidiStream {
         this.#policyTokenPendingDotSeparator = false;
         this.#policyTokenTrailingSeparator = false;
         const allCapitalWord = this.#policyTokenAllUpper && this.#policyTokenUppercaseCount >= 2;
-        // Capitals can mean "emphasized prose" only in a block with a capital
-        // word too long for an acronym. From there on the answer depends on the
-        // whole block, so hand it to the exact batch policy.
-        if (allCapitalWord && this.#capitalRun > ACRONYM_MAXIMUM_LENGTH) this.#exactLiveAnalysisDue = true;
         const acronym = allCapitalWord
           && this.#policyTokenUppercaseCount <= ACRONYM_MAXIMUM_LENGTH;
-        this.#policyTokenIdentifierTechnical = this.#policyTokenIdentifierHasShapeMarker
+        const technical = this.#policyTokenIdentifierHasShapeMarker
           || this.#policyTokenCamelCase
-          || acronym
           || this.#policyTokenSegmentTechnical
           || this.#policyTokenDefaultTrieNode?.terminal === true
           || this.#policyTokenCustomTrieNode?.terminal === true;
+        this.#policyTokenAcronym = acronym && !technical;
+        this.#policyTokenIdentifierTechnical = technical || acronym;
         this.#policyTokenLastWordTechnical = this.#policyTokenIdentifierTechnical;
       }
     } else {
@@ -891,13 +1023,14 @@ export class BidiStream {
     canCreateHistory = true
   ): void {
     if (this.#locked) return;
-    const effectiveLtr = Math.max(0, this.#policyLtr + this.#policyCorrectionLtr);
+    const effectiveLtr = Math.max(0, this.#policyLtr + this.#policyCorrectionLtr + this.#capitalProseLtr());
     const effectiveRtl = Math.max(0, this.#policyRtl + this.#policyCorrectionRtl);
     const total = effectiveLtr + effectiveRtl;
     let candidate = this.#policyFirstStrong !== 'neutral'
       ? this.#policyFirstStrong
       : provisionalFirstStrong !== 'neutral' ? provisionalFirstStrong : this.#fallback;
-    if (total > 0) {
+    if (total < this.#minimumStrongCharacters) candidate = this.#fallback;
+    else if (this.#strategy !== 'first-strong') {
       if (effectiveRtl > effectiveLtr && effectiveRtl / total >= this.#threshold) candidate = 'rtl';
       if (effectiveLtr > effectiveRtl && effectiveLtr / total >= this.#threshold) candidate = 'ltr';
       if (this.#hasRtlSentenceGrammar(effectiveLtr, effectiveRtl)) candidate = 'rtl';
@@ -916,11 +1049,11 @@ export class BidiStream {
     }
     const margin = this.#evidenceMargin(effectiveLtr, effectiveRtl);
     const sticky = this.#strategy === 'sticky-majority';
-    const enoughEvidence = total >= (sticky ? 1 : this.#lockAfter)
+    const enoughEvidence = total >= Math.max(this.#minimumStrongCharacters, sticky ? 1 : this.#lockAfter)
       && margin >= (sticky ? 1 : this.#lockMargin);
     if (canCreateHistory && enoughEvidence) this.#hadAdoptionEvidence = true;
     const responsiveEvidence = enoughEvidence
-      || (this.#hadAdoptionEvidence && total > 0 && margin >= this.#lockMargin);
+      || (this.#hadAdoptionEvidence && total >= this.#minimumStrongCharacters && margin >= this.#lockMargin);
     // A partial URL, identifier, quote, or code span can temporarily look
     // like natural-language evidence. If exact reconciliation later removes
     // that evidence, revoke the provisional adoption as well; otherwise push
@@ -1062,6 +1195,7 @@ export class BidiStream {
           this.#resetPolicyStructure();
           this.#policyMode = 'command';
           this.#policyCommandExecutable = commandStarter;
+          this.#commandMark = this.#tokenMark;
           this.#policyCommandPendingArgument = true;
           this.#policyCommandPreventLock = preventLock;
           this.#policyCommandPriorFirstStrong = priorFirstStrong;
@@ -1130,6 +1264,7 @@ export class BidiStream {
             this.#policyLtr += this.#policyCommandStarterLtr;
             this.#policyRtl += this.#policyCommandStarterRtl;
             this.#policyCommandTechnical = false;
+            this.#replayEvidence(this.#commandMark);
             this.#policyFirstStrong = this.#policyCommandPriorFirstStrong !== 'neutral'
               ? this.#policyCommandPriorFirstStrong : 'ltr';
           }
@@ -1172,6 +1307,7 @@ export class BidiStream {
         // The batch policy ends the command before this word, whose letters are
         // already counted as natural language. Resume plain text.
         if (this.#policyFirstStrong === 'neutral') this.#policyFirstStrong = 'ltr';
+        this.#replayEvidence(this.#tokenMark);
         this.#resetPolicyStructure();
         this.#refreshPolicyDirection();
         this.#processPolicyCharacter(character);
@@ -1485,6 +1621,7 @@ export class BidiStream {
   #activatePolicyCommand(): void {
     if (this.#policyCommandTechnical) return;
     this.#policyCommandTechnical = true;
+    this.#replayEvidence(this.#commandMark, [{ start: 0, end: Number.POSITIVE_INFINITY }]);
     this.#policyLtr -= this.#policyCommandStarterLtr;
     this.#policyRtl -= this.#policyCommandStarterRtl;
     if (this.#policyLtr + this.#policyCorrectionLtr
@@ -1656,6 +1793,7 @@ export class BidiStream {
       correctionLtr: this.#policyCorrectionLtr, correctionRtl: this.#policyCorrectionRtl,
       firstStrong: this.#policyFirstStrong === 'neutral' ? this.#policyStructureFirstStrong : this.#policyFirstStrong,
       direction: this.#direction, adopted: this.#adoptedDirection, hadEvidence: this.#hadAdoptionEvidence,
+      evidence: this.#currentEvidence(),
       doubleDollar: this.#policyMode === 'double-dollar',
       structureLtr: this.#policyStructureLtr, structureRtl: this.#policyStructureRtl,
       structureFirstStrong: this.#policyStructureFirstStrong
@@ -1663,6 +1801,7 @@ export class BidiStream {
   }
 
   #removePolicyStructureEvidence(): void {
+    if (this.#policyMode !== 'command') this.#replayEvidence(this.#structureMark, [{ start: 0, end: Number.POSITIVE_INFINITY }]);
     this.#policyLtr -= this.#policyStructureLtr;
     this.#policyRtl -= this.#policyStructureRtl;
     this.#policyStructureLtr = 0;
@@ -1700,6 +1839,7 @@ export class BidiStream {
     this.#policyTokenCamelCase = false;
     this.#policyTokenIdentifierShape = true;
     this.#policyTokenIdentifierTechnical = false;
+    this.#policyTokenAcronym = false;
     this.#policyTokenIdentifierHasShapeMarker = false;
     this.#policyTokenTrailingSeparator = false;
     this.#policyTokenPendingDotSeparator = false;

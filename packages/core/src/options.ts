@@ -1,3 +1,8 @@
+/** Plain JavaScript callers can pass anything; guessing would hide their mistake. */
+export function requireText(value: unknown): asserts value is string {
+  if (typeof value !== 'string') throw new TypeError('Expected text to be a string.');
+}
+
 /**
  * Validate and clamp a numeric option without allowing NaN or infinities to
  * poison direction comparisons. Finite values retain the historical

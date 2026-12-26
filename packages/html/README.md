@@ -26,5 +26,9 @@ data attributes, or isolation wrappers; caller-supplied classes are preserved. P
 semantic container elements. Executable, raw-text, embedded, foreign-content,
 and void tags are rejected even when their names are syntactically valid.
 
+HTML cannot carry U+0000: a parser drops it, so text that contains it does not
+survive a round trip. Keep the returned `source` for storage and copying. A `td`
+or `th` block belongs inside a table row; elsewhere a parser drops the tag.
+
 After building the repository, run the packaged example with
 `pnpm --filter @bidilens/html example`.

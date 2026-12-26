@@ -78,7 +78,7 @@ private fun directionFromCounts(text: String, result: CountResult, options: Bidi
             if (counts.total < options.minimumStrongCharacters) return options.fallback
             when {
                 options.excludeTechnicalTokens && counts.rtl > 0 && counts.ltr > 0 &&
-                    GrammarEvidence.hasRtlGrammar(text) -> BidiDirection.RTL
+                    GrammarEvidence.hasRtlGrammar(text, result.technicalTokens) -> BidiDirection.RTL
                 counts.rtl > counts.ltr &&
                     counts.rtl.toDouble() / counts.total >= options.majorityThreshold -> BidiDirection.RTL
                 counts.ltr > counts.rtl &&
@@ -196,7 +196,12 @@ fun analyzeBidi(
                 planInlineIsolation(
                     paragraph.text,
                     paragraph.resolvedDirection,
-                    if (options.excludeTechnicalTokens) paragraphCounts[index].technicalTokens else emptyList(),
+                    // The option decides which letters vote, not what stays in one piece.
+                    if (options.excludeTechnicalTokens) {
+                        paragraphCounts[index].technicalTokens
+                    } else {
+                        findTechnicalTokenRanges(paragraph.text, options.technicalIdentifiers)
+                    },
                 ).map { isolation ->
                     isolation.copy(
                         start = isolation.start + start,

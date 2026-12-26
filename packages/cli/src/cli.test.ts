@@ -293,6 +293,26 @@ describe('BidiLens CLI', () => {
     expect(await readFile(join(cwd, 'cleaned.txt'), 'utf8')).toBe(`${BIDI_CONTROLS.LRM}safeevil`);
   });
 
+  it.each([['Latin-1', '636166e9'], ['UTF-16', 'fffe41004200']])('refuses to rewrite a %s file', async (_name, hex) => {
+    await writeFile(join(cwd, 'input.txt'), Buffer.from(hex, 'hex'));
+    await writeFile(join(cwd, 'output.txt'), 'previous');
+    for (const args of [['--output', 'output.txt'], ['--output', 'input.txt'], []]) {
+      const result = await invoke(['sanitize', 'input.txt', ...args]);
+      expect(result.code).toBe(1);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toContain('not valid UTF-8');
+    }
+    expect((await readFile(join(cwd, 'input.txt'))).toString('hex')).toBe(hex);
+    expect(await readFile(join(cwd, 'output.txt'), 'utf8')).toBe('previous');
+    expect((await invoke(['audit', 'input.txt'])).stderr).toContain('not valid UTF-8');
+  });
+
+  it('keeps a UTF-8 byte order mark', async () => {
+    await writeFile(join(cwd, 'input.txt'), Buffer.from('efbbbf4142', 'hex'));
+    expect((await invoke(['sanitize', 'input.txt', '--output', 'output.txt'])).code).toBe(0);
+    expect((await readFile(join(cwd, 'output.txt'))).toString('hex')).toBe('efbbbf4142');
+  });
+
   it('returns controlled errors for invalid invocations', async () => {
     const missing = await invoke(['inspect']);
     expect(missing.code).toBe(1);

@@ -69,7 +69,7 @@ Native review is a release-quality improvement target, not a hidden claim.
 
 ## Native parity table
 
-`native-parity.tsv` holds 2,188 strings with the direction and isolation plan
+`native-parity.tsv` holds 2,241 strings with the direction and isolation plan
 of the TypeScript core: 93 authored rows, 1,474 generated from a fixed seed,
 24 real ChatGPT answer lines, and 595 that place emoji and official Unicode
 grapheme vectors beside words.

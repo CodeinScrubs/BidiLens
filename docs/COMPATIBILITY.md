@@ -33,6 +33,8 @@ that npm accepts the version, not that every version in it was tested.
   is never changed.
 - A function that takes text throws an error for `null`, `undefined` or another
   type. A stream ignores an empty or missing chunk.
+- HTML cannot carry U+0000. A parser drops it from the output of the HTML, React
+  server and Vue server renderers.
 - Text without letters is `neutral` in batch functions and `ltr` in a stream,
   because their default `fallback` differs. Set `fallback` to make them equal.
 

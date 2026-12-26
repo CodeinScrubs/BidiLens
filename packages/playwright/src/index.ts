@@ -297,7 +297,10 @@ async function measureTokens(locator: Locator, tokens: readonly TextOrderToken[]
           if (!parent || getComputedStyle(parent).visibility !== 'visible') throw new Error(message);
           for (let ancestor: Element | null = parent; ancestor; ancestor = ancestor.parentElement) {
             const style = getComputedStyle(ancestor);
-            if (style.display === 'none' || style.opacity === '0' || style.contentVisibility === 'hidden') {
+            // Boxes without layout containment ignore content-visibility.
+            const ignoresContainment = /^(?:inline(?: flow)?(?: list-item)?|contents|ruby(?:-base|-text|-base-container|-text-container)?|table-(?:row|row-group|header-group|footer-group|column|column-group))$/u.test(style.display);
+            if (style.display === 'none' || style.opacity === '0'
+              || (style.contentVisibility === 'hidden' && !ignoresContainment)) {
               throw new Error(message);
             }
           }

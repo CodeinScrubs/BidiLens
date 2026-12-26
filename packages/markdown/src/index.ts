@@ -1,4 +1,4 @@
-import type { Element, ElementContent, Root as HastRoot, Text as HastText } from 'hast';
+import type { Element, ElementContent, Root as HastRoot } from 'hast';
 import type { Content, Root as MdastRoot } from 'mdast';
 import {
   detectDirection,
@@ -8,7 +8,7 @@ import {
   type Direction
 } from '@bidilens/core';
 import { SKIP, visit } from 'unist-util-visit';
-import { blockDirection, proseText, tightItem, tokenDirection } from './prose.js';
+import { blockDirection, containerText, proseText, tokenDirection } from './prose.js';
 import { isolateForest, type InlineNode } from './inline-forest.js';
 import {
   BidiMarkdownStream,
@@ -83,15 +83,36 @@ function excludedMdast(node: ExtendedMdastBidiNode): boolean {
   return excluded(node.data?.hName, node.data?.hProperties?.hidden);
 }
 
+const LETTER = /\p{L}/u;
+
+/** The first projection with letters. Later ones hold text that decides only on its own. */
+function firstWithLetters(...projections: Array<() => string>): string {
+  let text = '';
+  for (const projection of projections) {
+    text = projection();
+    if (LETTER.test(text)) return text;
+  }
+  return text;
+}
+
+/** Follows `proseText` and `containerText`, which read Markdown-It tokens. */
 function mdastText(node: ExtendedMdastBidiNode): string {
+  return firstWithLetters(
+    () => projectMdast(node, false, false), () => projectMdast(node, true, false), () => projectMdast(node, true, true)
+  );
+}
+
+function projectMdast(node: ExtendedMdastBidiNode, lists: boolean, alternatives: boolean): string {
   if (excludedMdast(node)) return '';
-  if (node.type === 'code' || node.type === 'inlineCode' || node.type === 'math' || node.type === 'inlineMath' || node.type === 'html') return '';
+  if (node.type === 'break') return '\n';
+  if (node.type === 'code' || node.type === 'inlineCode' || node.type === 'math' || node.type === 'inlineMath' || node.type === 'html') return ' ';
   if ('value' in node && typeof node.value === 'string') return node.value;
   if ('children' in node && Array.isArray(node.children)) {
-    return node.children.map((child) => node.type === 'listItem' && child.type === 'list'
-      ? '' : mdastText(child as ExtendedMdastBidiNode)).join('');
+    return node.children.map((child) => node.type === 'listItem' && child.type === 'list' && !lists
+      ? '' : projectMdast(child as ExtendedMdastBidiNode, lists, alternatives))
+      .join(node.type === 'listItem' || node.type === 'blockquote' || node.type === 'list' ? '\n' : '');
   }
-  if (node.type === 'image') return node.alt ?? '';
+  if (node.type === 'image' || node.type === 'imageReference') return (alternatives && node.alt) || ' ';
   return '';
 }
 
@@ -173,14 +194,24 @@ export function remarkBidi(options: MarkdownBidiOptions = {}) {
   };
 }
 
-function hastText(node: Element | HastText | HastRoot): string {
-  if (node.type === 'text') return node.value;
-  if (node.type === 'element' && excluded(node.tagName, node.properties?.hidden)) return '';
+function hastText(node: Element): string {
+  return firstWithLetters(
+    () => projectHast(node, false, false), () => projectHast(node, true, false), () => projectHast(node, true, true)
+  );
+}
+
+function projectHast(node: Element, lists: boolean, alternatives: boolean): string {
+  if (excluded(node.tagName, node.properties?.hidden)) return '';
+  if (node.tagName === 'br') return '\n';
+  if (node.tagName === 'img') return (alternatives && String(node.properties?.alt ?? '')) || ' ';
   return node.children.map((child) => {
     if (child.type === 'text') return child.value;
     if (child.type === 'element') {
-      if (node.type === 'element' && node.tagName === 'li' && ['ul', 'ol'].includes(child.tagName)) return '';
-      return HAST_CODE_TAGS.has(child.tagName) ? '' : hastText(child);
+      const list = child.tagName === 'ul' || child.tagName === 'ol';
+      if (list && node.tagName === 'li' && !lists) return '';
+      if (HAST_CODE_TAGS.has(child.tagName)) return ' ';
+      const text = projectHast(child, lists, alternatives);
+      return list || HAST_BLOCK_TAGS.has(child.tagName) ? `\n${text}\n` : text;
     }
     return '';
   }).join('');
@@ -295,24 +326,6 @@ function markdownItClass(token: MarkdownItToken | undefined, className: string):
   else token.attrSet('class', className);
 }
 
-function markdownItBlockContent(tokens: MarkdownItToken[], index: number, closeType: string): string {
-  const openType = tokens[index]?.type;
-  let nested = 0;
-  const values: string[] = [];
-  for (let cursor = index + 1; cursor < tokens.length; cursor += 1) {
-    const token = tokens[cursor];
-    if (!token) continue;
-    if (token.type === openType) nested += 1;
-    if (token.type === closeType) {
-      if (nested === 0) break;
-      nested -= 1;
-      continue;
-    }
-    if (token.type === 'inline') values.push(proseText(token));
-  }
-  return values.join(' ');
-}
-
 /** Markdown-It adapter with the same content-majority policy as the AST plugins. */
 export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: MarkdownBidiOptions = {}): void {
   const md = internalMarkdownIt(markdownIt);
@@ -334,12 +347,43 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
   // Host rules may call md.render() or md.renderInline() on this same parser
   // before the outer render reaches its inline tokens. Each render owns its
   // own direction, even if a nested renderer throws and the host recovers.
-  let renderFrame: { direction: 'ltr' | 'rtl' | null } | undefined;
+  let renderFrame: { direction: 'ltr' | 'rtl' | null; needs: Map<MarkdownItToken[], boolean> } | undefined;
+  // A host can keep its tokens, edit them and render again. What an earlier
+  // render added must not pass for the host's own choice, so it is taken back.
+  const generated = new WeakMap<MarkdownItToken, Array<[name: string, value: string]>>();
+  const annotate = (token: MarkdownItToken | undefined, name: string, value: string): void => {
+    if (!token) return;
+    token.attrSet(name, value);
+    generated.set(token, [...(generated.get(token) ?? []), [name, value]]);
+  };
+  const addClass = (token: MarkdownItToken | undefined, className: string): void => {
+    const before = token?.attrs?.find(([name]) => name === 'class')?.[1];
+    markdownItClass(token, className);
+    const after = token?.attrs?.find(([name]) => name === 'class')?.[1];
+    if (token && after !== before) generated.set(token, [...(generated.get(token) ?? []), ['class', className]]);
+  };
+  const retire = (tokens: MarkdownItToken[]): void => {
+    for (const token of tokens) {
+      if (token.children) retire(token.children);
+      const added = generated.get(token);
+      if (!added) continue;
+      generated.delete(token);
+      token.attrs = (token.attrs ?? []).flatMap(([name, value]) => {
+        const own = added.find(([key]) => key === name)?.[1];
+        if (own === undefined) return [[name, value]];
+        if (name !== 'class') return value === own ? [] : [[name, value]];
+        const rest = String(value).split(/\s+/u).filter((part) => part !== own).join(' ');
+        return rest ? [[name, rest]] : [];
+      });
+      if (token.attrs.length === 0) token.attrs = null;
+    }
+  };
   const originalRender = md.renderer.render;
   md.renderer.render = function (tokens, renderOptions, env) {
     const outerFrame = renderFrame;
-    renderFrame = { direction: null };
+    renderFrame = { direction: null, needs: new Map() };
     try {
+      retire(tokens);
       return originalRender.call(this, tokens, renderOptions, env);
     } finally {
       renderFrame = outerFrame;
@@ -350,15 +394,16 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
   };
   const blockClassName = options.blockClassName ?? 'bidilens-block';
   const codeClassName = options.codeClassName ?? 'bidilens-code';
-  const interventionCache = new WeakMap<MarkdownItToken[], boolean>();
   const tokensNeedIntervention = (tokens: MarkdownItToken[]): boolean => {
-    const cached = interventionCache.get(tokens);
+    const cached = renderFrame?.needs.get(tokens);
     if (cached !== undefined) return cached;
     const required = tokens.some((token) => (token.type === 'inline'
       || token.type === 'code_inline'
       || token.type === 'code_block'
-      || token.type === 'fence') && shouldIntervene(proseText(token, true), options));
-    interventionCache.set(tokens, required);
+      || token.type === 'fence') && shouldIntervene(proseText(token, true), options))
+      // A host that sets a right-to-left base needs isolates for its Latin text.
+      || tokens.some((token) => tokenDirection(token) === 'rtl' && !generated.has(token));
+    renderFrame?.needs.set(tokens, required);
     return required;
   };
   for (const tag of ['paragraph', 'heading', 'td', 'th']) {
@@ -377,10 +422,10 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
       const direction = authored ?? detectWithOptions(proseText(tokens[index + 1]), options);
       setDirection(direction === 'ltr' || direction === 'rtl' ? direction : null);
       if (!authored) {
-        if (direction !== 'neutral') token?.attrSet('dir', direction);
-        else if (options.annotateNeutral) token?.attrSet('data-bidilens-direction', 'neutral');
-        token?.attrSet('data-bidilens-block', '');
-        markdownItClass(token, blockClassName);
+        if (direction !== 'neutral') annotate(token, 'dir', direction);
+        else if (options.annotateNeutral) annotate(token, 'data-bidilens-direction', 'neutral');
+        annotate(token, 'data-bidilens-block', '');
+        addClass(token, blockClassName);
       }
       return originalOpen
         ? originalOpen(tokens, index, renderOptions, env, self)
@@ -403,20 +448,17 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
     const originalOpen = md.renderer.rules[openRule];
     md.renderer.rules[openRule] = (tokens, index, renderOptions, env, self) => {
       const authored = blockDirection(tokens, index);
-      if (authored && !tokenDirection(tokens[index])) tokens[index]?.attrSet('dir', authored);
+      if (authored && !tokenDirection(tokens[index])) annotate(tokens[index], 'dir', authored);
       if (authored || !tokensNeedIntervention(tokens)) {
         return originalOpen
           ? originalOpen(tokens, index, renderOptions, env, self)
           : self.renderToken(tokens, index, renderOptions);
       }
-      const content = tightItem(tokens, index)
-        ? proseText(tokens[index + 2])
-        : markdownItBlockContent(tokens, index, closeType);
-      const direction = detectWithOptions(content, options);
-      if (direction !== 'neutral') tokens[index]?.attrSet('dir', direction);
-      else if (options.annotateNeutral) tokens[index]?.attrSet('data-bidilens-direction', 'neutral');
-      tokens[index]?.attrSet('data-bidilens-block', '');
-      markdownItClass(tokens[index], blockClassName);
+      const direction = detectWithOptions(containerText(tokens, index, closeType), options);
+      if (direction !== 'neutral') annotate(tokens[index], 'dir', direction);
+      else if (options.annotateNeutral) annotate(tokens[index], 'data-bidilens-direction', 'neutral');
+      annotate(tokens[index], 'data-bidilens-block', '');
+      addClass(tokens[index], blockClassName);
       return originalOpen
         ? originalOpen(tokens, index, renderOptions, env, self)
         : self.renderToken(tokens, index, renderOptions);
@@ -481,9 +523,9 @@ export function markdownItBidi(markdownIt: MarkdownItCompatible, inputOptions: M
       if (tokenDirection(tokens[index]) || (!renderFrame?.direction && !tokensNeedIntervention(tokens))) {
         return originalCodeRule(tokens, index, renderOptions, env, self);
       }
-      tokens[index]?.attrSet('dir', 'ltr');
-      tokens[index]?.attrSet('data-bidilens-code', '');
-      markdownItClass(tokens[index], codeClassName);
+      annotate(tokens[index], 'dir', 'ltr');
+      annotate(tokens[index], 'data-bidilens-code', '');
+      addClass(tokens[index], codeClassName);
       return originalCodeRule(tokens, index, renderOptions, env, self);
     };
   }

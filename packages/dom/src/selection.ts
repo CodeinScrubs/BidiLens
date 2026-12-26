@@ -1,9 +1,14 @@
-/** Retain an existing in-scope selection; never create a selection or move focus. */
-export function preserveSelection(root: ParentNode): () => void {
+/**
+ * Retain an existing in-scope selection; never create a selection or move focus.
+ * `partial` also keeps a selection with only one end inside the root.
+ */
+export function preserveSelection(scope: ParentNode, partial = false): () => void {
+  let root = scope;
   const document = root.nodeType === 9 ? root as Document : root.ownerDocument;
   const selection = document?.defaultView?.getSelection();
   const anchor = selection?.anchorNode;
   const focus = selection?.focusNode;
+  if (partial && anchor && focus && root.contains(anchor) !== root.contains(focus)) root = document!.documentElement;
   if (!selection || !anchor || !focus || !root.contains(anchor) || !root.contains(focus)) return () => {};
   const anchorOffset = selection.anchorOffset;
   const focusOffset = selection.focusOffset;

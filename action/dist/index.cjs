@@ -33,6 +33,7 @@ var import_node_url2 = require("node:url");
 var import_node_process3 = __toESM(require("node:process"), 1);
 
 // packages/cli/src/index.ts
+var import_node_buffer = require("node:buffer");
 var import_promises = require("node:fs/promises");
 var import_node_path2 = require("node:path");
 var import_node_process2 = __toESM(require("node:process"), 1);
@@ -3460,7 +3461,7 @@ var COMBINING_MARK_RANGES = decodeRangeDeltas("lc,33,7n,6,7b,18,1,0,1,1,1,1,1,0,
 
 // packages/core/src/classify.ts
 function isRtlCodePoint(codePoint) {
-  return containsCodePoint(RTL_BIDI_RANGES, codePoint);
+  return Number.isInteger(codePoint) && containsCodePoint(RTL_BIDI_RANGES, codePoint);
 }
 function classifyBidiStrongCharacter(character) {
   const codePoint = character.codePointAt(0);
@@ -3482,6 +3483,9 @@ function directionFromLetters(counts, options) {
 }
 
 // packages/core/src/options.ts
+function requireText(value) {
+  if (typeof value !== "string") throw new TypeError("Expected text to be a string.");
+}
 function boundedNumberOption(name, value, defaultValue, minimum, maximum) {
   const resolved = value ?? defaultValue;
   if (!Number.isFinite(resolved)) {
@@ -3517,6 +3521,9 @@ function isCommandArgument(executable, argument) {
   return SUBCOMMANDS[executable].has(argument) || /^--?[A-Za-z0-9_-]+$/u.test(argument) || /[./\\@:=]/u.test(argument) || /^(['"]).*\1$/u.test(argument);
 }
 
+// packages/core/src/capitals.ts
+var ACRONYM_MAXIMUM_LENGTH = 5;
+
 // packages/core/src/paragraph.ts
 var DEFAULT_PARAGRAPH_SEPARATOR_SOURCE = "\\r\\n|\\n|\\r|\\u0085|[\\u001C-\\u001E]|\\u2029";
 function isDefaultParagraphBoundaryCharacter(character) {
@@ -3535,7 +3542,9 @@ var CLAUSE = words(RTL_CLAUSE_WORDS);
 var LINK = words(RTL_LINK_WORDS);
 var SUFFIX = words(RTL_SUFFIXES);
 var LTR = words(LTR_FUNCTION_WORDS);
-var CLOSING_QUOTE = { '"': '"', "`": "`", "\u201C": "\u201D", "\xAB": "\xBB" };
+var CLOSING_QUOTE = { '"': '"', "'": "'", "`": "`", "\u201C": "\u201D", "\u2018": "\u2019", "\xAB": "\xBB" };
+var INNER_QUOTE = /["']/u;
+var SINGLE_QUOTE = /['\u2019]/u;
 var MAXIMUM_WORD_LENGTH = 16;
 var ZWNJ = "\u200C";
 var JOINS_BEFORE = /[\d/\\_@.=&?#%$-]/u;
@@ -3543,11 +3552,14 @@ var JOINS_AFTER = /[\d/\\_@=&#$-]/u;
 function isWordDecoration(codePoint) {
   return codePoint === 1600 || codePoint === 1648 || codePoint === 8205 || codePoint >= 1611 && codePoint <= 1631 || codePoint >= 1425 && codePoint <= 1469;
 }
+function endsWord(character) {
+  return character !== "" && (classifyCharacter(character) !== "neutral" || isWordDecoration(character.codePointAt(0)) || /[0-9\u0660-\u0669\u06F0-\u06F9]/u.test(character));
+}
 function normalizedLetter(character) {
   if (character === "\u064A" || character === "\u0649") return "\u06CC";
   return character === "\u0643" ? "\u06A9" : character;
 }
-var GrammarEvidence = class {
+var GrammarEvidence = class _GrammarEvidence {
   #rtl = 0;
   #ltr = 0;
   #word = "";
@@ -3559,10 +3571,34 @@ var GrammarEvidence = class {
   /** An RTL connecting word is waiting for a following LTR word. */
   #pendingLink = false;
   #quote = "";
+  /** Evidence inside an open single quote, which may be a stray apostrophe. */
+  #heldRtl = 0;
+  #heldLtr = 0;
+  /** A single quote has closed, unless a letter follows it as in `don\u2019t`. */
+  #closing = false;
   #previous = "";
   /** The current LTR word continues a URL, path, or identifier. */
   #joined = false;
-  push(character) {
+  /** A copy that a stream returns to when a token turns out to be technical. */
+  clone() {
+    const copy = new _GrammarEvidence();
+    copy.#rtl = this.#rtl;
+    copy.#ltr = this.#ltr;
+    copy.#word = this.#word;
+    copy.#script = this.#script;
+    copy.#afterLtr = this.#afterLtr;
+    copy.#attached = this.#attached;
+    copy.#pendingLink = this.#pendingLink;
+    copy.#quote = this.#quote;
+    copy.#heldRtl = this.#heldRtl;
+    copy.#heldLtr = this.#heldLtr;
+    copy.#closing = this.#closing;
+    copy.#previous = this.#previous;
+    copy.#joined = this.#joined;
+    return copy;
+  }
+  /** An opaque character belongs to a URL, formula, or other technical token. */
+  push(character, opaque = false) {
     const previous = this.#previous;
     this.#previous = character;
     const codePoint = character.codePointAt(0);
@@ -3571,11 +3607,16 @@ var GrammarEvidence = class {
       if (this.#script === "rtl") this.#append(character);
       return;
     }
-    const script = classifyCharacter(character);
+    let script = classifyCharacter(character);
+    if (this.#closing) {
+      this.#closing = false;
+      if (script === "neutral") this.#closeQuote();
+    }
     if (script === "neutral") {
-      this.#boundary(character);
+      this.#boundary(character, previous);
       return;
     }
+    if (opaque) script = "ltr";
     if (script !== this.#script) {
       const attached = script === "rtl" && this.#script === "ltr";
       this.#endWord();
@@ -3583,10 +3624,11 @@ var GrammarEvidence = class {
       this.#attached = attached;
       this.#joined = JOINS_BEFORE.test(previous);
       if (script === "ltr" && this.#pendingLink) {
-        this.#rtl += 1;
+        this.#count("rtl");
         this.#pendingLink = false;
       }
     }
+    if (opaque) this.#joined = true;
     this.#append(normalizedLetter(character));
   }
   /**
@@ -3598,21 +3640,43 @@ var GrammarEvidence = class {
   }
   /** Whether the text so far, taken as complete, has RTL sentence grammar. */
   get rtl() {
-    return this.#rtl + (this.#rtlWordCounts() ? 1 : 0) > this.#ltr + (this.#ltrWordCounts() ? 1 : 0);
+    const held = this.#closing ? 0 : this.#heldRtl - this.#heldLtr;
+    return this.#rtl - this.#ltr + held + (this.#rtlWordCounts() ? 1 : 0) - (this.#ltrWordCounts() ? 1 : 0) > 0;
   }
   #append(character) {
     if (this.#word.length < MAXIMUM_WORD_LENGTH) this.#word += character;
   }
-  #boundary(character) {
+  #count(script) {
+    if (SINGLE_QUOTE.test(this.#quote)) {
+      if (script === "rtl") this.#heldRtl += 1;
+      else this.#heldLtr += 1;
+    } else if (script === "rtl") this.#rtl += 1;
+    else this.#ltr += 1;
+  }
+  #closeQuote() {
+    this.#quote = "";
+    this.#heldRtl = 0;
+    this.#heldLtr = 0;
+  }
+  /** Reports whether words here are quoted for certain. */
+  #quoted() {
+    return this.#quote !== "" && !SINGLE_QUOTE.test(this.#quote);
+  }
+  #boundary(character, previous) {
     if (JOINS_AFTER.test(character)) this.#joined = true;
     this.#endWord();
     if (isDefaultParagraphBoundaryCharacter(character)) {
-      this.#quote = "";
+      this.#rtl += this.#heldRtl;
+      this.#ltr += this.#heldLtr;
+      this.#closeQuote();
       this.#afterLtr = false;
       this.#pendingLink = false;
-    } else if (this.#quote) {
-      if (character === this.#quote) this.#quote = "";
-    } else if (Object.hasOwn(CLOSING_QUOTE, character)) {
+    } else if (this.#quote && character === this.#quote) {
+      if (SINGLE_QUOTE.test(character)) this.#closing = true;
+      else this.#closeQuote();
+    } else if (this.#quoted()) {
+      return;
+    } else if (!this.#quote && Object.hasOwn(CLOSING_QUOTE, character) && !(INNER_QUOTE.test(character) && endsWord(previous))) {
       this.#quote = CLOSING_QUOTE[character];
     } else if (/[.:;!?\u061b\u061f\u06d4\u2013\u2014]/u.test(character)) {
       this.#afterLtr = false;
@@ -3620,25 +3684,25 @@ var GrammarEvidence = class {
     }
   }
   #ltrWordCounts() {
-    if (this.#script !== "ltr" || this.#joined || this.#quote || this.#word === "A") return false;
+    if (this.#script !== "ltr" || this.#joined || this.#quoted() || this.#word === "A") return false;
     return LTR.has(this.#word[0].toLowerCase() + this.#word.slice(1));
   }
   #isClauseWord() {
     return CLAUSE.has(this.#word) || /^\u0646?\u0645\u06cc\u200c./u.test(this.#word);
   }
   #rtlWordCounts() {
-    if (this.#script !== "rtl" || this.#quote) return false;
+    if (this.#script !== "rtl" || this.#quoted()) return false;
     return this.#isClauseWord() || this.#afterLtr && LINK.has(this.#word) || this.#attached && SUFFIX.has(this.#word);
   }
   #endWord() {
     if (this.#script === null) return;
     if (this.#script === "ltr") {
-      if (this.#ltrWordCounts()) this.#ltr += 1;
+      if (this.#ltrWordCounts()) this.#count("ltr");
       this.#afterLtr = true;
     } else {
       const counts = this.#rtlWordCounts();
-      if (counts) this.#rtl += 1;
-      this.#pendingLink = !counts && !this.#quote && LINK.has(this.#word);
+      if (counts) this.#count("rtl");
+      this.#pendingLink = !counts && !this.#quoted() && LINK.has(this.#word);
       this.#afterLtr = false;
     }
     this.#word = "";
@@ -3646,9 +3710,18 @@ var GrammarEvidence = class {
     this.#attached = false;
   }
 };
-function hasRtlGrammar(text) {
+function pushGrammar(evidence, text, technical = []) {
+  let index = 0;
+  let range = 0;
+  for (const character of text) {
+    while (range < technical.length && index >= technical[range].end) range += 1;
+    evidence.push(character, range < technical.length && index >= technical[range].start);
+    index += character.length;
+  }
+}
+function hasRtlGrammar(text, technical = []) {
   const evidence = new GrammarEvidence();
-  for (const character of text) evidence.push(character);
+  pushGrammar(evidence, text, technical);
   return evidence.rtl;
 }
 
@@ -4095,22 +4168,25 @@ function customTechnicalIdentifiers(values) {
   if (cacheable) CUSTOM_TECHNICAL_IDENTIFIER_CACHE.set(values, identifiers);
   return identifiers;
 }
-var ACRONYM_MAXIMUM_LENGTH = 5;
+var OPAQUE_KINDS = /* @__PURE__ */ new Set(["code", "url", "email", "path", "command", "math", "html"]);
 function isKnownTechnicalWord(value, custom) {
   const normalized = value.toLowerCase();
   return KNOWN_TECHNICAL_TOKENS.has(normalized) || custom.has(normalized);
 }
-function usesUppercaseProse(text) {
-  const words2 = text.match(/\b[A-Za-z]{2,}\b/gu);
-  if (words2 === null || words2.length < 2) return false;
+function usesUppercaseProse(text, opaque) {
+  let total = 0;
   let capitalized = 0;
   let hasLongCapitalizedWord = false;
-  for (const word of words2) {
+  let index = 0;
+  for (const { 0: word, index: start } of text.matchAll(/\b[A-Za-z]{2,}\b/gu)) {
+    while (index < opaque.length && opaque[index].end <= start) index += 1;
+    if (index < opaque.length && opaque[index].start <= start) continue;
+    total += 1;
     if (/[a-z]/u.test(word)) continue;
     capitalized += 1;
     if (word.length > ACRONYM_MAXIMUM_LENGTH) hasLongCapitalizedWord = true;
   }
-  return hasLongCapitalizedWord && capitalized * 2 > words2.length;
+  return total > 1 && hasLongCapitalizedWord && capitalized * 2 > total;
 }
 function isTechnicalIdentifier(token, custom, uppercaseProse) {
   if (isKnownTechnicalWord(token, custom)) return true;
@@ -4120,6 +4196,9 @@ function isTechnicalIdentifier(token, custom, uppercaseProse) {
   return /[0-9_.]/u.test(token) || /[a-z][A-Z]/u.test(token) || !uppercaseProse && token.length <= ACRONYM_MAXIMUM_LENGTH && /^[A-Z]{2,}$/u.test(token);
 }
 function findTechnicalTokenRanges(text, technicalIdentifiers = []) {
+  return scanTechnicalTokens(text, technicalIdentifiers);
+}
+function scanTechnicalTokens(text, technicalIdentifiers, capitalsAreProse) {
   const ranges = [];
   addCodeRanges(text, ranges);
   addMatches(text, ranges, /(?<![\\\p{L}\p{N}_])\\b[A-Za-z0-9_-]+\\b(?![\\\p{L}\p{N}_])/gu, "code");
@@ -4154,6 +4233,13 @@ function findTechnicalTokenRanges(text, technicalIdentifiers = []) {
     "number",
     isIpv6
   );
+  addValidatedMatches(
+    text,
+    ranges,
+    /\[[0-9A-F:]+\](?::\d{1,5}(?!\d))?/giu,
+    "number",
+    (value) => isIpv6(value.slice(1, value.indexOf("]")))
+  );
   addMatches(text, ranges, /(?<![\p{L}\p{N}_])\+?\d[\d ()-]{6,}\d(?![\p{L}\p{N}_])/gu, "number");
   addMatches(text, ranges, /\b\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[T ]\d{1,2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?)?\b/gu, "number");
   addMatches(text, ranges, /\b\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?\b/giu, "number");
@@ -4167,7 +4253,7 @@ function findTechnicalTokenRanges(text, technicalIdentifiers = []) {
   addMatches(text, ranges, /\b[A-Z]\b(?=\s*(?:=|:|→|->))/gu, "identifier");
   const words2 = /\b[A-Za-z][A-Za-z0-9_.-]*\b/gu;
   const customIdentifiers = customTechnicalIdentifiers(technicalIdentifiers);
-  const uppercaseProse = usesUppercaseProse(text);
+  const uppercaseProse = capitalsAreProse ?? usesUppercaseProse(text, mergeRanges(text, ranges.filter(isOpaqueRange)));
   let match;
   while ((match = words2.exec(text)) !== null) {
     const token = match[0];
@@ -4175,6 +4261,9 @@ function findTechnicalTokenRanges(text, technicalIdentifiers = []) {
       addRange(ranges, text, match.index, match.index + token.length, "identifier");
     }
   }
+  return mergeRanges(text, ranges);
+}
+function mergeRanges(text, ranges) {
   ranges.sort((a, b) => a.start - b.start || b.end - a.end);
   const merged = [];
   for (const range of ranges) {
@@ -4187,6 +4276,9 @@ function findTechnicalTokenRanges(text, technicalIdentifiers = []) {
     }
   }
   return merged;
+}
+function isOpaqueRange(range) {
+  return OPAQUE_KINDS.has(range.kind);
 }
 function countStrongCharactersNormalized(text, normalized) {
   const technicalTokens = normalized.excludeTechnicalTokens ? findTechnicalTokenRanges(text, normalized.technicalIdentifiers) : [];
@@ -4218,7 +4310,7 @@ function fallbackDirection(options) {
   return options.fallback;
 }
 function hasRtlSentenceGrammar(text, counts, normalized) {
-  return (normalized.strategy === "content-majority" || normalized.strategy === "semantic-dominant") && normalized.excludeTechnicalTokens && counts.rtl > 0 && counts.ltr > 0 && hasRtlGrammar(text);
+  return (normalized.strategy === "content-majority" || normalized.strategy === "semantic-dominant") && normalized.excludeTechnicalTokens && counts.rtl > 0 && counts.ltr > 0 && hasRtlGrammar(text, counts.technicalTokens);
 }
 function directionFromCounts(text, counts, normalized) {
   if (normalized.strategy === "ltr" || normalized.strategy === "rtl") return normalized.strategy;
@@ -4777,9 +4869,13 @@ function pairedMarks(text) {
 var RTL_DIGIT = /[\u0660-\u0669\u06F0-\u06F9]/u;
 var DIGIT = /[0-9\u0660-\u0669\u06F0-\u06F9\u00B2\u00B3\u00B9\u00BC-\u00BE\u2070-\u209C\u2150-\u215F]/u;
 var SYMBOLS = "-\u2010\u2011\u2013\u2212+=<>\u2264\u2265\u2260\u2248~\xB1\xD7\xF7*^/\\\xB0'\u2019\u2032\u2033%\u066A\u2030_.\xB7#$\u20AC\xA3@&\xAE\u2122\u2190\u2191\u2192\u2193\u2194\u21D2";
-var OPERATOR = /^(?:[+=<>\u2264\u2265\u2260\u2248~\u00B1\u00D7\u00F7*^\u2212&/\u2190\u2192\u2194\u21D0\u21D2\u21D4\u27F5\u27F6\u27F9]|[=<>!]=|->|<-|=>)$/u;
+var OPERATOR = /^(?:[+=<>\u2264\u2265\u2260\u2248~\u00B1\u00D7\u00F7*^\u2212&/\u2190\u2192\u2194\u21D0\u21D2\u21D4\u27F5\u27F6\u27F9]|[=<>!]=|->|<-|=>|&&|\|\|)$/u;
 var WORD_PREFIX = "#@$\u20AC\xA3.\xB0\u2191\u2193";
 var NUMBER_PREFIX = "\xB1~\u2248<>\u2264\u2265+\u2212-";
+var SPACED_PREFIX = "\xB1~\u2248<>\u2264\u2265";
+var COMPARISONS = "=<>\u2264\u2265\u2248";
+var BLANK = /[ \t\u00A0\u202F]/u;
+var CONTEXT = 24;
 var SUFFIX2 = "+\u2212\xB0\u2032\u2033%\u066A\u2030#\xAE\u2122$\u20AC\xA3\u2191\u2193";
 var isDigit = (character) => character !== void 0 && DIGIT.test(character);
 var isTight = (text, index) => {
@@ -4810,7 +4906,30 @@ function opensTerm(text, index) {
   if (!NUMBER_PREFIX.includes(mark) || next === void 0) return false;
   return isDigit(next) || next === "=" || NUMBER_PREFIX.includes(next) && (next === mark || isDigit(text[index + 2]));
 }
+var isBlank = (character) => character !== void 0 && BLANK.test(character);
+var isBreak = (character) => character !== void 0 && PARAGRAPH_BREAKS.includes(character);
+var isPlainDigit = (character) => character !== void 0 && /[0-9\u0660-\u0669\u06F0-\u06F9]/u.test(character);
+function opensParagraph(text, index) {
+  let first = index;
+  while (first > 0 && isBlank(text[first - 1])) first -= 1;
+  return first === 0 || isBreak(text[first - 1]);
+}
+function startsNumber(text, index) {
+  let first = index;
+  if (first < text.length && "+-\u2212".includes(text[first])) first += 1;
+  if (first < text.length && "$\u20AC\xA3".includes(text[first])) first += 1;
+  return isPlainDigit(text[first]);
+}
 function termStart(text, start, limit) {
+  const first = unspacedStart(text, start, limit);
+  let sign = first - 1;
+  while (sign > limit && first - sign < 3 && isBlank(text[sign])) sign -= 1;
+  if (sign === first - 1 || sign < limit || !SPACED_PREFIX.includes(text[sign]) || !startsNumber(text, first)) return first;
+  const before = text[sign - 1];
+  if (before !== void 0 && !isBlank(before) && !isBreak(before) && !"([{:".includes(before)) return first;
+  return text[sign] === ">" && opensParagraph(text, sign) ? first : sign;
+}
+function unspacedStart(text, start, limit) {
   let first = start;
   while (first > limit && isTight(text, first - 1)) first -= 1;
   if (first === start || first === limit && limit > 0) return start;
@@ -4833,16 +4952,60 @@ function termEnd(text, end, limit) {
   }
   return end;
 }
+function joinsOperands(text, start, end, mark) {
+  if (mark === ":" ? !isPlainDigit(text[end]) : !startsNumber(text, end) && !isName(text, end)) return false;
+  if (mark !== ":" && closesCall(text, start)) return true;
+  let first = start;
+  while (first > 0 && isDigit(text[first - 1])) first -= 1;
+  if (first === start) {
+    if (mark === ":" || start === 0 || !isName(text, start - 1) || letterBefore(text, start - 1) || isDigit(text[start - 2])) return false;
+    first -= 1;
+  }
+  return start - first > 3 || !opensParagraph(text, first) || isCompared(text, end);
+}
+function isName(text, index) {
+  return /[A-Za-z]/u.test(text[index] ?? "") && !letterAt(text, index + 1) && !isDigit(text[index + 1]);
+}
+function closesCall(text, end) {
+  if (text[end - 1] !== ")") return false;
+  let open2 = end - 2;
+  while (open2 > 0 && end - open2 < CONTEXT && !"()".includes(text[open2]) && !isBlank(text[open2]) && !isBreak(text[open2])) open2 -= 1;
+  return open2 > 0 && text[open2] === "(" && (letterBefore(text, open2) || isDigit(text[open2 - 1]));
+}
+function isCompared(text, index) {
+  const limit = Math.min(text.length, index + CONTEXT);
+  let next = index;
+  while (next < limit && !isBlank(text[next]) && !isBreak(text[next])) {
+    if (COMPARISONS.includes(text[next])) return true;
+    next += 1;
+  }
+  while (next < limit && isBlank(text[next])) next += 1;
+  return next < limit && COMPARISONS.includes(text[next]);
+}
 function joinsTerms(text, start, end) {
   let first = start;
   let last = end;
   while (first < last && /[ \t]/u.test(text[first])) first += 1;
   while (last > first && /[ \t]/u.test(text[last - 1])) last -= 1;
-  if (last - first <= 2 && OPERATOR.test(text.slice(first, last))) return true;
+  const mark = text.slice(first, last);
+  if (mark.length <= 2 && OPERATOR.test(mark)) return true;
+  if (first > start && last < end && /^[-\u2013:]$/u.test(mark)) return joinsOperands(text, start, end, mark);
+  if (mark === "?" && end - start === 1) return true;
   if (first !== start || last !== end || start === end) return false;
   if (end - start === 1 && endsListMarker(text, start)) return false;
   for (let index = start; index < end; index += 1) if (!isTight(text, index)) return false;
   return true;
+}
+function includeBrackets(text, term, pairs, from, limit) {
+  const inside = (index) => pairs[index] >= term.start && pairs[index] < term.end;
+  if (term.start > from && inside(term.start - 1)) term.start -= 1;
+  if (term.end < limit && inside(term.end)) term.end += 1;
+  while (term.end < limit && (text[term.end] === "(" || text[term.end] === "[")) {
+    const close = pairs[term.end];
+    if (close < term.end || close >= limit) return;
+    for (let index = term.end; index < close; index += 1) if (letterAt(text, index)) return;
+    term.end = close + 1;
+  }
 }
 
 // packages/core/src/segments.ts
@@ -5023,6 +5186,7 @@ function normalizeIsolationPlan(text, isolations, blockDirection, pairs) {
       if (isolation.direction !== "ltr") continue;
       isolation.start = termStart(text, isolation.start, ordered[index - 1]?.end ?? 0);
       isolation.end = termEnd(text, isolation.end, ordered[index + 1]?.start ?? text.length);
+      if (pairs) includeBrackets(text, isolation, pairs, ordered[index - 1]?.end ?? 0, ordered[index + 1]?.start ?? text.length);
     }
   }
   const joins = (start, end, direction) => /^\s*$/u.test(text.slice(start, end)) || direction === "ltr" && (wholeTerms ? joinsTerms(text, start, end) : /^[ \t]*\+[ \t]*$/u.test(text.slice(start, end)));
@@ -5080,7 +5244,7 @@ function withoutEnclosedNumbers(technical, runs) {
   });
 }
 function segmentDirectionalRuns(text) {
-  if (!text) return [];
+  requireText(text);
   const runs = [];
   let currentDirection = null;
   let currentText = "";
@@ -5273,7 +5437,7 @@ function renderBidiHtml(source, options = {}) {
     const separator = next ? source.slice(block.end, next.start) : "";
     return `${block.html}${escapeHtml(separator)}`;
   }).join("");
-  const automaticContainer = blocks.length > 1 ? "div" : false;
+  const automaticContainer = blocks.length > 1 && blockTag !== "td" && blockTag !== "th" ? "div" : false;
   const container = options.containerTag === void 0 ? automaticContainer : options.containerTag;
   const html = container === false ? serializedBlocks : (() => {
     const tag = checkedTag(container, "containerTag", SAFE_CONTAINER_TAGS);
@@ -5849,7 +6013,9 @@ function createCliProgram(state) {
     const reports = [];
     let shouldFail = false;
     for (const file of files) {
-      const text = await (0, import_promises.readFile)(file, "utf8");
+      const bytes = await (0, import_promises.readFile)(file);
+      const text = bytes.toString("utf8");
+      if (!(0, import_node_buffer.isUtf8)(bytes)) line(state.stderr, `bidilens: ${file} is not valid UTF-8, so controls in it can be missed.`);
       const security = scanBidiSecurity(text, { mode: options.mode });
       if (!security.findings.length) continue;
       const highestRisk = highestFindingRisk(security.findings);
@@ -5892,7 +6058,7 @@ ${file} (${report.highestRisk ?? "unknown"})`);
     if (failures.length) state.exitCode = Math.max(state.exitCode, 1);
   });
   program2.command("sanitize").description("Remove bidi controls from one file").argument("<file>", "input file").option("-o, --output <path>", "output path; defaults to stdout").option("--keep-low", "preserve low-risk ALM/LRM/RLM marks").action(async (file, options) => {
-    const text = await (0, import_promises.readFile)((0, import_node_path2.resolve)(state.cwd, file), "utf8");
+    const text = decodeUtf8(await (0, import_promises.readFile)((0, import_node_path2.resolve)(state.cwd, file)), file);
     const remove = options.keepLow ? ["high", "medium"] : ["high", "medium", "low"];
     const result = sanitizeBidiControls(text, { remove });
     if (options.output) {
@@ -5904,6 +6070,13 @@ ${file} (${report.highestRisk ?? "unknown"})`);
     }
   });
   return program2;
+}
+function decodeUtf8(bytes, file) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new Error(`${file} is not valid UTF-8. Convert it first; nothing was written.`);
+  }
 }
 async function runCli(argv = import_node_process2.default.argv, runtime = {}) {
   const state = createRuntime(runtime);

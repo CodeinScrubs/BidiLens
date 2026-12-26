@@ -7,6 +7,8 @@ const TERMS = [
   '5mg', '3.5mg', '1,000mg', '5x6', '3D', '37.5°C', '37.5 °C', '90°', '±5%', '~50%', '18+', 'DAT+', 'C++', 'C#', '.NET', '@user', '#1',
   '--flag', 'p<0.05', 'p < 0.05', 'n = 30', '1.5 ± 0.2', '10^9/L', '5-HT', '2,3-BPG', '3.5-inch', '5′-UTR', 'ATP→ADP', 'ATP → ADP', 'glucose → ATP → ADP', 'A -> B', 'sepsis / meningitis / OPSI', 'Hb↓', '↑ATP', 'BPG↑ → O₂', 'cm²', 'CO₂',
   'S&P 500', 'AT&T', 'f(x)', 'foo()', 'array[i]', 'f(x) = 2x + 1', 'Vitamin D (cholecalciferol)', 'GPT-4 (Turbo)', 'HbA1c (6.5%)',
+  '3 - 4 = -1', '3 \u2212 4 = -1', '5 - 10 mg', '16 - 32', '5 : 1', 'x - 1', '< 5 MB', '\u00b1 5', '\u2248 38 ms', '(021) 1234567', '[::1]:8080', 'API()',
+  'example.com/path?x=1&y=2', 'cd ~/app && npm test',
   'Smith et al. (2020)', '(API) gateway', 'the "API"', 'use (API v1.2)', 'a (b (c))'
 ];
 const escape = (value: string): string => value.replace(/&/gu, '&amp;').replace(/</gu, '&lt;');

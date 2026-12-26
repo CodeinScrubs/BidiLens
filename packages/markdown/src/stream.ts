@@ -23,7 +23,7 @@ import type {
   MarkdownItRuntime,
   MarkdownItToken
 } from './types.js';
-import { blockDirection, proseText, tightItem } from './prose.js';
+import { blockDirection, containerText, proseText } from './prose.js';
 
 const OPEN_BLOCKS = new Map<string, { close: string; kind: 'prose' | 'code' }>([
   ['paragraph_open', { close: 'paragraph_close', kind: 'prose' }],
@@ -90,30 +90,11 @@ function rangeForSourceMap(
   return { start, end };
 }
 
-function nestedBlockText(tokens: readonly MarkdownItToken[], index: number, closeType: string): string {
-  const openType = tokens[index]?.type;
-  let nested = 0;
-  const values: string[] = [];
-  for (let cursor = index + 1; cursor < tokens.length; cursor += 1) {
-    const token = tokens[cursor];
-    if (!token) continue;
-    if (token.type === openType) nested += 1;
-    if (token.type === closeType) {
-      if (nested === 0) break;
-      nested -= 1;
-      continue;
-    }
-    if (token.type === 'inline') values.push(proseText(token));
-  }
-  return values.join(' ');
-}
-
 function textForBlock(tokens: readonly MarkdownItToken[], index: number, closeType: string): string {
   const token = tokens[index];
   if (!token) return '';
-  if (tightItem(tokens, index)) return proseText(tokens[index + 2]);
   if (token.type === 'blockquote_open' || token.type === 'list_item_open') {
-    return nestedBlockText(tokens, index, closeType);
+    return containerText(tokens, index, closeType);
   }
   return tokens[index + 1]?.type === 'inline' ? proseText(tokens[index + 1]) : token.content;
 }
@@ -810,7 +791,7 @@ function forceOpenFenceDirection(
 }
 
 function findingKey(finding: BidiMarkdownDocument['security']['findings'][number]): string {
-  return `${finding.code}:${finding.sourceRange.utf16.start}:${finding.sourceRange.utf16.end}`;
+  return JSON.stringify(finding);
 }
 
 function securityDelta(
@@ -876,6 +857,8 @@ function earliestAstDirtyStart(
 function isSelfContainedParagraph(section: string): boolean {
   const value = section.trim();
   if (!value) return false;
+  // Indentation starts a code block, which a later indented line extends.
+  if (/^(?:[ \t]*[\r\n])*[ \t]/u.test(section)) return false;
   if (value.includes('[') || value.includes(']') || value.includes('<')
     || value.includes('>') || value.includes('|')) return false;
   if (/(^|\n)[ \t]+/u.test(value)) return false;
@@ -930,6 +913,8 @@ export class BidiMarkdownStream implements BidiMarkdownStreamSession {
   #pendingLineDirectionStream: BidiStream;
   #source = '';
   #document: BidiMarkdownDocument;
+  /** The caller's copy of this revision. Changing it cannot reach the session. */
+  #published: BidiMarkdownDocument;
   #renderedThrough = 0;
   #stableThrough = 0;
   #nextCheckpoint = 1;
@@ -996,6 +981,7 @@ export class BidiMarkdownStream implements BidiMarkdownStreamSession {
     this.#pendingDirectionStream = new BidiStream(directionStreamOptions(this.#options));
     this.#pendingLineDirectionStream = new BidiStream(directionStreamOptions(this.#options));
     this.#document = emptyDocument(this.#options);
+    this.#published = emptyDocument(this.#options);
   }
 
   push(chunk: string): void {
@@ -1069,6 +1055,7 @@ export class BidiMarkdownStream implements BidiMarkdownStreamSession {
       this.#finished = true;
     }
     this.#document = current;
+    this.#published = structuredClone(current);
     this.#renderedThrough = this.#source.length;
     this.#resetPendingStructure();
     this.#stableThrough = this.#finished
@@ -1126,7 +1113,7 @@ export class BidiMarkdownStream implements BidiMarkdownStreamSession {
           : reconciledPending;
     return {
       source: this.#source,
-      document: this.#document,
+      document: { ...this.#published },
       direction: parsedDirection,
       revision: this.#revision,
       parseCount: this.#parseCount,

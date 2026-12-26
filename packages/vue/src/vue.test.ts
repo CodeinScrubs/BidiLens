@@ -25,6 +25,21 @@ describe('Vue adapter', () => {
     expect(html).not.toContain('text-align:');
   });
 
+  it.each(['hello', 'سلام دنیا'])('keeps the requested alignment for %s', async (text) => {
+    const app = createSSRApp({ render: () => h(BidiMessage, { text, textAlign: 'center' }) });
+    expect(await renderToString(app)).toContain('style="text-align:center;"');
+  });
+
+  it('starts over when the text changes after finish()', () => {
+    const source = ref('hello');
+    const stream = useBidiStream(source);
+    stream.finish();
+    source.value = 'hello world';
+    expect(stream.snapshot.value).toMatchObject({ text: 'hello world', finished: false });
+    source.value = 'hello world again';
+    expect(stream.finish().text).toBe('hello world again');
+  });
+
   it('exports real Vue component definitions', () => {
     expect(BidiMessage.name).toBe('BidiMessage');
     expect(BidiIsolate.name).toBe('BidiIsolate');

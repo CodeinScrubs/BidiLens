@@ -256,10 +256,11 @@ private fun normalizeIsolationPlan(
     if (wholeTerms) {
         for ((index, isolation) in ordered.withIndex()) {
             if (isolation.direction != BidiDirection.LTR) continue
-            ordered[index] = isolation.copy(
-                start = termStart(text, isolation.start, ordered.getOrNull(index - 1)?.end ?: 0),
-                end = termEnd(text, isolation.end, ordered.getOrNull(index + 1)?.start ?: text.length),
-            )
+            val from = ordered.getOrNull(index - 1)?.end ?: 0
+            val limit = ordered.getOrNull(index + 1)?.start ?: text.length
+            var term = termStart(text, isolation.start, from) until termEnd(text, isolation.end, limit)
+            if (pairs != null) term = includeBrackets(text, term, pairs, from, limit)
+            ordered[index] = isolation.copy(start = term.first, end = term.last + 1)
         }
     }
 
@@ -390,12 +391,7 @@ fun planInlineIsolation(
 ): List<BidiIsolation> {
     require(blockDirection != BidiDirection.NEUTRAL)
     if (!needsBidiIntervention(text, options.copy(inheritedDirection = blockDirection))) return emptyList()
-    val recognized = if (options.excludeTechnicalTokens) {
-        findTechnicalTokenRanges(text, options.technicalIdentifiers)
-    } else {
-        emptyList()
-    }
-    return planInlineIsolation(text, blockDirection, recognized)
+    return planInlineIsolation(text, blockDirection, findTechnicalTokenRanges(text, options.technicalIdentifiers))
 }
 
 /** Plans a block whose technical tokens are already known. */
@@ -441,6 +437,7 @@ internal fun planInlineIsolation(
     return materialize(text, graphemeSafePlan(text, normalizeIsolationPlan(text, isolations, blockDirection, pairs)))
 }
 
+/** Isolates end with their paragraph (UAX #9), so every non-empty paragraph gets its own pair. */
 fun isolateText(
     text: String,
     direction: BidiDirection = BidiDirection.NEUTRAL,
@@ -450,7 +447,16 @@ fun isolateText(
         BidiDirection.RTL -> BidiControls.RLI
         BidiDirection.NEUTRAL -> BidiControls.FSI
     }
-    return "$opener$text${BidiControls.PDI}"
+    if (text.isEmpty()) return "$opener${BidiControls.PDI}"
+    val output = StringBuilder(text.length + 2)
+    var start = 0
+    for (index in 0..text.length) {
+        if (index < text.length && text[index] !in PARAGRAPH_BREAKS) continue
+        if (start < index) output.append(opener).append(text, start, index).append(BidiControls.PDI)
+        if (index < text.length) output.append(text[index])
+        start = index + 1
+    }
+    return output.toString()
 }
 
 /**

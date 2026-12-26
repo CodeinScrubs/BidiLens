@@ -12,6 +12,22 @@ describe('terminal adapter', () => {
     }
   );
 
+  it('gives colored text the same direction and isolates as plain text', () => {
+    const term = 'React v1.2 https://x.test/a';
+    const plain = formatTerminalText(`${term} سلام`, { mode: 'unicode-isolates' });
+    for (let index = 1; index < term.length; index += 1) {
+      for (const [on, off] of [['\u001b[31m', '\u001b[0m'], ['\u001b]8;;https://y.test\u0007', '\u001b]8;;\u0007']] as const) {
+        const source = `${term.slice(0, index)}${on}${term.slice(index)}${off} سلام`;
+        const result = formatTerminalText(source, { mode: 'unicode-isolates' });
+        expect(result.direction).toBe('rtl');
+        expect(stripBidiControls(result.text)).toBe(source);
+        expect(result.text.replace(on, '').replace(off, '')).toBe(plain.text);
+      }
+    }
+    // Moving the cursor does separate words.
+    expect(formatTerminalText('Re\u001b[5Cact سلام').direction).toBe('ltr');
+  });
+
   it.each(['\u001b]unfinished', '\u009dunfinished', '\u001bPunfinished', '\u001b[31', '\u001b'])(
     'does not put generated controls into an unfinished ANSI payload %j', (control) => {
       const source = `سلام${control}`;

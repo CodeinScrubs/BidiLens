@@ -1,6 +1,14 @@
 export * from './types.js';
 export * from './classify.js';
-export * from './detect.js';
+export {
+  DEFAULT_TECHNICAL_IDENTIFIERS,
+  analyzeParagraph,
+  analyzeText,
+  countStrongCharacters,
+  detectDirection,
+  findTechnicalTokenRanges
+} from './detect.js';
+export type { TechnicalTokenRange } from './detect.js';
 export * from './controls.js';
 export * from './security.js';
 export * from './intervention.js';

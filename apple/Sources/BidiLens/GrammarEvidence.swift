@@ -11,17 +11,31 @@ struct GrammarEvidence {
     private var attached = false
     private var pendingLink = false
     private var quote: UInt32 = 0
+    /// Evidence inside an open single quote, which may be a stray apostrophe.
+    private var heldRTL = 0
+    private var heldLTR = 0
+    private var closing = false
     private var previous: UInt32 = 0
     private var joined = false
 
-    static func hasRTLGrammar(_ text: String) -> Bool {
+    static func hasRTLGrammar(_ text: String, technical: [TechnicalTokenRange]) -> Bool {
         var evidence = GrammarEvidence()
-        for scalar in text.unicodeScalars { evidence.push(scalar) }
+        var index = 0
+        var range = 0
+        for scalar in text.unicodeScalars {
+            while range < technical.count, index >= technical[range].utf16Range.upperBound { range += 1 }
+            let opaque = range < technical.count && index >= technical[range].utf16Range.lowerBound
+            evidence.push(scalar, opaque: opaque)
+            index += scalar.value > 0xffff ? 2 : 1
+        }
         evidence.endWord()
-        return evidence.rtl > evidence.ltr
+        // An unclosed single quote was an apostrophe, so what it held is prose.
+        let held = evidence.closing ? 0 : evidence.heldRTL - evidence.heldLTR
+        return evidence.rtl - evidence.ltr + held > 0
     }
 
-    private mutating func push(_ scalar: UnicodeScalar) {
+    /// An opaque scalar belongs to a URL, formula, or other technical token.
+    private mutating func push(_ scalar: UnicodeScalar, opaque: Bool) {
         let before = previous
         previous = scalar.value
         switch scalar.value {
@@ -34,11 +48,17 @@ struct GrammarEvidence {
         default:
             break
         }
-        let direction = UnicodeClassifier.classifyNatural(scalar.value)
+        var direction = UnicodeClassifier.classifyNatural(scalar.value)
+        if closing {
+            closing = false
+            if direction == .neutral { closeQuote() }
+        }
         if direction == .neutral {
-            boundary(scalar.value)
+            boundary(scalar.value, before: before)
             return
         }
+        // Its letters stand for one foreign word, whatever script they are in.
+        if opaque { direction = .leftToRight }
         if direction != script {
             let touches = direction == .rightToLeft && script == .leftToRight
             endWord()
@@ -46,10 +66,11 @@ struct GrammarEvidence {
             attached = touches
             joined = Self.joinsBefore(before)
             if direction == .leftToRight, pendingLink {
-                rtl += 1
+                count(.rightToLeft)
                 pendingLink = false
             }
         }
+        if opaque { joined = true }
         switch scalar.value {
         case 0x064a, 0x0649: append("\u{06cc}")
         case 0x0643: append("\u{06a9}")
@@ -74,22 +95,64 @@ struct GrammarEvidence {
         }
     }
 
-    private mutating func boundary(_ value: UInt32) {
+    private var isSingleQuote: Bool { quote == 0x27 || quote == 0x2019 }
+
+    private var quoted: Bool { quote != 0 && !isSingleQuote }
+
+    private mutating func count(_ direction: BidiDirection) {
+        switch (isSingleQuote, direction == .rightToLeft) {
+        case (true, true): heldRTL += 1
+        case (true, false): heldLTR += 1
+        case (false, true): rtl += 1
+        case (false, false): ltr += 1
+        }
+    }
+
+    private mutating func closeQuote() {
+        quote = 0
+        heldRTL = 0
+        heldLTR = 0
+    }
+
+    /// Reports whether a letter with its marks, or a digit, ends here.
+    private static func endsWord(_ value: UInt32) -> Bool {
+        switch value {
+        case 0x30...0x39, 0x0660...0x0669, 0x06f0...0x06f9,
+             0x0640, 0x0670, 0x200d, 0x064b...0x065f, 0x0591...0x05bd: return true
+        default: return UnicodeClassifier.classifyNatural(value) != .neutral
+        }
+    }
+
+    private static func closingQuote(_ value: UInt32, before: UInt32) -> UInt32 {
+        switch value {
+        // Also written inside words: `don't`, and Hebrew abbreviations.
+        case 0x22, 0x27: return endsWord(before) ? 0 : value
+        case 0x60: return value
+        case 0x201c: return 0x201d
+        case 0x2018: return 0x2019
+        case 0xab: return 0xbb
+        default: return 0
+        }
+    }
+
+    private mutating func boundary(_ value: UInt32, before: UInt32) {
         if Self.joinsAfter(value) { joined = true }
         endWord()
+        let opened = quote == 0 ? Self.closingQuote(value, before: before) : 0
         switch value {
         case 0x0a, 0x0d, 0x85, 0x1c, 0x1d, 0x1e, 0x2029:
-            quote = 0
+            rtl += heldRTL
+            ltr += heldLTR
+            closeQuote()
             afterLTR = false
             pendingLink = false
-        case _ where quote != 0:
-            if value == quote { quote = 0 }
-        case 0x22, 0x60:
-            quote = value
-        case 0x201c:
-            quote = 0x201d
-        case 0xab:
-            quote = 0xbb
+        case _ where quote != 0 && value == quote:
+            // An apostrophe does not close: `don’t` goes on with a letter.
+            if isSingleQuote { closing = true } else { closeQuote() }
+        case _ where quoted:
+            break
+        case _ where opened != 0:
+            quote = opened
         case 0x2e, 0x3a, 0x3b, 0x21, 0x3f, 0x061b, 0x061f, 0x06d4, 0x2013, 0x2014:
             afterLTR = false
             pendingLink = false
@@ -99,7 +162,7 @@ struct GrammarEvidence {
     }
 
     private func ltrWordCounts(_ current: String) -> Bool {
-        guard quote == 0, !joined, current != "A", let first = word.first else { return false }
+        guard !quoted, !joined, current != "A", let first = word.first else { return false }
         guard (0x41...0x5a).contains(first.value), let lower = UnicodeScalar(first.value + 32) else {
             return GrammarWords.ltrFunction.contains(current)
         }
@@ -110,7 +173,7 @@ struct GrammarEvidence {
     }
 
     private func rtlWordCounts(_ current: String) -> Bool {
-        guard quote == 0 else { return false }
+        guard !quoted else { return false }
         let values = word.map(\.value)
         let isVerb = (values.starts(with: [0x0646, 0x0645, 0x06cc, 0x200c]) && values.count > 4)
             || (values.starts(with: [0x0645, 0x06cc, 0x200c]) && values.count > 3)
@@ -126,12 +189,12 @@ struct GrammarEvidence {
         scalars.append(contentsOf: word)
         let current = String(scalars)
         if script == .leftToRight {
-            if ltrWordCounts(current) { ltr += 1 }
+            if ltrWordCounts(current) { count(.leftToRight) }
             afterLTR = true
         } else {
             let counts = rtlWordCounts(current)
-            if counts { rtl += 1 }
-            pendingLink = !counts && quote == 0 && GrammarWords.rtlLink.contains(current)
+            if counts { count(.rightToLeft) }
+            pendingLink = !counts && !quoted && GrammarWords.rtlLink.contains(current)
             afterLTR = false
         }
         word.removeAll(keepingCapacity: true)
