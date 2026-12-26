@@ -1,9 +1,10 @@
 import {
   analyzeText,
   needsBidiIntervention,
-  planInlineIsolation,
+  planNestedIsolation,
   type BidiInterventionMode,
   type DetectionOptions,
+  type NestedIsolation,
   type ResolvedDirection,
   type TextAnalysis
 } from '@bidilens/core';
@@ -75,10 +76,13 @@ export function renderInlineBidiHtml(
   } = {}
 ): string {
   const includeData = options.includeDataAttributes ?? true;
-  const isolations = planInlineIsolation(source, direction, {
+  return serialize(source, planNestedIsolation(source, direction, {
     intervention: options.intervention,
     technicalIdentifiers: options.technicalIdentifiers
-  });
+  }), includeData);
+}
+
+function serialize(source: string, isolations: readonly NestedIsolation[], includeData: boolean): string {
   let html = '';
   let cursor = 0;
   for (const isolation of isolations) {
@@ -87,7 +91,7 @@ export function renderInlineBidiHtml(
     const data = includeData
       ? ` data-bidilens-isolate="" data-bidilens-kind="${isolation.kind}"${isolation.kind === 'code' ? ' data-bidilens-code=""' : ''}`
       : '';
-    html += `<${tag} dir="${isolation.direction}"${data}>${escapeHtml(isolation.text)}</${tag}>`;
+    html += `<${tag} dir="${isolation.direction}"${data}>${serialize(isolation.text, isolation.children, includeData)}</${tag}>`;
     cursor = isolation.end;
   }
   return html + escapeHtml(source.slice(cursor));

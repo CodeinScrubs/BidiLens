@@ -57,10 +57,15 @@ and points right, although the RTL sentence continues to the left.
 Punctuation inside an ordinary phrase does not separate it. `1.API` at the start
 of a paragraph is read as a list number followed by `API`.
 
-Isolates are a flat list. In an LTR block, a range, a signed number or a time
-with AM or PM inside an RTL phrase (`مدت 10-20 دقیقه`) therefore splits the
-phrase into three neighbors. The number stays in order, but the two RTL words
-around it change places. A plain number does not split the phrase.
+`isolations` and `planInlineIsolation()` are a flat list. In an LTR block, a
+range, a signed number or a time with AM or PM inside an RTL phrase
+(`مدت 10-20 دقیقه`) splits the phrase into three neighbors, whose RTL words the
+block shows in the wrong order. Every adapter and native formatter puts the
+value inside the phrase instead. Your own renderer should do the same with
+`planNestedIsolation()`; this includes a Svelte template that reads `isolations`.
+A Latin word between RTL words (`سلام API دنیا`) still separates two phrases. A
+range in Arabic-Indic digits (`١٢-١٣`) reads from right to left, as UAX #9 orders
+those digits even inside an LTR isolate; Persian digits do not.
 
 The scanner identifies suspicious structure, not malicious intent. It does
 not implement whole-script confusable analysis or language-specific source

@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use bidilens_core::{
     AnalysisOptions, DetectionStrategy, Direction, Intervention, IsolationKind, OptionsError,
     SecurityReport, analyze, detect_direction, find_technical_token_ranges, format_for_display,
-    needs_bidi_intervention, plan_inline_isolation, scan_bidi_security,
+    needs_bidi_intervention, nested_isolations, plan_inline_isolation, scan_bidi_security,
 };
 use serde::Deserialize;
 
@@ -882,6 +882,43 @@ fn technical_scan_attaches_dense_source_offsets_after_merging() {
         elapsed < Duration::from_secs(2),
         "dense technical scan took {elapsed:?}; source offsets may have regressed to quadratic work"
     );
+}
+
+#[test]
+fn display_keeps_an_rtl_phrase_whole_around_a_value() {
+    // `[` opens an RTL isolate and `{` an LTR one.
+    for phrase in [
+        "[مدت {10-20} دقیقه]",
+        "[سلام {-5} دنیا]",
+        "[مرحبا {12:30 PM} يا عالم]",
+        "[سلام {5 + 7} دنیا]",
+        "[از {10-20} تا {30-40} دقیقه]",
+        "[مدت 10 دقیقه]",
+        "[سلام] and {10-20} [دنیا]",
+        "[سلام] {API} [دنیا]",
+        "😀 [مدت {10-20} دقیقه]",
+    ] {
+        let expected = format!("Meeting notes say {phrase} this morning.");
+        let source = expected.replace(['[', ']', '{', '}'], "");
+        let analysis = analyze(&source, &AnalysisOptions::default()).expect("valid defaults");
+        let display = expected
+            .replace('[', "\u{2067}")
+            .replace('{', "\u{2066}")
+            .replace([']', '}'], "\u{2069}");
+        assert_eq!(format_for_display(&analysis), display);
+        for isolation in nested_isolations(&analysis) {
+            let range = isolation.source_range;
+            assert_eq!(&source[range.bytes.clone()], isolation.text);
+            assert_eq!(
+                source[..range.bytes.start].chars().count(),
+                range.code_points.start
+            );
+            assert_eq!(
+                source[..range.bytes.end].encode_utf16().count(),
+                range.utf16.end
+            );
+        }
+    }
 }
 
 #[test]

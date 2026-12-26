@@ -314,6 +314,36 @@ class BidiCoreTest {
     }
 
     @Test
+    fun displayKeepsAnRtlPhraseWholeAroundAValue() {
+        // `[` opens an RTL isolate and `{` an LTR one.
+        val phrases = listOf(
+            "[مدت {10-20} دقیقه]",
+            "[سلام {-5} دنیا]",
+            "[مرحبا {12:30 PM} يا عالم]",
+            "[سلام {5 + 7} دنیا]",
+            "[از {10-20} تا {30-40} دقیقه]",
+            "[مدت 10 دقیقه]",
+            "[سلام] and {10-20} [دنیا]",
+            "[سلام] {API} [دنیا]",
+            "😀 [مدت {10-20} دقیقه]",
+        )
+        for (phrase in phrases) {
+            val expected = "Meeting notes say $phrase this morning."
+            val source = expected.filterNot { it in "[]{}" }
+            val analysis = analyzeBidi(source)
+            val display = formatBidiForDisplay(analysis)
+            assertEquals(expected.replace('[', '\u2067').replace('{', '\u2066').replace(Regex("[\\]}]"), "\u2069"), display)
+            for (isolation in nestedIsolations(analysis)) {
+                assertEquals(isolation.text, source.substring(isolation.start, isolation.end))
+                val range = isolation.sourceRange
+                assertEquals(isolation.start, range.utf16Start)
+                assertEquals(source.codePointCount(0, isolation.start), range.codePointStart)
+                assertEquals(source.codePointCount(0, isolation.end), range.codePointEnd)
+            }
+        }
+    }
+
+    @Test
     fun displayFormattingDoesNotMutateAnalysisSource() {
         val source = "React یک کتابخانه است."
         val analysis = analyzeBidi(source)

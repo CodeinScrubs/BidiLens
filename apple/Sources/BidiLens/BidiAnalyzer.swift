@@ -295,24 +295,90 @@ public enum BidiAnalyzer {
         }
         let source = analysis.text as NSString
         var output = ""
+        var open: [Int] = []
         var cursor = 0
-        for isolation in analysis.isolations.sorted(by: {
-            $0.utf16Range.lowerBound < $1.utf16Range.lowerBound
-        }) where isolation.utf16Range.lowerBound >= cursor {
-            output += source.substring(with: NSRange(
-                location: cursor,
-                length: isolation.utf16Range.lowerBound - cursor
-            ))
-            output.append(isolation.direction == .rightToLeft ? "\u{2067}" : "\u{2066}")
-            output += source.substring(with: NSRange(
-                location: isolation.utf16Range.lowerBound,
-                length: isolation.utf16Range.count
-            ))
-            output.append("\u{2069}")
-            cursor = isolation.utf16Range.upperBound
+        func append(through offset: Int) {
+            output += source.substring(with: NSRange(location: cursor, length: offset - cursor))
+            cursor = offset
         }
-        output += source.substring(from: cursor)
+        func close(through offset: Int) {
+            while let end = open.last, end <= offset {
+                append(through: end)
+                output.append("\u{2069}")
+                open.removeLast()
+            }
+            append(through: offset)
+        }
+        for isolation in nestedIsolations(analysis) where isolation.utf16Range.lowerBound >= cursor {
+            close(through: isolation.utf16Range.lowerBound)
+            output.append(isolation.direction == .rightToLeft ? "\u{2067}" : "\u{2066}")
+            open.append(isolation.utf16Range.upperBound)
+        }
+        close(through: source.length)
         return output
+    }
+
+    /// The isolates to draw, ordered by start; one can lie inside another.
+    ///
+    /// A value such as `10-20` splits an RTL phrase of an LTR block into neighbors
+    /// that the block lays out from left to right. Here the phrase stays whole,
+    /// and the value follows it in the list, inside its range.
+    public static func nestedIsolations(_ analysis: BidiAnalysis) -> [BidiIsolation] {
+        let source = analysis.text as NSString
+        let flat = analysis.isolations.sorted { $0.utf16Range.lowerBound < $1.utf16Range.lowerBound }
+        var result: [BidiIsolation] = []
+        var index = 0
+        while index < flat.count {
+            var phrase = flat[index]
+            index += 1
+            guard phrase.direction == .rightToLeft else {
+                result.append(phrase)
+                continue
+            }
+            while index + 1 < flat.count {
+                let value = flat[index]
+                let next = flat[index + 1]
+                guard value.kind == .number || value.kind == .version, next.direction == .rightToLeft,
+                      isNeutralGap(source, phrase.utf16Range.upperBound, value.utf16Range.lowerBound),
+                      isNeutralGap(source, value.utf16Range.upperBound, next.utf16Range.lowerBound) else { break }
+                let range = phrase.utf16Range.lowerBound..<next.utf16Range.upperBound
+                phrase = BidiIsolation(
+                    text: source.substring(with: NSRange(location: range.lowerBound, length: range.count)),
+                    direction: phrase.direction,
+                    utf16Range: range,
+                    codePointRange: phrase.codePointRange.lowerBound..<next.codePointRange.upperBound,
+                    kind: phrase.kind
+                )
+                index += 2
+            }
+            result.append(phrase)
+            guard phrase.text.contains(where: { $0.isNumber }) else { continue }
+            let children = planInlineIsolation(
+                phrase.text, blockDirection: .rightToLeft, technical: findTechnicalTokenRanges(phrase.text)
+            )
+            for child in children {
+                let full = NSRange(location: 0, length: (child.text as NSString).length)
+                if plainNumber?.firstMatch(in: child.text, range: full) != nil { continue }
+                let offset = phrase.utf16Range.lowerBound
+                let scalarOffset = phrase.codePointRange.lowerBound
+                result.append(BidiIsolation(
+                    text: child.text,
+                    direction: child.direction,
+                    utf16Range: (child.utf16Range.lowerBound + offset)..<(child.utf16Range.upperBound + offset),
+                    codePointRange: (child.codePointRange.lowerBound + scalarOffset)
+                        ..<(child.codePointRange.upperBound + scalarOffset),
+                    kind: child.kind
+                ))
+            }
+        }
+        return result
+    }
+
+    /// Punctuation and blanks, but no letter and no paragraph break.
+    private static func isNeutralGap(_ source: NSString, _ start: Int, _ end: Int) -> Bool {
+        source.substring(with: NSRange(location: start, length: end - start)).unicodeScalars.allSatisfy {
+            UnicodeClassifier.classifyNatural($0.value) == .neutral && !isParagraphBreak($0)
+        }
     }
 
     private static func trimTechnicalSuffix(_ value: NSString, trimUnmatchedClosers: Bool) -> Int {

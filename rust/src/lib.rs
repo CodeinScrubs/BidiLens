@@ -1111,11 +1111,8 @@ pub fn plan_inline_isolation(
     let runs = directional_runs(text);
     let pairs = paired_marks(text);
     let pairs = pairs.as_deref();
-    let mut technical = if options.excludes_technical_tokens() {
-        find_technical_token_ranges(text, &options.technical_identifiers)
-    } else {
-        Vec::new()
-    };
+    // The option decides which letters vote, not what stays in one piece.
+    let mut technical = find_technical_token_ranges(text, &options.technical_identifiers);
     if block_direction == Direction::Ltr {
         technical = without_enclosed_numbers(text, technical, &runs);
     }
@@ -1174,6 +1171,65 @@ pub fn plan_inline_isolation(
     .collect())
 }
 
+/// The isolates to draw, ordered by start; one can lie inside another.
+///
+/// A value such as `10-20` splits an RTL phrase of an LTR block into neighbors
+/// that the block lays out from left to right. Here the phrase stays whole, and
+/// the value follows it in the list, inside its range.
+#[must_use]
+pub fn nested_isolations(analysis: &Analysis) -> Vec<InlineIsolation> {
+    let text = analysis.text.as_str();
+    let is_neutral_gap = |start: usize, end: usize| {
+        text[start..end].chars().all(|character| {
+            classify_natural(character) == Direction::Neutral && !is_paragraph_break(character)
+        })
+    };
+    let mut result = Vec::with_capacity(analysis.isolations.len());
+    let mut flat = analysis.isolations.as_slice();
+    while let [first, rest @ ..] = flat {
+        flat = rest;
+        let mut phrase = first.clone();
+        if phrase.direction != Direction::Rtl {
+            result.push(phrase);
+            continue;
+        }
+        while let [value, next, rest @ ..] = flat {
+            if !matches!(value.kind, IsolationKind::Number | IsolationKind::Version)
+                || next.direction != Direction::Rtl
+                || !is_neutral_gap(phrase.source_range.bytes.end, value.source_range.bytes.start)
+                || !is_neutral_gap(value.source_range.bytes.end, next.source_range.bytes.start)
+            {
+                break;
+            }
+            phrase.source_range.bytes.end = next.source_range.bytes.end;
+            phrase.source_range.utf16.end = next.source_range.utf16.end;
+            phrase.source_range.code_points.end = next.source_range.code_points.end;
+            flat = rest;
+        }
+        phrase.text = text[phrase.source_range.bytes.clone()].to_owned();
+        let children =
+            plan_inline_isolation(&phrase.text, Direction::Rtl, &AnalysisOptions::default())
+                .unwrap_or_default();
+        let base = phrase.source_range.clone();
+        result.push(phrase);
+        for mut child in children {
+            if is_plain_number(&child.text) {
+                continue;
+            }
+            let range = &mut child.source_range;
+            for (part, offset) in [
+                (&mut range.bytes, base.bytes.start),
+                (&mut range.utf16, base.utf16.start),
+                (&mut range.code_points, base.code_points.start),
+            ] {
+                *part = part.start + offset..part.end + offset;
+            }
+            result.push(child);
+        }
+    }
+    result
+}
+
 /// Adds isolation controls only to a transient display value.
 #[must_use]
 pub fn format_for_display(analysis: &Analysis) -> String {
@@ -1181,22 +1237,28 @@ pub fn format_for_display(analysis: &Analysis) -> String {
         return analysis.text.clone();
     }
     let mut output = String::with_capacity(analysis.text.len() + analysis.isolations.len() * 6);
+    let mut open: Vec<usize> = Vec::new();
     let mut cursor = 0;
-    for isolation in &analysis.isolations {
-        let range = &isolation.source_range.bytes;
-        if range.start < cursor {
-            continue;
+    let mut close_through = |offset: usize, open: &mut Vec<usize>, output: &mut String| {
+        while let Some(end) = open.last().copied().filter(|end| *end <= offset) {
+            open.pop();
+            output.push_str(&analysis.text[cursor..end]);
+            output.push('\u{2069}');
+            cursor = end;
         }
-        output.push_str(&analysis.text[cursor..range.start]);
+        output.push_str(&analysis.text[cursor..offset]);
+        cursor = offset;
+    };
+    for isolation in nested_isolations(analysis) {
+        let range = isolation.source_range.bytes;
+        close_through(range.start, &mut open, &mut output);
         output.push(match isolation.direction {
             Direction::Ltr => '\u{2066}',
             Direction::Rtl => '\u{2067}',
             Direction::Neutral => '\u{2068}',
         });
-        output.push_str(&analysis.text[range.clone()]);
-        output.push('\u{2069}');
-        cursor = range.end;
+        open.push(range.end);
     }
-    output.push_str(&analysis.text[cursor..]);
+    close_through(analysis.text.len(), &mut open, &mut output);
     output
 }

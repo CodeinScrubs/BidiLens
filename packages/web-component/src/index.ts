@@ -1,4 +1,4 @@
-import { analyzeText, needsBidiIntervention, planInlineIsolation } from '@bidilens/core';
+import { analyzeText, needsBidiIntervention, planNestedIsolation, type NestedIsolation } from '@bidilens/core';
 
 // Keep importing the package safe in SSR/Node environments. Browser custom
 // element registration still uses the real HTMLElement constructor below.
@@ -88,6 +88,24 @@ export class BidiMessageElement extends HTMLElementBase {
     }
   }
 
+  #renderIsolations(source: string, isolations: readonly NestedIsolation[]): DocumentFragment {
+    const fragment = this.ownerDocument.createDocumentFragment();
+    let cursor = 0;
+    for (const isolation of isolations) {
+      fragment.append(this.ownerDocument.createTextNode(source.slice(cursor, isolation.start)));
+      const element = this.ownerDocument.createElement(isolation.kind === 'code' ? 'code' : 'bdi');
+      element.dir = isolation.direction;
+      element.dataset.bidilensIsolate = '';
+      element.dataset.bidilensKind = isolation.kind;
+      if (isolation.kind === 'code') element.dataset.bidilensCode = '';
+      element.append(this.#renderIsolations(isolation.text, isolation.children));
+      fragment.append(element);
+      cursor = isolation.end;
+    }
+    fragment.append(this.ownerDocument.createTextNode(source.slice(cursor)));
+    return fragment;
+  }
+
   render(): void {
     if (!this.hasAttribute('text') && !this.#contentOwned) this.#captureAuthorContent();
     const source = this.text;
@@ -107,24 +125,7 @@ export class BidiMessageElement extends HTMLElementBase {
     }
     const analysis = analyzeText(source, { fallback: parentDirection });
     const direction = analysis.direction === 'neutral' ? parentDirection : analysis.direction;
-    const isolations = planInlineIsolation(source, direction, {
-      intervention
-    });
-    const fragment = this.ownerDocument.createDocumentFragment();
-    let cursor = 0;
-    for (const isolation of isolations) {
-      fragment.append(this.ownerDocument.createTextNode(source.slice(cursor, isolation.start)));
-      const tag = isolation.kind === 'code' ? 'code' : 'bdi';
-      const element = this.ownerDocument.createElement(tag);
-      element.dir = isolation.direction;
-      element.dataset.bidilensIsolate = '';
-      element.dataset.bidilensKind = isolation.kind;
-      if (isolation.kind === 'code') element.dataset.bidilensCode = '';
-      element.textContent = isolation.text;
-      fragment.append(element);
-      cursor = isolation.end;
-    }
-    fragment.append(this.ownerDocument.createTextNode(source.slice(cursor)));
+    const fragment = this.#renderIsolations(source, planNestedIsolation(source, direction, { intervention }));
     this.#claimPresentation();
     this.dir = direction;
     this.dataset.bidilensBlock = '';

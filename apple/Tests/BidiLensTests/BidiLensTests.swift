@@ -159,6 +159,36 @@ final class BidiLensTests: XCTestCase {
         XCTAssertEqual(presentation.alignment, .physicalLeft)
     }
 
+    func testDisplayKeepsAnRTLPhraseWholeAroundAValue() {
+        // `[` opens an RTL isolate and `{` an LTR one.
+        let phrases = [
+            "[مدت {10-20} دقیقه]",
+            "[سلام {-5} دنیا]",
+            "[مرحبا {12:30 PM} يا عالم]",
+            "[سلام {5 + 7} دنیا]",
+            "[از {10-20} تا {30-40} دقیقه]",
+            "[مدت 10 دقیقه]",
+            "[سلام] and {10-20} [دنیا]",
+            "[سلام] {API} [دنیا]",
+            "😀 [مدت {10-20} دقیقه]",
+        ]
+        let controls: [Character: String] = ["[": "\u{2067}", "{": "\u{2066}", "]": "\u{2069}", "}": "\u{2069}"]
+        for phrase in phrases {
+            let expected = "Meeting notes say \(phrase) this morning."
+            let source = String(expected.filter { controls[$0] == nil })
+            let analysis = BidiAnalyzer.analyze(source)
+            XCTAssertEqual(
+                BidiAnalyzer.formatForDisplay(analysis),
+                expected.map { controls[$0] ?? String($0) }.joined()
+            )
+            for isolation in BidiAnalyzer.nestedIsolations(analysis) {
+                let range = NSRange(location: isolation.utf16Range.lowerBound, length: isolation.utf16Range.count)
+                XCTAssertEqual((source as NSString).substring(with: range), isolation.text)
+                XCTAssertEqual(isolation.codePointRange.count, isolation.text.unicodeScalars.count)
+            }
+        }
+    }
+
     func testPureLTRIsStrictNoOp() {
         let source = "Plain English text."
         let analysis = BidiAnalyzer.analyze(source)

@@ -341,18 +341,94 @@ public static partial class BidiAnalyzer
     {
         if (!analysis.InterventionRequired || analysis.Isolations.Count == 0) return analysis.Text;
         var output = new StringBuilder(analysis.Text.Length + analysis.Isolations.Count * 2);
+        var open = new Stack<int>();
         var cursor = 0;
-        foreach (var isolation in analysis.Isolations.OrderBy(value => value.Utf16Start))
+        void CloseThrough(int offset)
+        {
+            while (open.Count > 0 && open.Peek() <= offset)
+            {
+                output.Append(analysis.Text, cursor, open.Peek() - cursor).Append('\u2069');
+                cursor = open.Pop();
+            }
+            output.Append(analysis.Text, cursor, offset - cursor);
+            cursor = offset;
+        }
+
+        foreach (var isolation in NestedIsolations(analysis))
         {
             if (isolation.Utf16Start < cursor) continue;
-            output.Append(analysis.Text, cursor, isolation.Utf16Start - cursor);
+            CloseThrough(isolation.Utf16Start);
             output.Append(isolation.Direction == BidiDirection.RightToLeft ? '\u2067' : '\u2066');
-            output.Append(analysis.Text, isolation.Utf16Start, isolation.Utf16End - isolation.Utf16Start);
-            output.Append('\u2069');
-            cursor = isolation.Utf16End;
+            open.Push(isolation.Utf16End);
         }
-        output.Append(analysis.Text, cursor, analysis.Text.Length - cursor);
+        CloseThrough(analysis.Text.Length);
         return output.ToString();
+    }
+
+    /// <summary>
+    /// The isolates to draw, ordered by start; one can lie inside another. A value
+    /// such as "10-20" splits an RTL phrase of an LTR block into neighbors that the
+    /// block lays out from left to right. Here the phrase stays whole, and the
+    /// value follows it in the list, inside its range.
+    /// </summary>
+    public static IReadOnlyList<BidiIsolation> NestedIsolations(BidiAnalysis analysis)
+    {
+        ArgumentNullException.ThrowIfNull(analysis);
+        var text = analysis.Text;
+        var flat = analysis.Isolations.OrderBy(value => value.Utf16Start).ToList();
+        var result = new List<BidiIsolation>(flat.Count);
+        for (var index = 0; index < flat.Count; index++)
+        {
+            var phrase = flat[index];
+            if (phrase.Direction != BidiDirection.RightToLeft)
+            {
+                result.Add(phrase);
+                continue;
+            }
+            while (index + 2 < flat.Count)
+            {
+                var value = flat[index + 1];
+                var next = flat[index + 2];
+                if (value.Kind is not (BidiIsolationKind.Number or BidiIsolationKind.Version)
+                    || next.Direction != BidiDirection.RightToLeft
+                    || !IsNeutralGap(text, phrase.Utf16End, value.Utf16Start)
+                    || !IsNeutralGap(text, value.Utf16End, next.Utf16Start)) break;
+                phrase = phrase with
+                {
+                    Text = text[phrase.Utf16Start..next.Utf16End],
+                    Utf16End = next.Utf16End,
+                    CodePointEnd = next.CodePointEnd,
+                };
+                index += 2;
+            }
+            result.Add(phrase);
+            if (!phrase.Text.Any(char.IsDigit)) continue;
+            foreach (var child in PlanInlineIsolation(
+                phrase.Text, BidiDirection.RightToLeft, new BidiOptions(), FindTechnicalTokenRanges(phrase.Text)))
+            {
+                if (PlainNumber.IsMatch(child.Text)) continue;
+                result.Add(child with
+                {
+                    Utf16Start = child.Utf16Start + phrase.Utf16Start,
+                    Utf16End = child.Utf16End + phrase.Utf16Start,
+                    CodePointStart = child.CodePointStart + phrase.CodePointStart,
+                    CodePointEnd = child.CodePointEnd + phrase.CodePointStart,
+                });
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Punctuation and blanks, but no letter and no paragraph break.</summary>
+    private static bool IsNeutralGap(string text, int start, int end)
+    {
+        for (var index = start; index < end;)
+        {
+            var rune = UnicodeClassifier.RuneAt(text, index);
+            if (UnicodeClassifier.ClassifyNatural(rune.Value) != BidiDirection.Neutral || IsParagraphBreak(text[index])) return false;
+            index += rune.Utf16SequenceLength;
+        }
+        return true;
     }
 
     private static (StrongCharacterCounts Counts, BidiDirection First) Count(

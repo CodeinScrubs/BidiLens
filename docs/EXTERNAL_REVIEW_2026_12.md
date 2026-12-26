@@ -23,14 +23,14 @@ tests added for the findings are listed at the end.
 | S05, S06 acronyms | Fixed. Names with numbers are read as one label, and capitals are counted once instead of reading the paragraph again. |
 | S07, S08 repeated work | Fixed. Completed paragraphs are copied when they are read. |
 | L01–L06 order of terms | Fixed in all five, and measured as painted text in three browser engines. A list number at the start of a paragraph stays apart. |
-| L07 value inside an RTL phrase | **Open.** It needs nested isolates in every renderer and port. The proposed single phrase would display `10-20` as `20-10` next to Arabic letters. Described in [limitations](LIMITATIONS.md). |
+| L07 value inside an RTL phrase | Fixed in a second change with nested isolates, in every adapter and port, and measured as painted text. The flat list is unchanged. A single phrase without nesting would display `10-20` as `20-10` next to Arabic letters. |
 | T01 terminal color | Fixed for color and hyperlink sequences. |
 | M01, M02, M03 lists, breaks, images | Fixed in Markdown-It, remark, rehype and, where it applies, the DOM. An image's alternative text decides only when there is no other text. |
 | M04, M05 kept tokens | Fixed. Attributes of an earlier render are taken back first. |
 | M06 stable prefix | Fixed. |
 | M07, M08 security changes, returned documents | Fixed. |
 | M09 authored RTL block | Fixed. Its Latin text is now isolated. |
-| M10 `excludeTechnicalTokens` | Fixed in the core and Kotlin. The option decides which letters vote; it does not switch isolation off. |
+| M10 `excludeTechnicalTokens` | Fixed in all five. The option decides which letters vote; it does not switch isolation off. |
 | R01–R04 React | Fixed. |
 | V01, V02 Vue | Fixed. |
 | D01, D02 DOM and custom element | Fixed. Children that an HTML parser adds after the element is connected are still not captured. |

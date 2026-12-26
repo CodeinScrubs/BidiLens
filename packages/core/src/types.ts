@@ -98,6 +98,12 @@ export interface InlineIsolation {
   kind: InlineIsolationKind;
 }
 
+/** An isolate with the isolates inside it. */
+export interface NestedIsolation extends InlineIsolation {
+  /** Isolates of values such as `10-20`. Their offsets count from this isolate's own text. */
+  children: NestedIsolation[];
+}
+
 export type StreamStrategy = 'content-majority' | 'semantic-dominant' | 'first-strong' | 'majority' | 'sticky-majority';
 
 export interface BidiStreamOptions {
