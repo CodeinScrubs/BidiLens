@@ -67,7 +67,7 @@ const EDITABLE = 'textarea, input, select, [contenteditable]:not([contenteditabl
  * The search box, and the question boxes of AI Mode. Google names only the
  * first one, but both take long questions. Its feedback form takes 1,500 letters.
  */
-const FIELD = '[name="q"]:is(input, textarea), textarea[maxlength]';
+const FIELD = 'textarea[name="q"], input[name="q"]:not([type="hidden"]), textarea[maxlength]';
 const QUESTION_LENGTH = 10_000;
 
 function isQueryField(element: Element): boolean {

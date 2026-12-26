@@ -243,15 +243,15 @@ test.describe('text on a Google result page', () => {
     <textarea name="q" maxlength="30000">سلام دنیا</textarea>
     <textarea id="ask" maxlength="30000" placeholder="Ask anything">سلام دنیا</textarea>
     <textarea id="feedback" role="textbox" maxlength="1500">سلام دنیا</textarea>
-    <form><input id="date" type="text" value="سلام"><input id="plain" value="سلام"></form><div id="editor" contenteditable>سلام دنیا</div>`;
+    <form><input id="hidden" type="hidden" name="q" value="سلام"><input id="date" type="text" value="سلام"><input id="plain" value="سلام"></form><div id="editor" contenteditable>سلام دنیا</div>`;
 
   test('only the search box and the AI question box are changed', async ({ page }) => {
     await open(page, FIELDS);
-    const others = (): Promise<string[]> => page.locator('#feedback, #date, #plain, #editor')
+    const others = (): Promise<string[]> => page.locator('#feedback, #hidden, #date, #plain, #editor')
       .evaluateAll((elements) => elements.map((element) => element.outerHTML));
     const before = await others();
     await start(page);
-    expect(await direction(page, '[name="q"]')).toBe('rtl');
+    expect(await direction(page, 'textarea[name="q"]')).toBe('rtl');
     expect(await direction(page, '#ask')).toBe('rtl');
     await page.locator('#feedback').pressSequentially('سلام');
     expect(await others()).toEqual(before);
