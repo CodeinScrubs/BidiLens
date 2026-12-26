@@ -5,6 +5,10 @@
 [data-bidilens-dir="rtl"][data-bidilens-align] { text-align: right !important; }
 [data-bidilens-dir="ltr"][data-bidilens-align] { text-align: left !important; }
 
+/* Thread titles and other one-line buttons stay where the page puts them. */
+[data-bidilens-side="left"] { text-align: left !important; }
+[data-bidilens-side="right"] { text-align: right !important; }
+
 /* No specificity, so any alignment of the page itself wins. */
 :where([data-bidilens-align] [data-bidilens-dir]:not([data-bidilens-align])) { text-align: start; }
 

@@ -1,6 +1,6 @@
 {
   "name": "@bidilens/extension",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Browser extension that lays out Persian, Arabic, Hebrew and Urdu text on Google Search from right to left.",
   "license": "MIT",

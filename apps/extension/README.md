@@ -55,7 +55,8 @@ text, and one for the search box. A change applies to open Google tabs at once.
 
 - Titles of one line stay on the left, next to the site name. Google already
   puts their words in the right order.
-- Menus, buttons, source labels and addresses keep their place.
+- Menus, buttons, source labels and addresses keep their place. A Persian title
+  in the AI Mode sidebar stays on the left, with its words in the right order.
 - A number before a Latin unit in the middle of a Persian sentence, such as
   `با دوز 50 mg/kg`, can still look out of order when Google puts it in the
   same piece of text. Fixing that would mean changing Google's text nodes.
@@ -68,10 +69,13 @@ also loads the built extension and uses its switches. The Firefox build was
 loaded once in Firefox 162, on 2026-12-25, with the same page and result. The
 extension was also run on two saved Google result pages with AI Overviews.
 
-On the live site, the search box and its suggestions were checked in Chrome on
-2026-12-25. Result pages and AI Mode answers were not, because Google does not
-show them to an automated browser. AI Mode has the same `/search` address, so
-the extension runs there. Google can change its pages at any time. Please
+On the live site, a result page with an AI Overview and two AI Mode answers, one
+with a table and code, were checked in Chrome on 2026-12-26. No visible line had
+the wrong direction while the second answer was being written. Google itself now
+lays out a fully Persian AI Mode answer from right to left; the extension then
+only turns the English source titles back. The automated tests cannot use the
+live site, because Google does not show it to an automated browser.
+Google can change its pages at any time. Please
 [report](https://github.com/CodeinScrubs/BidiLens/issues) text that looks wrong.
 
 ## Files
