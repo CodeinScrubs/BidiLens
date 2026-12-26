@@ -15,6 +15,19 @@ describe('BidiMessageElement', () => {
     expect(customElements.get('bidi-message')).toBe(BidiMessageElement);
   });
 
+  it('keeps children that are added before the element is connected', () => {
+    const element = document.createElement('bidi-message');
+    element.setAttribute('text', 'سلام دنیا');
+    const child = document.createElement('button');
+    child.textContent = 'fallback';
+    element.append(child);
+    document.body.append(element);
+    expect(element.textContent).toBe('سلام دنیا');
+    element.removeAttribute('text');
+    expect(element.firstChild).toBe(child);
+    element.remove();
+  });
+
   it('preserves authored child nodes when computed LTR overrides an RTL attribute', () => {
     const parent = document.createElement('div');
     parent.dir = 'rtl';

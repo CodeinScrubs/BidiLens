@@ -24,12 +24,13 @@ export class BidiMessageElement extends HTMLElementBase {
   }
 
   connectedCallback(): void {
-    if (this.#initialContent === null) this.#captureAuthorContent();
+    if (!this.#contentOwned) this.#captureAuthorContent();
     this.render();
   }
 
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
-    if (name === 'text' && oldValue === null && newValue !== null && !this.#contentOwned) {
+    // While detached, children can still be added. They are read on connection.
+    if (name === 'text' && oldValue === null && newValue !== null && !this.#contentOwned && this.isConnected) {
       this.#captureAuthorContent();
     }
     if (this.isConnected) this.render();

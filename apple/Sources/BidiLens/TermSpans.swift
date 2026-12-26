@@ -24,6 +24,11 @@ enum TermSpans {
     /// Signs that may open a term before any word, and only before a number.
     private static let wordPrefix = scalars("#@$\u{20AC}\u{A3}.\u{B0}\u{2191}\u{2193}")
     private static let numberPrefix = scalars("\u{B1}~\u{2248}<>\u{2264}\u{2265}+\u{2212}-")
+    /// Signs that also open a number after a space, as in `< 5 MB`.
+    private static let spacedPrefix = scalars("\u{B1}~\u{2248}<>\u{2264}\u{2265}")
+    private static let comparisons = scalars("=<>\u{2264}\u{2265}\u{2248}")
+    /// How far to look around a spaced sign.
+    private static let context = 24
     private static let suffix = scalars(
         "+\u{2212}\u{B0}\u{2032}\u{2033}%\u{66A}\u{2030}#\u{AE}\u{2122}$\u{20AC}\u{A3}\u{2191}\u{2193}"
     )
@@ -58,8 +63,40 @@ enum TermSpans {
         return partner
     }
 
-    /// Start of the unspaced term that `start` belongs to.
+    /// Start of the term that `start` belongs to, with a spaced sign such as `< 5`.
     static func termStart(_ items: [Item], _ start: Int, limit: Int) -> Int {
+        let first = unspacedStart(items, start, limit: limit)
+        var sign = first - 1
+        while sign > limit, first - sign < 3, isSpace(items[sign].scalar) { sign -= 1 }
+        guard sign != first - 1, sign >= limit, spacedPrefix.contains(items[sign].scalar),
+              startsNumber(items, first) else { return first }
+        if sign > 0 {
+            let before = items[sign - 1].scalar
+            let opens = before == "(" || before == "[" || before == "{" || before == ":"
+            if !isSpace(before), !isParagraphBreak(before), !opens { return first }
+        }
+        // A Markdown quotation: `> 5 people`.
+        return items[sign].scalar == ">" && opensParagraph(items, sign) ? first : sign
+    }
+
+    /// Takes in a bracket whose partner the term already holds, as in
+    /// `(021) 1234567`, and an empty argument list, as in `API()`.
+    static func includeBrackets(
+        _ items: [Item], _ term: Range<Int>, pairs: [Int], from: Int, limit: Int
+    ) -> Range<Int> {
+        var start = term.lowerBound
+        var end = term.upperBound
+        if start > from, (start..<end).contains(pairs[start - 1]) { start -= 1 }
+        if end < limit, (start..<end).contains(pairs[end]) { end += 1 }
+        while end < limit, items[end].scalar == "(" || items[end].scalar == "[" {
+            let close = pairs[end]
+            if close < end || close >= limit || (end..<close).contains(where: { isLetter(items, $0) }) { break }
+            end = close + 1
+        }
+        return start..<end
+    }
+
+    private static func unspacedStart(_ items: [Item], _ start: Int, limit: Int) -> Int {
         var first = start
         while first > limit, isTight(items, first - 1) { first -= 1 }
         // The previous isolate touches this one; joining them settles the gap.
@@ -94,13 +131,91 @@ enum TermSpans {
         if last - first == 1, singleOperators.contains(items[first].scalar) { return true }
         if last - first == 2 {
             switch (items[first].scalar, items[last - 1].scalar) {
-            case ("=", "="), ("<", "="), (">", "="), ("!", "="), ("-", ">"), ("<", "-"), ("=", ">"): return true
+            case ("=", "="), ("<", "="), (">", "="), ("!", "="), ("-", ">"), ("<", "-"), ("=", ">"),
+                 ("&", "&"), ("|", "|"): return true
             default: break
             }
         }
+        if last - first == 1, first > start, last < end {
+            let mark = items[first].scalar
+            if mark == "-" || mark == "\u{2013}" || mark == ":" { return joinsOperands(items, start, end, mark) }
+        }
+        // `example.com/path?x=1`
+        if end - start == 1, items[start].scalar == "?" { return true }
         if first != start || last != end || start == end { return false }
         if end - start == 1, endsListMarker(items, start) { return false }
         return (start..<end).allSatisfy { isTight(items, $0) }
+    }
+
+    /// `3 - 4 = -1`, `16 - 32`, `5 : 1` and `x - 1`. A spaced hyphen or colon is
+    /// also prose punctuation, so both sides must be numbers or one-letter names.
+    private static func joinsOperands(_ items: [Item], _ start: Int, _ end: Int, _ mark: UnicodeScalar) -> Bool {
+        let isRatio = mark == ":"
+        guard isRatio ? isPlainDigit(items, end) : startsNumber(items, end) || isName(items, end) else { return false }
+        if !isRatio, closesCall(items, start) { return true }
+        var first = start
+        while isDigit(items, first - 1) { first -= 1 }
+        if first == start {
+            if isRatio || !isName(items, start - 1) || isLetter(items, start - 2) || isDigit(items, start - 2) { return false }
+            first -= 1
+        }
+        // `1 - 5 people` can be item 1 of a list; `3 - 4 = -1` cannot.
+        return start - first > 3 || !opensParagraph(items, first) || isCompared(items, end)
+    }
+
+    /// A name of one letter, as in `x - 1`.
+    private static func isName(_ items: [Item], _ index: Int) -> Bool {
+        guard items.indices.contains(index) else { return false }
+        let value = items[index].scalar.value
+        return ((0x41...0x5a).contains(value) || (0x61...0x7a).contains(value))
+            && !isLetter(items, index + 1) && !isDigit(items, index + 1)
+    }
+
+    /// The bracket before `end` closes an argument list, as in `f(x)`.
+    private static func closesCall(_ items: [Item], _ end: Int) -> Bool {
+        guard end > 1, items[end - 1].scalar == ")" else { return false }
+        var open = end - 2
+        while open > 0, end - open < context, items[open].scalar != "(", items[open].scalar != ")",
+              !isSpace(items[open].scalar), !isParagraphBreak(items[open].scalar) { open -= 1 }
+        return open > 0 && items[open].scalar == "(" && (isLetter(items, open - 1) || isDigit(items, open - 1))
+    }
+
+    /// An equals sign or comparison follows the operand at `index`.
+    private static func isCompared(_ items: [Item], _ index: Int) -> Bool {
+        let limit = min(items.count, index + context)
+        var next = index
+        while next < limit, !isSpace(items[next].scalar), !isParagraphBreak(items[next].scalar) {
+            if comparisons.contains(items[next].scalar) { return true }
+            next += 1
+        }
+        while next < limit, isSpace(items[next].scalar) { next += 1 }
+        return next < limit && comparisons.contains(items[next].scalar)
+    }
+
+    /// Reports whether only blanks precede `index` in its paragraph.
+    private static func opensParagraph(_ items: [Item], _ index: Int) -> Bool {
+        var first = index
+        while first > 0, isSpace(items[first - 1].scalar) { first -= 1 }
+        return first == 0 || isParagraphBreak(items[first - 1].scalar)
+    }
+
+    /// `5`, `-5`, `$5` or `-$5`.
+    private static func startsNumber(_ items: [Item], _ index: Int) -> Bool {
+        var first = index
+        if first < items.count, ["+", "-", "\u{2212}"].contains(items[first].scalar) { first += 1 }
+        if first < items.count, ["$", "\u{20AC}", "\u{A3}"].contains(items[first].scalar) { first += 1 }
+        return isPlainDigit(items, first)
+    }
+
+    private static func isPlainDigit(_ items: [Item], _ index: Int) -> Bool {
+        guard items.indices.contains(index) else { return false }
+        let value = items[index].scalar.value
+        return (0x30...0x39).contains(value) || isRtlDigit(value)
+    }
+
+    /// Also a no-break space, unlike `isBlank`.
+    private static func isSpace(_ scalar: UnicodeScalar) -> Bool {
+        isBlank(scalar) || scalar == "\u{A0}" || scalar == "\u{202F}"
     }
 
     private static func isBlank(_ scalar: UnicodeScalar) -> Bool { scalar == " " || scalar == "\t" }

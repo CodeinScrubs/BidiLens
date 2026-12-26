@@ -12,7 +12,7 @@ export default defineConfig({
     }
   },
   test: {
-    include: ['packages/**/*.test.ts', 'packages/**/*.test.tsx', 'action/**/*.test.ts'],
+    include: ['packages/**/*.test.ts', 'apps/extension/**/*.test.ts', 'packages/**/*.test.tsx', 'action/**/*.test.ts'],
     coverage: {
       reporter: ['text', 'html'],
       include: ['packages/*/src/**/*.{ts,tsx}', 'action/src/**/*.{ts,tsx}'],

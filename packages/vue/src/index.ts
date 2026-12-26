@@ -34,7 +34,8 @@ export function useBidiStream(source: TextSource, options: BidiStreamOptions = {
   watch(
     () => readSource(source),
     (text) => {
-      if (text.startsWith(previous)) snapshot.value = stream.push(text.slice(previous.length));
+      // Text that changes after finish() starts a new answer.
+      if (text.startsWith(previous) && !snapshot.value.finished) snapshot.value = stream.push(text.slice(previous.length));
       else {
         snapshot.value = stream.reset(text);
       }
@@ -95,7 +96,8 @@ export const BidiMessage = defineComponent({
         intervention: props.intervention,
         inheritedDirection: props.inheritedDirection
       });
-      if (!intervene) return h(props.as, props.className ? { class: props.className } : {}, props.text);
+      const alignment = props.textAlign === undefined ? {} : { style: { textAlign: props.textAlign } };
+      if (!intervene) return h(props.as, { ...(props.className ? { class: props.className } : {}), ...alignment }, props.text);
       const children = [] as ReturnType<typeof h>[];
       let cursor = 0;
       for (const isolation of planInlineIsolation(props.text, direction, {
@@ -117,7 +119,7 @@ export const BidiMessage = defineComponent({
         dir: direction,
         class: props.className ?? 'bidilens-block',
         'data-bidilens-block': '',
-        ...(props.textAlign === undefined ? {} : { style: { textAlign: props.textAlign } })
+        ...alignment
       }, children);
     };
   }

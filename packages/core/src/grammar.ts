@@ -31,7 +31,11 @@ const CLAUSE = words(RTL_CLAUSE_WORDS);
 const LINK = words(RTL_LINK_WORDS);
 const SUFFIX = words(RTL_SUFFIXES);
 const LTR = words(LTR_FUNCTION_WORDS);
-const CLOSING_QUOTE: Readonly<Record<string, string>> = { '"': '"', '`': '`', '\u201c': '\u201d', '\u00ab': '\u00bb' };
+const CLOSING_QUOTE: Readonly<Record<string, string>> = { '"': '"', "'": "'", '`': '`', '\u201c': '\u201d', '\u2018': '\u2019', '\u00ab': '\u00bb' };
+/** Also written inside words: `don't`, `\u05d0\u05e8\u05d4"\u05d1`. After a letter or digit they do not open a quote. */
+const INNER_QUOTE = /["']/u;
+/** These also close as an apostrophe, so what they hold is dropped only once they do close. */
+const SINGLE_QUOTE = /['\u2019]/u;
 /** Longer than every listed word, so a word at the limit never matches. */
 const MAXIMUM_WORD_LENGTH = 16;
 const ZWNJ = '\u200c';
@@ -44,6 +48,12 @@ function isWordDecoration(codePoint: number): boolean {
   return codePoint === 0x0640 || codePoint === 0x0670 || codePoint === 0x200d
     || (codePoint >= 0x064b && codePoint <= 0x065f)
     || (codePoint >= 0x0591 && codePoint <= 0x05bd);
+}
+
+/** Reports whether a letter with its marks, or a digit, ends here. */
+function endsWord(character: string): boolean {
+  return character !== '' && (classifyCharacter(character) !== 'neutral' || isWordDecoration(character.codePointAt(0)!)
+    || /[0-9\u0660-\u0669\u06F0-\u06F9]/u.test(character));
 }
 
 function normalizedLetter(character: string): string {
@@ -68,11 +78,36 @@ export class GrammarEvidence {
   /** An RTL connecting word is waiting for a following LTR word. */
   #pendingLink = false;
   #quote = '';
+  /** Evidence inside an open single quote, which may be a stray apostrophe. */
+  #heldRtl = 0;
+  #heldLtr = 0;
+  /** A single quote has closed, unless a letter follows it as in `don\u2019t`. */
+  #closing = false;
   #previous = '';
   /** The current LTR word continues a URL, path, or identifier. */
   #joined = false;
 
-  push(character: string): void {
+  /** A copy that a stream returns to when a token turns out to be technical. */
+  clone(): GrammarEvidence {
+    const copy = new GrammarEvidence();
+    copy.#rtl = this.#rtl;
+    copy.#ltr = this.#ltr;
+    copy.#word = this.#word;
+    copy.#script = this.#script;
+    copy.#afterLtr = this.#afterLtr;
+    copy.#attached = this.#attached;
+    copy.#pendingLink = this.#pendingLink;
+    copy.#quote = this.#quote;
+    copy.#heldRtl = this.#heldRtl;
+    copy.#heldLtr = this.#heldLtr;
+    copy.#closing = this.#closing;
+    copy.#previous = this.#previous;
+    copy.#joined = this.#joined;
+    return copy;
+  }
+
+  /** An opaque character belongs to a URL, formula, or other technical token. */
+  push(character: string, opaque = false): void {
     const previous = this.#previous;
     this.#previous = character;
     const codePoint = character.codePointAt(0)!;
@@ -81,11 +116,17 @@ export class GrammarEvidence {
       if (this.#script === 'rtl') this.#append(character);
       return;
     }
-    const script = classifyCharacter(character);
+    let script = classifyCharacter(character);
+    if (this.#closing) {
+      this.#closing = false;
+      if (script === 'neutral') this.#closeQuote();
+    }
     if (script === 'neutral') {
-      this.#boundary(character);
+      this.#boundary(character, previous);
       return;
     }
+    // Its letters stand for one foreign word, whatever script they are in.
+    if (opaque) script = 'ltr';
     if (script !== this.#script) {
       const attached = script === 'rtl' && this.#script === 'ltr';
       this.#endWord();
@@ -93,10 +134,11 @@ export class GrammarEvidence {
       this.#attached = attached;
       this.#joined = JOINS_BEFORE.test(previous);
       if (script === 'ltr' && this.#pendingLink) {
-        this.#rtl += 1;
+        this.#count('rtl');
         this.#pendingLink = false;
       }
     }
+    if (opaque) this.#joined = true;
     this.#append(normalizedLetter(character));
   }
 
@@ -110,23 +152,50 @@ export class GrammarEvidence {
 
   /** Whether the text so far, taken as complete, has RTL sentence grammar. */
   get rtl(): boolean {
-    return this.#rtl + (this.#rtlWordCounts() ? 1 : 0) > this.#ltr + (this.#ltrWordCounts() ? 1 : 0);
+    // An unclosed single quote was an apostrophe, so what it held is prose.
+    const held = this.#closing ? 0 : this.#heldRtl - this.#heldLtr;
+    return this.#rtl - this.#ltr + held + (this.#rtlWordCounts() ? 1 : 0) - (this.#ltrWordCounts() ? 1 : 0) > 0;
   }
 
   #append(character: string): void {
     if (this.#word.length < MAXIMUM_WORD_LENGTH) this.#word += character;
   }
 
-  #boundary(character: string): void {
+  #count(script: 'ltr' | 'rtl'): void {
+    if (SINGLE_QUOTE.test(this.#quote)) {
+      if (script === 'rtl') this.#heldRtl += 1;
+      else this.#heldLtr += 1;
+    } else if (script === 'rtl') this.#rtl += 1;
+    else this.#ltr += 1;
+  }
+
+  #closeQuote(): void {
+    this.#quote = '';
+    this.#heldRtl = 0;
+    this.#heldLtr = 0;
+  }
+
+  /** Reports whether words here are quoted for certain. */
+  #quoted(): boolean {
+    return this.#quote !== '' && !SINGLE_QUOTE.test(this.#quote);
+  }
+
+  #boundary(character: string, previous: string): void {
     if (JOINS_AFTER.test(character)) this.#joined = true;
     this.#endWord();
     if (isDefaultParagraphBoundaryCharacter(character)) {
-      this.#quote = '';
+      this.#rtl += this.#heldRtl;
+      this.#ltr += this.#heldLtr;
+      this.#closeQuote();
       this.#afterLtr = false;
       this.#pendingLink = false;
-    } else if (this.#quote) {
-      if (character === this.#quote) this.#quote = '';
-    } else if (Object.hasOwn(CLOSING_QUOTE, character)) {
+    } else if (this.#quote && character === this.#quote) {
+      if (SINGLE_QUOTE.test(character)) this.#closing = true;
+      else this.#closeQuote();
+    } else if (this.#quoted()) {
+      return;
+    } else if (!this.#quote && Object.hasOwn(CLOSING_QUOTE, character)
+      && !(INNER_QUOTE.test(character) && endsWord(previous))) {
       this.#quote = CLOSING_QUOTE[character]!;
     } else if (/[.:;!?\u061b\u061f\u06d4\u2013\u2014]/u.test(character)) {
       this.#afterLtr = false;
@@ -135,7 +204,7 @@ export class GrammarEvidence {
   }
 
   #ltrWordCounts(): boolean {
-    if (this.#script !== 'ltr' || this.#joined || this.#quote || this.#word === 'A') return false;
+    if (this.#script !== 'ltr' || this.#joined || this.#quoted() || this.#word === 'A') return false;
     return LTR.has(this.#word[0]!.toLowerCase() + this.#word.slice(1));
   }
 
@@ -144,7 +213,7 @@ export class GrammarEvidence {
   }
 
   #rtlWordCounts(): boolean {
-    if (this.#script !== 'rtl' || this.#quote) return false;
+    if (this.#script !== 'rtl' || this.#quoted()) return false;
     return this.#isClauseWord()
       || (this.#afterLtr && LINK.has(this.#word))
       || (this.#attached && SUFFIX.has(this.#word));
@@ -153,12 +222,12 @@ export class GrammarEvidence {
   #endWord(): void {
     if (this.#script === null) return;
     if (this.#script === 'ltr') {
-      if (this.#ltrWordCounts()) this.#ltr += 1;
+      if (this.#ltrWordCounts()) this.#count('ltr');
       this.#afterLtr = true;
     } else {
       const counts = this.#rtlWordCounts();
-      if (counts) this.#rtl += 1;
-      this.#pendingLink = !counts && !this.#quote && LINK.has(this.#word);
+      if (counts) this.#count('rtl');
+      this.#pendingLink = !counts && !this.#quoted() && LINK.has(this.#word);
       this.#afterLtr = false;
     }
     this.#word = '';
@@ -167,9 +236,24 @@ export class GrammarEvidence {
   }
 }
 
+/** Feeds a whole text whose sorted technical ranges are already known. */
+export function pushGrammar(
+  evidence: GrammarEvidence,
+  text: string,
+  technical: ReadonlyArray<{ start: number; end: number }> = []
+): void {
+  let index = 0;
+  let range = 0;
+  for (const character of text) {
+    while (range < technical.length && index >= technical[range]!.end) range += 1;
+    evidence.push(character, range < technical.length && index >= technical[range]!.start);
+    index += character.length;
+  }
+}
+
 /** Batch form of {@link GrammarEvidence}. */
-export function hasRtlGrammar(text: string): boolean {
+export function hasRtlGrammar(text: string, technical: ReadonlyArray<{ start: number; end: number }> = []): boolean {
   const evidence = new GrammarEvidence();
-  for (const character of text) evidence.push(character);
+  pushGrammar(evidence, text, technical);
   return evidence.rtl;
 }

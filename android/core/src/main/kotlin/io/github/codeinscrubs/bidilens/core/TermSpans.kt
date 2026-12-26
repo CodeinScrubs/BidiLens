@@ -16,7 +16,14 @@ private const val SINGLE_OPERATORS =
 private const val WORD_PREFIX = "#@$\u20AC\u00A3.\u00B0\u2191\u2193"
 private const val NUMBER_PREFIX = "\u00B1~\u2248<>\u2264\u2265+\u2212-"
 private const val SUFFIX = "+\u2212\u00B0\u2032\u2033%\u066A\u2030#\u00AE\u2122$\u20AC\u00A3\u2191\u2193"
-private val DOUBLE_OPERATORS = setOf("==", "<=", ">=", "!=", "->", "<-", "=>")
+/** Signs that also open a number after a space, as in `< 5 MB` and `\u2248 38`. */
+private const val SPACED_PREFIX = "\u00B1~\u2248<>\u2264\u2265"
+private const val COMPARISONS = "=<>\u2264\u2265\u2248"
+private const val BLANKS = " \t\u00A0\u202F"
+
+/** How far to look around a spaced sign. */
+private const val CONTEXT = 24
+private val DOUBLE_OPERATORS = setOf("==", "<=", ">=", "!=", "->", "<-", "=>", "&&", "||")
 
 /**
  * Partner index of every bracket and quotation mark within a paragraph, or -1.
@@ -102,8 +109,40 @@ private fun opensTerm(text: String, index: Int): Boolean {
         (next in NUMBER_PREFIX && (next == mark || isTermDigit(text.getOrNull(index + 2))))
 }
 
-/** Start of the unspaced term that [start] belongs to. */
+private fun isBlank(value: Char?): Boolean = value != null && value in BLANKS
+
+private fun isBreak(value: Char?): Boolean = value != null && value in TERM_PARAGRAPH_BREAKS
+
+private fun isPlainDigit(value: Char?): Boolean = value != null && (value in '0'..'9' || isRtlDigit(value))
+
+/** Reports whether only blanks precede [index] in its paragraph. */
+private fun opensParagraph(text: String, index: Int): Boolean {
+    var first = index
+    while (first > 0 && isBlank(text[first - 1])) first -= 1
+    return first == 0 || isBreak(text[first - 1])
+}
+
+/** `5`, `-5`, `$5` or `-$5`. */
+private fun startsNumber(text: String, index: Int): Boolean {
+    var first = index
+    if (first < text.length && text[first] in "+-\u2212") first += 1
+    if (first < text.length && text[first] in "\$\u20AC\u00A3") first += 1
+    return isPlainDigit(text.getOrNull(first))
+}
+
+/** Start of the term that [start] belongs to, with a spaced sign such as `< 5`. */
 internal fun termStart(text: String, start: Int, limit: Int): Int {
+    val first = unspacedStart(text, start, limit)
+    var sign = first - 1
+    while (sign > limit && first - sign < 3 && isBlank(text[sign])) sign -= 1
+    if (sign == first - 1 || sign < limit || text[sign] !in SPACED_PREFIX || !startsNumber(text, first)) return first
+    val before = text.getOrNull(sign - 1)
+    if (before != null && !isBlank(before) && !isBreak(before) && before !in "([{:") return first
+    // A Markdown quotation: `> 5 people`.
+    return if (text[sign] == '>' && opensParagraph(text, sign)) first else sign
+}
+
+private fun unspacedStart(text: String, start: Int, limit: Int): Int {
     var first = start
     while (first > limit && isTight(text, first - 1)) first -= 1
     // The previous isolate touches this one; joining them settles the gap.
@@ -129,6 +168,73 @@ internal fun termEnd(text: String, end: Int, limit: Int): Int {
     return end
 }
 
+/** A name of one letter, as in `x - 1`. */
+private fun isName(text: String, index: Int): Boolean {
+    val value = text.getOrNull(index) ?: return false
+    return (value in 'a'..'z' || value in 'A'..'Z') && !letterAt(text, index + 1) &&
+        !isTermDigit(text.getOrNull(index + 1))
+}
+
+/** The bracket before [end] closes an argument list, as in `f(x)`. */
+private fun closesCall(text: String, end: Int): Boolean {
+    if (text.getOrNull(end - 1) != ')') return false
+    var open = end - 2
+    while (open > 0 && end - open < CONTEXT && text[open] !in "()" && !isBlank(text[open]) && !isBreak(text[open])) {
+        open -= 1
+    }
+    return open > 0 && text[open] == '(' && (letterBefore(text, open) || isTermDigit(text[open - 1]))
+}
+
+/** An equals sign or comparison follows the operand at [index]. */
+private fun isCompared(text: String, index: Int): Boolean {
+    val limit = minOf(text.length, index + CONTEXT)
+    var next = index
+    while (next < limit && !isBlank(text[next]) && !isBreak(text[next])) {
+        if (text[next] in COMPARISONS) return true
+        next += 1
+    }
+    while (next < limit && isBlank(text[next])) next += 1
+    return next < limit && text[next] in COMPARISONS
+}
+
+/**
+ * `3 - 4 = -1`, `16 - 32`, `5 : 1` and `x - 1`. A spaced hyphen or colon is also
+ * prose punctuation, so both sides must be numbers or one-letter names.
+ */
+private fun joinsOperands(text: String, start: Int, end: Int, mark: Char): Boolean {
+    if (if (mark == ':') !isPlainDigit(text.getOrNull(end)) else !startsNumber(text, end) && !isName(text, end)) {
+        return false
+    }
+    if (mark != ':' && closesCall(text, start)) return true
+    var first = start
+    while (first > 0 && isTermDigit(text[first - 1])) first -= 1
+    if (first == start) {
+        if (mark == ':' || start == 0 || !isName(text, start - 1) || letterBefore(text, start - 1) ||
+            isTermDigit(text.getOrNull(start - 2))
+        ) return false
+        first -= 1
+    }
+    // `1 - 5 people` can be item 1 of a list; `3 - 4 = -1` cannot.
+    return start - first > 3 || !opensParagraph(text, first) || isCompared(text, end)
+}
+
+/**
+ * Takes in a bracket whose partner the term already holds, as in
+ * `(021) 1234567`, and an empty argument list, as in `API()`.
+ */
+internal fun includeBrackets(text: String, term: IntRange, pairs: IntArray, from: Int, limit: Int): IntRange {
+    var start = term.first
+    var end = term.last + 1
+    if (start > from && pairs[start - 1] in start until end) start -= 1
+    if (end < limit && pairs[end] in start until end) end += 1
+    while (end < limit && text[end] in "([") {
+        val close = pairs[end]
+        if (close < end || close >= limit || (end until close).any { letterAt(text, it) }) break
+        end = close + 1
+    }
+    return start until end
+}
+
 /** Reports whether the text between two LTR isolates belongs to one expression. */
 internal fun joinsTerms(text: String, start: Int, end: Int): Boolean {
     var first = start
@@ -137,6 +243,11 @@ internal fun joinsTerms(text: String, start: Int, end: Int): Boolean {
     while (last > first && text[last - 1] in " \t") last -= 1
     if (last - first == 1 && text[first] in SINGLE_OPERATORS) return true
     if (last - first == 2 && text.substring(first, last) in DOUBLE_OPERATORS) return true
+    if (last - first == 1 && first > start && last < end && text[first] in "-\u2013:") {
+        return joinsOperands(text, start, end, text[first])
+    }
+    // `example.com/path?x=1`
+    if (end - start == 1 && text[start] == '?') return true
     if (first != start || last != end || start == end) return false
     if (end - start == 1 && endsListMarker(text, start)) return false
     return (start until end).all { isTight(text, it) }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
@@ -175,6 +175,7 @@ export function App() {
   const [markdown, setMarkdown] = useState(initialMarkdown);
   const [streamed, setStreamed] = useState('');
   const [streaming, setStreaming] = useState(false);
+  const position = useRef(0);
   const [chunkSize, setChunkSize] = useState(1);
   const [streamDelay, setStreamDelay] = useState(12);
   const [policy, setPolicy] = useState<PlaygroundPolicy>('content-majority');
@@ -223,12 +224,20 @@ export function App() {
     return () => controller.abort();
   }, []);
 
+  // The stream shows the current text only, so an edit starts it over.
+  useEffect(() => {
+    position.current = 0;
+    setStreamed('');
+  }, [markdown]);
+
+  // A new speed or chunk size continues from the same position.
   useEffect(() => {
     if (!streaming) return;
-    setStreamed('');
-    let index = 0;
     const timer = window.setInterval(() => {
-      index = Math.min(markdown.length, index + chunkSize);
+      let index = Math.min(markdown.length, position.current + chunkSize);
+      // Half a surrogate pair would show as a broken character.
+      if (/[\uDC00-\uDFFF]/u.test(markdown[index] ?? '')) index += 1;
+      position.current = index;
       setStreamed(markdown.slice(0, index));
       if (index >= markdown.length) {
         window.clearInterval(timer);
@@ -362,7 +371,7 @@ export function App() {
           <div className="editor-actions range-actions">
             <label>{t.chunk}: <output>{chunkSize}</output><input aria-label={t.chunk} type="range" min="1" max="32" value={chunkSize} onChange={(event) => setChunkSize(Number(event.target.value))} /></label>
             <label>{t.speed}: <output>{streamDelay}</output><input aria-label={t.speed} type="range" min="1" max="100" value={streamDelay} onChange={(event) => setStreamDelay(Number(event.target.value))} /></label>
-            <button onClick={() => setStreaming(true)} disabled={streaming}>{streaming ? t.streaming : t.streamStart}</button>
+            <button onClick={() => { position.current = 0; setStreamed(''); setStreaming(true); }} disabled={streaming}>{streaming ? t.streaming : t.streamStart}</button>
           </div>
         </div>
         <StreamingBidiMessage className="stream-output" text={streamed || '...'} completed={!streaming} inheritedDirection={inheritedDirection} streamOptions={{ strategy: policy, fallback: inheritedDirection }} />
@@ -399,7 +408,7 @@ export function App() {
 
       <section className="panel corpus-panel">
         <div className="panel-title"><div><span>{t.corpus}</span><small>{t.corpusHelp(corpus.length)}</small></div><input className="corpus-search" aria-label={t.corpusSearch} placeholder={t.corpusSearch} value={corpusQuery} onChange={(event) => setCorpusQuery(event.target.value)} /></div>
-        <div className="corpus-results">{filteredCorpus.map((fixture) => <article key={fixture.id} className="corpus-case"><div><strong>{fixture.id}</strong><span className={`direction-badge ${fixture.expected}`}>{fixture.expected}</span></div><BidiMessage as="p" text={fixture.text} forceDirection={fixture.expected} fallback="neutral" /><small>{fixture.description} · {fixture.tags.join(', ')}{fixture.nativeSpeakerReviewed ? ` · ${t.reviewed}` : ''}</small><button className="secondary" onClick={() => setMarkdown(fixture.text)}>{t.load}</button></article>)}</div>
+        <div className="corpus-results">{filteredCorpus.map((fixture) => <article key={fixture.id} className="corpus-case"><div><strong>{fixture.id}</strong><span className={`direction-badge ${fixture.expected}`}>{fixture.expected}</span></div><BidiMessage as="p" text={fixture.text} fallback="neutral" /><small>{fixture.description} · {fixture.tags.join(', ')}{fixture.nativeSpeakerReviewed ? ` · ${t.reviewed}` : ''}</small><button className="secondary" onClick={() => setMarkdown(fixture.text)}>{t.load}</button></article>)}</div>
       </section>
 
       <section className="panel examples">

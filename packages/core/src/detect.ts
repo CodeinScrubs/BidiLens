@@ -1,8 +1,9 @@
 import { classifyBidiStrongCharacter, classifyCharacter } from './classify.js';
 import { directionFromLetters } from './letters.js';
-import { boundedNumberOption } from './options.js';
+import { boundedNumberOption, requireText } from './options.js';
 import { COMMAND_PROSE_PATTERN, isCommandArgument } from './commands.js';
 import { CURRENCY_SYMBOL_RANGES, NATURAL_LETTER_RANGES, NUMBER_CATEGORY_RANGES } from './generated/bidi-ranges.js';
+import { ACRONYM_MAXIMUM_LENGTH } from './capitals.js';
 import { hasRtlGrammar } from './grammar.js';
 import { isolateScope } from './isolate-scope.js';
 import { DEFAULT_PARAGRAPH_SEPARATOR_SOURCE } from './paragraph.js';
@@ -473,7 +474,7 @@ function customTechnicalIdentifiers(values: readonly string[]): ReadonlySet<stri
  * Acronyms are short. A longer all-capital word is emphasized prose, not an
  * identifier, and must keep deciding the natural-language base direction.
  */
-const ACRONYM_MAXIMUM_LENGTH = 5;
+const OPAQUE_KINDS: ReadonlySet<string> = new Set(['code', 'url', 'email', 'path', 'command', 'math', 'html']);
 
 function isKnownTechnicalWord(value: string, custom: ReadonlySet<string>): boolean {
   const normalized = value.toLowerCase();
@@ -485,14 +486,18 @@ function isKnownTechnicalWord(value: string, custom: ReadonlySet<string>): boole
  * identifier signal. `PLEASE READ THIS WARNING` is emphasized natural language;
  * the same `API` token inside mixed-case prose is an acronym. Deciding this per
  * block keeps the rule deterministic and needs no dictionary or language model.
+ * Code, URLs, paths and formulas are not prose, so their capitals do not vote.
  */
-function usesUppercaseProse(text: string): boolean {
-  const words = text.match(/\b[A-Za-z]{2,}\b/gu);
-  if (words === null || words.length < 2) return false;
+function usesUppercaseProse(text: string, opaque: readonly TechnicalTokenRange[]): boolean {
+  let total = 0;
   let capitalized = 0;
   let hasLongCapitalizedWord = false;
+  let index = 0;
   // Every candidate is alphabetic, so "contains no lowercase" means all-capital.
-  for (const word of words) {
+  for (const { 0: word, index: start } of text.matchAll(/\b[A-Za-z]{2,}\b/gu)) {
+    while (index < opaque.length && opaque[index]!.end <= start) index += 1;
+    if (index < opaque.length && opaque[index]!.start <= start) continue;
+    total += 1;
     if (/[a-z]/u.test(word)) continue;
     capitalized += 1;
     if (word.length > ACRONYM_MAXIMUM_LENGTH) hasLongCapitalizedWord = true;
@@ -500,7 +505,7 @@ function usesUppercaseProse(text: string): boolean {
   // `HTTP API` is an acronym sequence, not proof of an uppercase prose style.
   // Requiring one long word keeps that short technical phrase excluded while
   // still recognizing natural-language emphasis such as `PLEASE READ THIS`.
-  return hasLongCapitalizedWord && capitalized * 2 > words.length;
+  return total > 1 && hasLongCapitalizedWord && capitalized * 2 > total;
 }
 
 /**
@@ -533,6 +538,15 @@ function isTechnicalIdentifier(
 export function findTechnicalTokenRanges(
   text: string,
   technicalIdentifiers: readonly string[] = []
+): TechnicalTokenRange[] {
+  return scanTechnicalTokens(text, technicalIdentifiers);
+}
+
+/** A stream passes one token, and `capitalsAreProse` from the whole block. */
+export function scanTechnicalTokens(
+  text: string,
+  technicalIdentifiers: readonly string[],
+  capitalsAreProse?: boolean
 ): TechnicalTokenRange[] {
   const ranges: TechnicalTokenRange[] = [];
   addCodeRanges(text, ranges);
@@ -572,6 +586,13 @@ export function findTechnicalTokenRanges(
     'number',
     isIpv6
   );
+  addValidatedMatches(
+    text,
+    ranges,
+    /\[[0-9A-F:]+\](?::\d{1,5}(?!\d))?/giu,
+    'number',
+    (value) => isIpv6(value.slice(1, value.indexOf(']')))
+  );
   addMatches(text, ranges, /(?<![\p{L}\p{N}_])\+?\d[\d ()-]{6,}\d(?![\p{L}\p{N}_])/gu, 'number');
   addMatches(text, ranges, /\b\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[T ]\d{1,2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?)?\b/gu, 'number');
   addMatches(text, ranges, /\b\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?\b/giu, 'number');
@@ -595,7 +616,8 @@ export function findTechnicalTokenRanges(
 
   const words = /\b[A-Za-z][A-Za-z0-9_.-]*\b/gu;
   const customIdentifiers = customTechnicalIdentifiers(technicalIdentifiers);
-  const uppercaseProse = usesUppercaseProse(text);
+  const uppercaseProse = capitalsAreProse
+    ?? usesUppercaseProse(text, mergeRanges(text, ranges.filter(isOpaqueRange)));
   let match: RegExpExecArray | null;
   while ((match = words.exec(text)) !== null) {
     const token = match[0];
@@ -604,6 +626,11 @@ export function findTechnicalTokenRanges(
     }
   }
 
+  return mergeRanges(text, ranges);
+}
+
+/** Sorts ranges and joins those that touch. */
+function mergeRanges(text: string, ranges: TechnicalTokenRange[]): TechnicalTokenRange[] {
   ranges.sort((a, b) => a.start - b.start || b.end - a.end);
   const merged: TechnicalTokenRange[] = [];
   for (const range of ranges) {
@@ -616,6 +643,11 @@ export function findTechnicalTokenRanges(
     }
   }
   return merged;
+}
+
+/** Kinds whose text is not prose at all, unlike an acronym or a number. */
+export function isOpaqueRange(range: TechnicalTokenRange): boolean {
+  return OPAQUE_KINDS.has(range.kind);
 }
 
 export function countStrongCharacters(
@@ -674,19 +706,19 @@ function fallbackDirection(options: Required<DetectionOptions>): Direction {
 /** Grammar evidence can only matter when letters of both directions remain. */
 function hasRtlSentenceGrammar(
   text: string,
-  counts: StrongCharacterCounts,
+  counts: StrongCharacterCounts & { technicalTokens: TechnicalTokenRange[] },
   normalized: Required<DetectionOptions>
 ): boolean {
   return (normalized.strategy === 'content-majority' || normalized.strategy === 'semantic-dominant')
     && normalized.excludeTechnicalTokens
     && counts.rtl > 0
     && counts.ltr > 0
-    && hasRtlGrammar(text);
+    && hasRtlGrammar(text, counts.technicalTokens);
 }
 
 function directionFromCounts(
   text: string,
-  counts: StrongCharacterCounts & { firstStrong: Direction },
+  counts: ReturnType<typeof countStrongCharacters>,
   normalized: Required<DetectionOptions>
 ): Direction {
   if (normalized.strategy === 'ltr' || normalized.strategy === 'rtl') return normalized.strategy;
@@ -702,6 +734,7 @@ function directionFromCounts(
 }
 
 export function detectDirection(text: string, options: DetectionOptions = {}): Direction {
+  requireText(text);
   const normalized = normalizeOptions(options);
   if (normalized.strategy === 'ltr' || normalized.strategy === 'rtl') return normalized.strategy;
   if (normalized.strategy === 'inherit') return normalized.inheritedDirection;

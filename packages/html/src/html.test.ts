@@ -9,6 +9,11 @@ describe('semantic HTML serializer', () => {
     host.innerHTML = renderBidiHtml(source).html;
     expect(host.textContent).toBe(source);
   });
+  it('does not put table cells in a container that a parser would drop them from', () => {
+    const { html } = renderBidiHtml('سلام\nhello', { blockTag: 'td' });
+    expect(html).toMatch(/^<td dir="rtl".*<\/td>\n<td dir="ltr".*<\/td>$/su);
+  });
+
   it('adds no BidiLens markup to ordinary LTR-only input by default', () => {
     const source = 'React is a very popular JavaScript library.';
     const result = renderBidiHtml(source);

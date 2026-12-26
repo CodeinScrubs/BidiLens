@@ -23,7 +23,9 @@ const validate = ajv.getSchema(schemaIds.blockAnalysis);
 ```
 
 All ranges are half-open. `utf16` matches JavaScript string indices;
-`codePoint` counts Unicode scalar values. Schemas are strict and reject
+`codePoint` counts Unicode code points. A lone surrogate, which only broken
+UTF-16 contains, counts as one in both. UTF-8 cannot carry it, so replace it
+before you send text and offsets to another platform. Schemas are strict and reject
 unknown properties so cross-platform drift is detected early. Schema IDs are
 versioned independently of registry URLs and remain stable for the `0.1`
 protocol line.

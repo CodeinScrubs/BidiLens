@@ -9,6 +9,10 @@ import {
 } from '@bidilens/core';
 
 export interface RenderHtmlOptions extends DetectionOptions {
+  /**
+   * Tag of each paragraph; `p` by default. An HTML parser keeps `td` and `th`
+   * only inside a table row, so these get no automatic container.
+   */
   blockTag?: string;
   containerTag?: string | false;
   blockClassName?: string;
@@ -126,7 +130,7 @@ export function renderBidiHtml(source: string, options: RenderHtmlOptions = {}):
     const separator = next ? source.slice(block.end, next.start) : '';
     return `${block.html}${escapeHtml(separator)}`;
   }).join('');
-  const automaticContainer = blocks.length > 1 ? 'div' : false;
+  const automaticContainer = blocks.length > 1 && blockTag !== 'td' && blockTag !== 'th' ? 'div' : false;
   const container = options.containerTag === undefined ? automaticContainer : options.containerTag;
   const html = container === false
     ? serializedBlocks

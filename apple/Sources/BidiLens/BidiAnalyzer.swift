@@ -14,6 +14,7 @@ public enum BidiAnalyzer {
     private static let ipv4Pattern = #"(?<![A-Za-z0-9_])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![A-Za-z0-9_])"#
     private static let ipv6Pattern =
         #"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Fa-f:])"#
+    private static let ipv6EndpointPattern = #"\[[0-9A-Fa-f:]+\](?::[0-9]{1,5}(?![0-9]))?"#
     /// Compact labels such as `CN IX`, `API 2`, and `RNA/DNA` are one LTR unit, and
     /// a capital that introduces a formula (`A:`, `X =`) is not English prose.
     private static let labelPatterns = [
@@ -36,6 +37,7 @@ public enum BidiAnalyzer {
         (#"(?<![A-Za-z0-9_])(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)(?:[ \t]+(?!(?:"# + TechnicalCommands.prosePattern + #")[.:]*(?![@./\\A-Za-z0-9_:=+-]))(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|"[^"\r\n]*"))++"#, .command, []),
         (ipv4Pattern, .number, []),
         (ipv6Pattern, .number, []),
+        (ipv6EndpointPattern, .number, []),
         (#"(?<![\p{L}\p{N}_])\+?[0-9][0-9 ()-]{6,}[0-9](?![\p{L}\p{N}_])"#, .number, []),
         (#"(?<![A-Za-z0-9_])[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}(?:[T ][0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:Z|[+-][0-9]{2}:?[0-9]{2})?)?(?![A-Za-z0-9_])"#, .number, []),
         (#"(?<![A-Za-z0-9_])[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:\s?[AP]M)?(?![A-Za-z0-9_])"#, .number, [.caseInsensitive]),
@@ -78,7 +80,7 @@ public enum BidiAnalyzer {
         var rawOptions = options
         rawOptions.excludeTechnicalTokens = false
         let raw = count(text, options: rawOptions, technical: [])
-        let direction = resolve(text, adjusted.counts, first: adjusted.first, options: options)
+        let direction = resolve(text, adjusted.counts, first: adjusted.first, options: options, technical: technical)
         let resolved = direction != .neutral
             ? direction
             : options.fallback != .neutral ? options.fallback : options.inheritedDirection
@@ -95,8 +97,10 @@ public enum BidiAnalyzer {
             mixed: raw.counts.leftToRight > 0 && raw.counts.rightToLeft > 0,
             interventionRequired: intervention,
             technicalTokens: technical,
+            // The option decides which letters vote, not what stays in one piece.
             isolations: intervention
-                ? planInlineIsolation(text, blockDirection: resolved, technical: technical)
+                ? planInlineIsolation(text, blockDirection: resolved, technical: options.excludeTechnicalTokens
+                    ? technical : findTechnicalTokenRanges(text, customIdentifiers: options.technicalIdentifiers))
                 : [],
             security: scanSecurity(text)
         )
@@ -147,22 +151,37 @@ public enum BidiAnalyzer {
     /// Reports whether capitals are the block's prose style rather than an
     /// identifier signal. `PLEASE READ THIS WARNING` is emphasized natural
     /// language; the same `API` token inside mixed-case prose is an acronym.
-    private static func usesUppercaseProse(_ text: String) -> Bool {
+    /// Code, URLs, paths and formulas are not prose, so their capitals do not vote.
+    private static func usesUppercaseProse(_ text: String, ranges: [TechnicalTokenRange]) -> Bool {
         guard let regex = prosePattern else { return false }
         let string = text as NSString
-        let matches = regex.matches(in: text, range: NSRange(location: 0, length: string.length))
+        let opaque = ranges.filter { range in
+            switch range.kind {
+            case .code, .url, .email, .path, .command, .math, .html: return true
+            case .version, .hash, .identifier, .number: return false
+            }
+        }.map(\.utf16Range).sorted { $0.lowerBound < $1.lowerBound }
+        var next = 0
+        var covered = 0
+        var total = 0
         var capitalized = 0
         var hasLongCapitalizedWord = false
-        for match in matches {
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: string.length)) {
+            while next < opaque.count, opaque[next].lowerBound <= match.range.location {
+                covered = max(covered, opaque[next].upperBound)
+                next += 1
+            }
+            if covered > match.range.location { continue }
+            total += 1
             let word = string.substring(with: match.range)
             guard word.allSatisfy({ $0.isUppercase && $0.isASCII }) else { continue }
             capitalized += 1
             if word.count > acronymMaximumLength { hasLongCapitalizedWord = true }
         }
         // `HTTP API` is an acronym sequence, not proof of uppercase prose.
-        return matches.count >= 2
+        return total >= 2
             && hasLongCapitalizedWord
-            && capitalized * 2 > matches.count
+            && capitalized * 2 > total
     }
 
     public static func findTechnicalTokenRanges(
@@ -192,6 +211,8 @@ public enum BidiAnalyzer {
                 let value = UnicodeClassifier.substring(text, utf16Range: range)
                 if pattern == ipv4Pattern, !CodeRanges.isIPv4(value) { continue }
                 if pattern == ipv6Pattern, !CodeRanges.isIPv6(value) { continue }
+                if pattern == ipv6EndpointPattern,
+                   !CodeRanges.isIPv6(String(value.dropFirst().prefix(while: { $0 != "]" }))) { continue }
                 ranges.append(TechnicalTokenRange(text: value, utf16Range: range, kind: kind))
             }
         }
@@ -217,7 +238,7 @@ public enum BidiAnalyzer {
             }
         }
 
-        let uppercaseProse = usesUppercaseProse(text)
+        let uppercaseProse = usesUppercaseProse(text, ranges: ranges)
         if let regex = identifierPattern {
             for match in regex.matches(in: text, range: fullRange) {
                 let token = (text as NSString).substring(with: match.range)
@@ -362,7 +383,8 @@ public enum BidiAnalyzer {
         _ text: String,
         _ counts: StrongCharacterCounts,
         first: BidiDirection,
-        options: BidiOptions
+        options: BidiOptions,
+        technical: [TechnicalTokenRange]
     ) -> BidiDirection {
         switch options.strategy {
         case .leftToRight: return .leftToRight
@@ -374,7 +396,7 @@ public enum BidiAnalyzer {
         case .contentMajority:
             if counts.total < options.minimumStrongCharacters { return options.fallback }
             if options.excludeTechnicalTokens, counts.rightToLeft > 0, counts.leftToRight > 0,
-               GrammarEvidence.hasRTLGrammar(text) {
+               GrammarEvidence.hasRTLGrammar(text, technical: technical) {
                 return .rightToLeft
             }
             if counts.rightToLeft > counts.leftToRight,
@@ -712,7 +734,10 @@ public enum BidiAnalyzer {
                 let previousEnd = index > 0 ? split[index - 1].range.upperBound : 0
                 let nextStart = index + 1 < split.count ? split[index + 1].range.lowerBound : items.count
                 let start = TermSpans.termStart(items, range.lowerBound, limit: previousEnd)
-                split[index].range = start..<TermSpans.termEnd(items, range.upperBound, limit: nextStart)
+                let term = start..<TermSpans.termEnd(items, range.upperBound, limit: nextStart)
+                split[index].range = pairs.map {
+                    TermSpans.includeBrackets(items, term, pairs: $0, from: previousEnd, limit: nextStart)
+                } ?? term
             }
         }
 

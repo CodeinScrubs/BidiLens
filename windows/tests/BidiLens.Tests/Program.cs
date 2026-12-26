@@ -223,7 +223,7 @@ internal static class Program
                 throw new InvalidOperationException($"Repeated {unit} took {timer.Elapsed}.");
         }
         var parity = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "native-parity.tsv"));
-        Equal(2188, parity.Length, "native parity row count");
+        Equal(2241, parity.Length, "native parity row count");
         foreach (var line in parity)
         {
             var columns = line.Split('\t');

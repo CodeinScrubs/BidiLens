@@ -10,6 +10,44 @@ import {
 } from './index.js';
 
 describe('DOM adapter', () => {
+  it('keeps a nested list, breaks and code out of the sentence around them', () => {
+    const persian = 'سلام دنیا این یک متن فارسی است';
+    document.body.innerHTML = `<main><ul><li id="outer">hello<ul><li>${persian}</li></ul></li><li id="empty"><ul><li>${persian}</li></ul></li></ul>
+      <p id="break">Discussion<br>React سلام دنیا</p><p id="code">Discussion<code>x</code>React سلام دنیا</p><p id="split">Rea<b>ct</b> سلام دنیا</p></main>`;
+    applyBidi(document.querySelector('main')!);
+    const directions = ['outer', 'empty', 'break', 'code', 'split'].map((id) => document.getElementById(id)!.dir);
+    expect(directions).toEqual(['ltr', 'rtl', 'ltr', 'ltr', 'rtl']);
+  });
+
+  it('removes its isolates when a block becomes neutral', () => {
+    document.body.innerHTML = '<main><p>سلام دنیا React</p></main>';
+    const root = document.querySelector('main')!;
+    const paragraph = root.querySelector('p')!;
+    const options = { intervention: 'always', fallback: 'neutral' } as const;
+    applyBidi(root, options);
+    paragraph.firstChild!.textContent = '';
+    paragraph.querySelector('bdi')!.textContent = '123';
+    applyBidi(root, options);
+    expect(paragraph.querySelector('bdi')).toBeNull();
+    expect(paragraph.textContent).toBe('123');
+  });
+
+  it.each(['inside', 'outside'])('keeps a backward selection between a changed block and one %s', (place) => {
+    document.body.innerHTML = '<main><p id="a">سلام دنیا React خوب</p><p id="b">این Vue است</p></main><p id="c">after</p>';
+    const root = document.querySelector('main')!;
+    const selection = document.getSelection()!;
+    const end = document.getElementById(place === 'inside' ? 'b' : 'c')!.firstChild!;
+    selection.setBaseAndExtent(end, 3, document.getElementById('a')!.firstChild!, 12);
+    const selected = selection.toString();
+    applyBidi(root);
+    expect(root.querySelectorAll('bdi').length).toBeGreaterThan(1);
+    expect(selection.toString()).toBe(selected);
+    const range = document.createRange();
+    range.setStart(document.getElementById('a')!, 0);
+    range.setEnd(selection.focusNode!, selection.focusOffset);
+    expect(range.toString()).toHaveLength(12);
+  });
+
   it.each([
     '<span hidden>Very lengthy English prose about invisible application metadata and identifiers</span>',
     '<span style="display:none">Very lengthy English prose about invisible application metadata and identifiers</span>',

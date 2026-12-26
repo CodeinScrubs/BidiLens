@@ -61,10 +61,18 @@ const SKIPPED = [
 const LTR_INLINE = 'code, kbd, samp, cite';
 /** Their direction decides the side of the bullets and the order of the columns. */
 const CONTAINER = 'ul, ol, li, table';
-const FIELD = [
-  'textarea', 'input[type="search"]', 'input[type="text"]', 'input:not([type])',
-  '[contenteditable]:not([contenteditable="false"])'
-].join(',');
+/** The user types here. Only a query field is changed, and only by `fixField`. */
+const EDITABLE = 'textarea, input, select, [contenteditable]:not([contenteditable="false"])';
+/**
+ * The search box, and the question boxes of AI Mode. Google names only the
+ * first one, but both take long questions. Its feedback form takes 1,500 letters.
+ */
+const FIELD = '[name="q"]:is(input, textarea), textarea[maxlength]';
+const QUESTION_LENGTH = 10_000;
+
+function isQueryField(element: Element): boolean {
+  return element.getAttribute('name') === 'q' || (element as HTMLTextAreaElement).maxLength >= QUESTION_LENGTH;
+}
 
 /** Work per frame, so that a long page stays responsive. */
 const FRAME_BUDGET_MS = 8;
@@ -104,6 +112,10 @@ export function createPageFixer(document: Document): PageFixer {
   /** The value for which the direction of each field was last decided. */
   let values = new WeakMap<Element, string>();
   const pending = new Set<Node>();
+  /** Elements that lost text, which can leave their line in another language. */
+  const shortened = new Set<Element>();
+  /** The field in which an input method is composing. Changing it can end the composition. */
+  let composing: EventTarget | null = null;
   /** New nodes inside a pending node. They need no visit of their own. */
   let covered = new WeakSet<Node>();
   let options: PageFixerOptions = { text: false, field: false };
@@ -305,11 +317,11 @@ export function createPageFixer(document: Document): PageFixer {
       if (authored === null) element.removeAttribute('dir');
       else element.setAttribute('dir', authored);
     }
-    for (const name of [APPLIED, PAGE, AUTHORED, ALIGN, GAP, LEAD]) element.removeAttribute(name);
-    if (element.style.getPropertyValue(GAP_PROPERTY)) {
+    if (element.hasAttribute(GAP)) {
       element.style.removeProperty(GAP_PROPERTY);
       if (element.getAttribute('style') === '') element.removeAttribute('style');
     }
+    for (const name of [APPLIED, PAGE, AUTHORED, ALIGN, GAP, LEAD]) element.removeAttribute(name);
   }
 
   /**
@@ -322,7 +334,7 @@ export function createPageFixer(document: Document): PageFixer {
     turning: ReadonlySet<Element>, writes: (() => void)[]
   ): void {
     for (const child of parent.children) {
-      if (!(child instanceof view.HTMLElement) || turning.has(child)) continue;
+      if (!(child instanceof view.HTMLElement) || turning.has(child) || child.matches(EDITABLE)) continue;
       if (!isOwned(child) && child.hasAttribute('dir')) continue;
       if (child.matches(LTR_INLINE) || (isInline(child) && isLatinPhrase(child, isolateLatin))) {
         writes.push(() => apply(child, 'ltr', page));
@@ -380,6 +392,11 @@ export function createPageFixer(document: Document): PageFixer {
     displays = new Map();
     const blocks = new Set<HTMLElement>();
     for (const root of roots) collect(root, blocks);
+    for (const element of shortened) {
+      const block = element.isConnected && !element.closest(SKIPPED) ? blockOf(element) : null;
+      if (block && (isOwned(block) || RTL_LETTER.test(lineText(block)))) blocks.add(block);
+    }
+    shortened.clear();
 
     // Decide first and write later, so that the browser computes styles once.
     const plan = new Map<HTMLElement, PageDirection | null>();
@@ -463,12 +480,16 @@ export function createPageFixer(document: Document): PageFixer {
   }
 
   function fixField(field: HTMLElement): void {
-    const value = 'value' in field ? String(field.value) : field.textContent ?? '';
-    if (values.get(field) === value) return;
-    values.set(field, value);
+    if (field === composing || !isQueryField(field)) return;
+    const { value } = field as HTMLTextAreaElement;
+    // Without a change the field has the direction of the text around it.
+    const around = view.getComputedStyle(field.parentElement ?? field).direction as PageDirection;
+    const key = `${around} ${value}`;
+    if (values.get(field) === key) return;
+    values.set(field, key);
     const page = pageDirection(field);
     const direction = fieldDirection(value);
-    if (direction === null || direction === page) {
+    if (direction === null || direction === (isOwned(field) || !field.hasAttribute('dir') ? around : page)) {
       release(field);
       return;
     }
@@ -485,9 +506,14 @@ export function createPageFixer(document: Document): PageFixer {
   }
 
   function onInput(event: Event): void {
+    if (event.type === 'compositionend') composing = null;
     if ((event as InputEvent).isComposing) return;
     const field = event.target instanceof view.Element ? event.target.closest<HTMLElement>(FIELD) : null;
     if (field) fixField(field);
+  }
+
+  function onCompositionStart(event: Event): void {
+    composing = event.target;
   }
 
   function flush(): void {
@@ -497,11 +523,13 @@ export function createPageFixer(document: Document): PageFixer {
     fixFields();
     if (!options.text) {
       pending.clear();
+      shortened.clear();
       return;
     }
     // From the top of the page down, a small part at a time.
     const queue = [...pending].reverse();
     pending.clear();
+    if (queue.length === 0 && shortened.size > 0) process([]);
     while (queue.length > 0 && view.performance.now() < deadline) {
       const batch: Node[] = [];
       let size = 0;
@@ -520,6 +548,8 @@ export function createPageFixer(document: Document): PageFixer {
       process(batch);
     }
     for (const node of queue.reverse()) pending.add(node);
+    // The text around a field can have turned.
+    fixFields();
     if (pending.size > 0) schedule();
   }
 
@@ -544,10 +574,21 @@ export function createPageFixer(document: Document): PageFixer {
         }
         // Text left or joined a line that was handled before.
         const element = record.target as Element;
-        if (element.nodeType === 1 && element.closest(`[${APPLIED}]`)) pending.add(element);
+        if (element.nodeType !== 1) continue;
+        if (element.closest(`[${APPLIED}]`)) pending.add(element);
+        else if ([...record.removedNodes].some((node) => node.textContent?.trim())) shortened.add(element);
+        // The page can put a removed element back after `stop()`.
+        for (const node of record.removedNodes) if (node.nodeType === 1 && !node.isConnected) forget(node as Element);
       }
     }
     schedule();
+  }
+
+  function forget(removed: Element): void {
+    for (const element of [removed, ...removed.querySelectorAll(`[${APPLIED}]`)]) {
+      values.delete(element);
+      release(element as HTMLElement);
+    }
   }
 
   /** Whether a text wraps depends on the final layout and the window size. */
@@ -559,15 +600,19 @@ export function createPageFixer(document: Document): PageFixer {
   }
 
   function stop(): void {
+    if (observer) onMutation(observer.takeRecords());
     observer?.disconnect();
     observer = null;
+    composing = null;
     if (frame !== 0) view.cancelAnimationFrame(frame);
     frame = 0;
     pending.clear();
+    shortened.clear();
     values = new WeakMap();
     view.removeEventListener('load', checkAll);
     view.removeEventListener('resize', checkAll);
     document.removeEventListener('input', onInput, true);
+    document.removeEventListener('compositionstart', onCompositionStart, true);
     document.removeEventListener('compositionend', onInput, true);
     for (const element of document.querySelectorAll<HTMLElement>(`[${APPLIED}]`)) release(element);
   }
@@ -580,6 +625,7 @@ export function createPageFixer(document: Document): PageFixer {
       observer.observe(document, { subtree: true, childList: true, characterData: true });
       if (options.field) {
         document.addEventListener('input', onInput, true);
+        document.addEventListener('compositionstart', onCompositionStart, true);
         document.addEventListener('compositionend', onInput, true);
       }
       view.addEventListener('load', checkAll);

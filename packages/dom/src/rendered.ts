@@ -30,15 +30,24 @@ export function isInUnrenderedSubtree(element: Element): boolean {
   return false;
 }
 
-/** The displayed source projection; excluded subtrees retain their own DOM. */
+const BLOCK = /^(?:p|div|ul|ol|li|dl|dd|dt|h[1-6]|blockquote|figcaption|table|tr|td|th|pre)$/u;
+
+/**
+ * The displayed source projection; excluded subtrees retain their own DOM.
+ * Breaks, blocks and excluded content separate the words around them.
+ */
 export function renderedText(element: Element, excludedSelector?: string): string {
   const parts: string[] = [];
   const visit = (node: Node): void => {
     if (node.nodeType === 3) { parts.push((node as Text).data); return; }
     if (node.nodeType !== 1) return;
     const child = node as Element;
-    if (isUnrenderedElement(child) || (excludedSelector && child.matches(excludedSelector))) return;
+    if (isUnrenderedElement(child)) return;
+    if (child !== element && excludedSelector && child.matches(excludedSelector)) { parts.push(' '); return; }
+    const separates = child !== element && (child.localName === 'br' || BLOCK.test(child.localName));
+    if (separates) parts.push('\n');
     for (const descendant of child.childNodes) visit(descendant);
+    if (separates) parts.push('\n');
   };
   visit(element);
   return parts.join('');

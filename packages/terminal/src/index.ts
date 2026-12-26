@@ -99,22 +99,55 @@ export function maskAnsiForAnalysis(source: string): string {
   return analyzeAnsi(source).masked;
 }
 
+/**
+ * The text a reader sees, with the source position of each UTF-16 unit. Color
+ * and hyperlink controls take no space, so they do not split a word. Other
+ * controls can move the cursor and count as a space.
+ */
+function projectVisible(source: string): { text: string; positions: number[] } {
+  let text = '';
+  const positions: number[] = [];
+  for (let index = 0; index < source.length;) {
+    const control = ansiControlEnd(source, index);
+    if (control === undefined) {
+      text += source[index];
+      positions.push(index);
+      index += 1;
+      continue;
+    }
+    const introducer = source[index] === '\u001b' ? source[index + 1] : source[index];
+    const invisible = introducer === ']' || introducer === '\u009d'
+      || ((introducer === '[' || introducer === '\u009b') && source[control.end - 1] === 'm');
+    if (!invisible) {
+      text += ' ';
+      positions.push(index);
+    }
+    if (!control.complete) break;
+    index = control.end;
+  }
+  return { text, positions };
+}
+
 function isolateParagraph(
   source: string,
-  analysisText: string,
+  visible: { text: string; positions: number[] },
+  paragraph: { start: number; end: number },
   direction: 'ltr' | 'rtl',
   technicalIdentifiers: readonly string[] | undefined
-): string {
-  const plans = planInlineIsolation(analysisText, direction, { technicalIdentifiers });
+): { text: string; end: number } {
+  // Controls before the first visible character stay in front of the isolate.
+  const start = paragraph.start === 0 ? 0 : visible.positions[paragraph.start - 1]! + 1;
+  const end = visible.positions[paragraph.end] ?? source.length;
+  const plans = planInlineIsolation(visible.text.slice(paragraph.start, paragraph.end), direction, { technicalIdentifiers });
   let output = '';
-  let cursor = 0;
+  let cursor = start;
   for (const plan of plans) {
-    output += source.slice(cursor, plan.start);
-    output += isolateText(source.slice(plan.start, plan.end), plan.direction);
-    cursor = plan.end;
+    const from = visible.positions[paragraph.start + plan.start]!;
+    const to = visible.positions[paragraph.start + plan.end - 1]! + 1;
+    output += source.slice(cursor, from) + isolateText(source.slice(from, to), plan.direction);
+    cursor = to;
   }
-  output += source.slice(cursor);
-  return isolateText(output, direction);
+  return { text: isolateText(output + source.slice(cursor, end), direction), end };
 }
 
 /**
@@ -124,8 +157,8 @@ function isolateParagraph(
 export function formatTerminalText(source: string, options: TerminalFormatOptions = {}): TerminalFormatResult {
   const mode = options.mode ?? 'plain';
   const ansi = analyzeAnsi(source);
-  const analysisText = ansi.masked;
-  const analysis = analyzeText(analysisText, {
+  const visible = projectVisible(source);
+  const analysis = analyzeText(visible.text, {
     ...options,
     fallback: options.fallback ?? options.inheritedDirection ?? 'ltr'
   });
@@ -152,11 +185,11 @@ export function formatTerminalText(source: string, options: TerminalFormatOption
   }
 
   const chunks = analysis.paragraphs.map((paragraph, index) => {
-    const sourceParagraph = source.slice(paragraph.start, paragraph.end);
     const direction = paragraph.direction === 'neutral' ? (options.inheritedDirection ?? 'ltr') : paragraph.direction;
     const next = analysis.paragraphs[index + 1];
-    const separator = next ? source.slice(paragraph.end, next.start) : '';
-    return `${isolateParagraph(sourceParagraph, paragraph.text, direction, options.technicalIdentifiers)}${separator}`;
+    const isolated = isolateParagraph(source, visible, paragraph, direction, options.technicalIdentifiers);
+    const separator = next ? source.slice(isolated.end, visible.positions[next.start - 1]! + 1) : '';
+    return `${isolated.text}${separator}`;
   });
   warnings.push('Unicode-isolate mode changes the output string; keep the returned source for storage, search, and model input.');
   return {

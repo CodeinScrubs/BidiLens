@@ -239,6 +239,89 @@ test.describe('text on a Google result page', () => {
     expect(await direction(page, 'textarea')).toBe('ltr');
   });
 
+  const FIELDS = `<!doctype html><html lang="en"><meta charset="utf-8"><body>
+    <textarea name="q" maxlength="30000">سلام دنیا</textarea>
+    <textarea id="ask" maxlength="30000" placeholder="Ask anything">سلام دنیا</textarea>
+    <textarea id="feedback" role="textbox" maxlength="1500">سلام دنیا</textarea>
+    <form><input id="date" type="text" value="سلام"><input id="plain" value="سلام"></form><div id="editor" contenteditable>سلام دنیا</div>`;
+
+  test('only the search box and the AI question box are changed', async ({ page }) => {
+    await open(page, FIELDS);
+    const others = (): Promise<string[]> => page.locator('#feedback, #date, #plain, #editor')
+      .evaluateAll((elements) => elements.map((element) => element.outerHTML));
+    const before = await others();
+    await start(page);
+    expect(await direction(page, '[name="q"]')).toBe('rtl');
+    expect(await direction(page, '#ask')).toBe('rtl');
+    await page.locator('#feedback').pressSequentially('سلام');
+    expect(await others()).toEqual(before);
+  });
+
+  test('a field inside a turned block is left to its own switch', async ({ page }) => {
+    await open(page, `<!doctype html><meta charset="utf-8"><body><div id="block">این یک متن فارسی است
+      <textarea name="q">placenta accreta</textarea><textarea id="note">hello</textarea></div>`);
+    const fields = (): Promise<string[]> => page.locator('textarea').evaluateAll((elements) => elements.map((element) => element.outerHTML));
+    const before = await fields();
+    await page.evaluate(async () => {
+      (window as unknown as TestWindow).bidilens.start({ text: true, field: false });
+      for (let frame = 0; frame < 4; frame += 1) await new Promise((done) => requestAnimationFrame(done));
+    });
+    expect(await direction(page, '#block')).toBe('rtl');
+    expect(await fields()).toEqual(before);
+    await start(page);
+    expect(await direction(page, '[name="q"]')).toBe('ltr');
+    expect((await fields())[1]).toBe(before[1]);
+  });
+
+  test('a field is not touched while an input method is composing', async ({ page }) => {
+    await open(page, FIELDS.replace('سلام دنیا</textarea>', '</textarea>'));
+    await start(page);
+    const seen = await page.evaluate(async () => {
+      const field = document.querySelector<HTMLTextAreaElement>('[name="q"]')!;
+      const frames = async (): Promise<string | null> => {
+        for (let frame = 0; frame < 3; frame += 1) await new Promise((done) => requestAnimationFrame(done));
+        return field.getAttribute('dir');
+      };
+      field.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      field.value = 'سلام';
+      field.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+      document.body.append(Object.assign(document.createElement('p'), { textContent: 'نتیجه تازه' }));
+      const during = await frames();
+      field.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+      return [during, await frames()];
+    });
+    expect(seen).toEqual([null, 'rtl']);
+  });
+
+  test('removed text and removed elements leave nothing behind', async ({ page }) => {
+    await open(page, `<!doctype html><meta charset="utf-8"><body>
+      <div id="line"><span>Some longer English words here</span> سلام</div><p id="kept">این یک متن فارسی است</p><textarea name="q">سلام</textarea>`);
+    await start(page);
+    expect(await direction(page, '#line')).toBe('ltr');
+    const result = await page.evaluate(async () => {
+      const frames = async (): Promise<void> => { for (let frame = 0; frame < 4; frame += 1) await new Promise((done) => requestAnimationFrame(done)); };
+      const line = document.getElementById('line')!;
+      line.querySelector('span')!.remove();
+      await frames();
+      const turned = getComputedStyle(line).direction;
+      const kept = document.getElementById('kept')!;
+      const field = document.querySelector('textarea')!;
+      kept.remove();
+      field.remove();
+      await frames();
+      document.body.append(kept, field);
+      await frames();
+      const again = [kept.dir, field.dir];
+      // Removed in the same task as stop().
+      kept.remove();
+      field.remove();
+      (window as unknown as TestWindow).bidilens.stop();
+      document.body.append(kept, field);
+      return { turned, again, left: [kept.outerHTML, field.outerHTML, line.outerHTML].join('').includes('dir') };
+    });
+    expect(result).toEqual({ turned: 'rtl', again: ['rtl', 'rtl'], left: false });
+  });
+
   test('English on a right-to-left Google page is fixed only where it looks wrong', async ({ page }) => {
     await open(page, `<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><body style="width:400px">
       <div id="name">Wikipedia</div>

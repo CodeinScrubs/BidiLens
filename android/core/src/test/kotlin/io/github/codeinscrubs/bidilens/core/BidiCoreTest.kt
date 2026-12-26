@@ -9,6 +9,23 @@ import org.junit.Test
 
 class BidiCoreTest {
     @Test
+    fun isolatesEachParagraphOnItsOwn() {
+        for (separator in listOf("\n", "\r\n", "\u0085", "\u001c", "\u2029", "\n\n")) {
+            assertEquals("\u2067a\u2069${separator}\u2067b\u2069", isolateText("a${separator}b", BidiDirection.RTL))
+        }
+        assertEquals("\u2066a\u2028b\u2069", isolateText("a\u2028b", BidiDirection.LTR))
+        assertEquals("\u2066\u2069", isolateText("", BidiDirection.LTR))
+    }
+
+    @Test
+    fun plansTheSameIsolatesWhetherOrNotTokensVote() {
+        val text = "سلام ۱۲٫۵ دنیا"
+        val isolations = analyzeBidi(text, BidiOptions(excludeTechnicalTokens = false)).isolations
+        assertEquals(analyzeBidi(text).isolations, isolations)
+        assertEquals(1, isolations.size)
+    }
+
+    @Test
     fun strategyTransitionsUseFreshDefaultsAndPreserveOtherFields() {
         val original = BidiOptions(
             fallback = BidiDirection.RTL,
@@ -222,7 +239,7 @@ class BidiCoreTest {
     fun matchesTheSharedParityCorpus() {
         val lines = checkNotNull(javaClass.classLoader?.getResourceAsStream("native-parity.tsv"))
             .bufferedReader().readLines()
-        assertEquals(2188, lines.size)
+        assertEquals(2241, lines.size)
         val failures = lines.mapNotNull { line ->
             val (text, direction, ranges) = line.split('\t')
             val analysis = analyzeBidi(text)

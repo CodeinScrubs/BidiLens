@@ -69,9 +69,10 @@ not add direction/isolation markup. This is a scoped rendering tool, not a
 global stylesheet, a language model, or a replacement for your design system.
 
 On 4,756 mixed lines from public Persian, Arabic, Hebrew and Urdu README files,
-BidiLens chose the wrong direction for 55, `dir="auto"` for 1,202, and the best
-other npm library tested for 478. That library did better on lines from English
-files. See the [direction benchmark](docs/DIRECTION_BENCHMARK.md).
+BidiLens disagreed with the language of the file 55 times, `dir="auto"` (estimated
+with `bidi-js`) 1,202 times, and the best other npm library tested 478 times. On
+167 lines from English files that library did better: 2 against 8. See the
+[direction benchmark](docs/DIRECTION_BENCHMARK.md).
 
 **Is Google Search the problem?** The [browser extension](apps/extension/README.md)
 fixes right-to-left answers and results on English Google pages in Chromium

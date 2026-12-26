@@ -175,6 +175,16 @@ private val capitalsPattern = Regex("^[A-Z]{2,}$")
 private val fenceOpenerPattern = Regex("^ {0,3}(`{3,}|~{3,})(.*)$")
 private val fenceCloserPattern = Regex("^ {0,3}(`+|~+)[ \\t]*$")
 private val lineBreakPattern = Regex("\\r\\n|\\r|\\n")
+private val opaqueKinds = setOf(
+    TechnicalTokenKind.CODE,
+    TechnicalTokenKind.URL,
+    TechnicalTokenKind.EMAIL,
+    TechnicalTokenKind.PATH,
+    TechnicalTokenKind.COMMAND,
+    TechnicalTokenKind.MATH,
+    TechnicalTokenKind.HTML,
+)
+private val ipv6EndpointPattern = Regex("\\[[0-9A-Fa-f:]+\\](?::[0-9]{1,5}(?![0-9]))?")
 private val ipv6CharactersPattern = Regex("^[0-9A-Fa-f:]+$")
 private val hexPattern = Regex("^[0-9A-Fa-f]+$")
 private val versionPattern = Regex("${WORD_START}v?[0-9]+(?:\\.[0-9]+)++")
@@ -301,13 +311,22 @@ private fun isKnownTechnicalWord(value: String, custom: Set<String>): Boolean {
 /**
  * Reports whether capitals are the block's prose style rather than an
  * identifier signal. `PLEASE READ THIS WARNING` is emphasized natural language;
- * the same `API` token inside mixed-case prose is an acronym.
+ * the same `API` token inside mixed-case prose is an acronym. Code, URLs, paths
+ * and formulas are not prose, so their capitals do not vote.
  */
-private fun usesUppercaseProse(text: String): Boolean {
+private fun usesUppercaseProse(text: String, ranges: List<TechnicalTokenRange>): Boolean {
+    val opaque = ranges.filter { it.kind in opaqueKinds }.sortedBy { it.start }
+    var next = 0
+    var covered = 0
     var total = 0
     var capitalized = 0
     var hasLongCapitalizedWord = false
     for (match in prosePattern.findAll(text)) {
+        while (next < opaque.size && opaque[next].start <= match.range.first) {
+            covered = maxOf(covered, opaque[next].end)
+            next += 1
+        }
+        if (covered > match.range.first) continue
         total += 1
         if (match.value.all { it in 'A'..'Z' }) {
             capitalized += 1
@@ -451,6 +470,12 @@ fun findTechnicalTokenRanges(
     )
     ranges.addMatches(
         text,
+        ipv6EndpointPattern,
+        TechnicalTokenKind.NUMBER,
+        validate = { value -> isIpv6(value.substring(1, value.indexOf(']'))) },
+    )
+    ranges.addMatches(
+        text,
         phonePattern,
         TechnicalTokenKind.NUMBER,
     )
@@ -503,7 +528,7 @@ fun findTechnicalTokenRanges(
         .filter { it.matches(customIdentifierPattern) }
         .map(String::lowercase)
         .toSet()
-    val uppercaseProse = usesUppercaseProse(text)
+    val uppercaseProse = usesUppercaseProse(text, ranges)
     for (match in identifierPattern.findAll(text)) {
         if (isTechnicalIdentifier(match.value, custom, uppercaseProse)) {
             ranges.addRange(text, match.range.first, match.range.last + 1, TechnicalTokenKind.IDENTIFIER)

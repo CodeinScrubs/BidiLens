@@ -1,19 +1,20 @@
 # Direction accuracy on text BidiLens did not write
 
-Measured on 2026-12-22 with the current source, not a released package.
+Measured on 2026-12-26 with the source of that day, not a released package.
 
 The [fixture corpus](../corpus/README.md) was written alongside BidiLens, so it
-cannot show how BidiLens does on new text. This test uses 415 README files from
+cannot show how BidiLens does on new text. This test uses 413 README files from
 public GitHub repositories. The label comes from the file, not from a direction
-library: prose in a Persian README is right-to-left. No rule was changed in
-response to these results.
+library or a reader: prose in a Persian README is taken to be right-to-left. One
+rule was added after reading these files: a quotation mark inside a Hebrew
+abbreviation is not a quotation. It did not change the numbers for RTL files.
 
-Each cell is the number of lines given the wrong direction.
+Each cell is the number of lines whose direction differs from the label.
 
 | Library | Persian | Arabic | Hebrew | Urdu | English |
 |---|---:|---:|---:|---:|---:|
 | Lines | 1,512 | 1,456 | 964 | 824 | 167 |
-| BidiLens | **21 (1.4%)** | **12 (0.8%)** | **14 (1.5%)** | **8 (1.0%)** | 9 (5.4%) |
+| BidiLens | **21 (1.4%)** | **12 (0.8%)** | **14 (1.5%)** | **8 (1.0%)** | 8 (4.8%) |
 | `react-rtl-utils` 1.0.1 | 148 (9.8%) | 117 (8.0%) | 104 (10.8%) | 109 (13.2%) | **2 (1.2%)** |
 | `@rtl-resolver/core` 0.2.0 | 311 (20.6%) | 301 (20.7%) | 185 (19.2%) | 310 (37.6%) | 17 (10.2%) |
 | `dir="auto"`, by `bidi-js` 1.1.0 | 328 (21.7%) | 335 (23.0%) | 211 (21.9%) | 328 (39.8%) | 16 (9.6%) |

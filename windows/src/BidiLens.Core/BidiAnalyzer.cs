@@ -20,6 +20,8 @@ public static partial class BidiAnalyzer
     private static readonly Regex Ipv4 = Pattern(@"(?<![A-Za-z0-9_])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![A-Za-z0-9_])");
     private static readonly Regex Ipv6 = Pattern(@"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Fa-f:])");
 
+    private static readonly Regex Ipv6Endpoint = Pattern(@"\[[0-9A-Fa-f:]+\](?::[0-9]{1,5}(?![0-9]))?");
+
     private static readonly (Regex Regex, TechnicalTokenKind Kind)[] TechnicalPatterns =
     [
         (Pattern(@"(?<![\\\p{L}\p{N}_])\\b[A-Za-z0-9_-]+\\b(?![\\\p{L}\p{N}_])"), TechnicalTokenKind.Code),
@@ -32,6 +34,7 @@ public static partial class BidiAnalyzer
         (Pattern(@"(?<![A-Za-z0-9_])(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)(?:[ \t]+(?!(?:" + TechnicalCommands.ProsePattern + @")[.:]*(?![@./\\A-Za-z0-9_:=+-]))(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|""[^""\r\n]*""))+"), TechnicalTokenKind.Command),
         (Ipv4, TechnicalTokenKind.Number),
         (Ipv6, TechnicalTokenKind.Number),
+        (Ipv6Endpoint, TechnicalTokenKind.Number),
         (Pattern(@"(?<![\p{L}\p{N}_])\+?[0-9][0-9 ()-]{6,}[0-9](?![\p{L}\p{N}_])"), TechnicalTokenKind.Number),
         (Pattern(@"(?<![A-Za-z0-9_])[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}(?:[T ][0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:Z|[+-][0-9]{2}:?[0-9]{2})?)?(?![A-Za-z0-9_])"), TechnicalTokenKind.Number),
         (Pattern(@"(?<![A-Za-z0-9_])[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:\s?[AP]M)?(?![A-Za-z0-9_])", RegexOptions.IgnoreCase), TechnicalTokenKind.Number),
@@ -72,7 +75,7 @@ public static partial class BidiAnalyzer
             : [];
         var adjusted = Count(text, options, technical);
         var raw = Count(text, options with { ExcludeTechnicalTokens = false }, []);
-        var direction = Resolve(text, adjusted.Counts, adjusted.First, options);
+        var direction = Resolve(text, adjusted.Counts, adjusted.First, options, technical);
         var resolved = direction != BidiDirection.Neutral
             ? direction
             : options.Fallback != BidiDirection.Neutral ? options.Fallback : options.InheritedDirection;
@@ -89,7 +92,11 @@ public static partial class BidiAnalyzer
             raw.Counts.LeftToRight > 0 && raw.Counts.RightToLeft > 0,
             intervention,
             technical,
-            intervention ? PlanInlineIsolation(text, resolved, options, technical) : [],
+            // The option decides which letters vote, not what stays in one piece.
+            intervention
+                ? PlanInlineIsolation(text, resolved, options, options.ExcludeTechnicalTokens
+                    ? technical : FindTechnicalTokenRanges(text, options.TechnicalIdentifiers))
+                : [],
             ScanSecurity(text));
     }
 
@@ -162,6 +169,7 @@ public static partial class BidiAnalyzer
                 if (length <= 0) continue;
                 if (regex == Ipv4 && !CodeRanges.IsIpv4(match.Value)) continue;
                 if (regex == Ipv6 && !CodeRanges.IsIpv6(match.Value)) continue;
+                if (regex == Ipv6Endpoint && !CodeRanges.IsIpv6(match.Value[1..match.Value.IndexOf(']')])) continue;
                 var value = text.Substring(match.Index, length);
                 ranges.Add(new(value, match.Index, match.Index + length, kind));
             }
@@ -175,7 +183,7 @@ public static partial class BidiAnalyzer
         foreach (var pattern in LabelPatterns)
             foreach (Match match in pattern.Matches(text))
                 ranges.Add(new(match.Value, match.Index, match.Index + match.Length, TechnicalTokenKind.Identifier));
-        var uppercaseProse = UsesUppercaseProse(text);
+        var uppercaseProse = UsesUppercaseProse(text, ranges);
         foreach (Match match in IdentifierPattern().Matches(text))
         {
             var token = match.Value;
@@ -380,7 +388,8 @@ public static partial class BidiAnalyzer
         return (new(ltr, rtl), first);
     }
 
-    private static BidiDirection Resolve(string text, StrongCharacterCounts counts, BidiDirection first, BidiOptions options)
+    private static BidiDirection Resolve(
+        string text, StrongCharacterCounts counts, BidiDirection first, BidiOptions options, IReadOnlyList<TechnicalTokenRange> technical)
     {
         if (options.Strategy == BidiDetectionStrategy.LeftToRight) return BidiDirection.LeftToRight;
         if (options.Strategy == BidiDetectionStrategy.RightToLeft) return BidiDirection.RightToLeft;
@@ -389,7 +398,7 @@ public static partial class BidiAnalyzer
         if (options.Strategy is BidiDetectionStrategy.FirstStrong or BidiDetectionStrategy.StrictUax9)
             return first == BidiDirection.Neutral ? options.Fallback : first;
         if (options.ExcludeTechnicalTokens && counts.RightToLeft > 0 && counts.LeftToRight > 0
-            && GrammarEvidence.HasRtlGrammar(text))
+            && GrammarEvidence.HasRtlGrammar(text, technical))
             return BidiDirection.RightToLeft;
         if (counts.RightToLeft > counts.LeftToRight && (double)counts.RightToLeft / counts.Total >= options.MajorityThreshold)
             return BidiDirection.RightToLeft;
@@ -754,11 +763,12 @@ public static partial class BidiAnalyzer
         {
             var isolation = ordered[index];
             if (isolation.Direction != BidiDirection.LeftToRight) continue;
-            ordered[index] = isolation with
-            {
-                Start = TermSpans.TermStart(text, isolation.Start, index > 0 ? ordered[index - 1].End : 0),
-                End = TermSpans.TermEnd(text, isolation.End, index + 1 < ordered.Count ? ordered[index + 1].Start : text.Length),
-            };
+            var from = index > 0 ? ordered[index - 1].End : 0;
+            var limit = index + 1 < ordered.Count ? ordered[index + 1].Start : text.Length;
+            var start = TermSpans.TermStart(text, isolation.Start, from);
+            var end = TermSpans.TermEnd(text, isolation.End, limit);
+            if (pairs is not null) (start, end) = TermSpans.IncludeBrackets(text, start, end, pairs, from, limit);
+            ordered[index] = isolation with { Start = start, End = end };
         }
 
         var phrases = new List<IsolationSpan>();
@@ -860,13 +870,21 @@ public static partial class BidiAnalyzer
     /// identifier signal. <c>PLEASE READ THIS WARNING</c> is emphasized natural
     /// language; the same <c>API</c> token inside mixed-case prose is an acronym.
     /// </summary>
-    private static bool UsesUppercaseProse(string text)
+    private static bool UsesUppercaseProse(string text, List<TechnicalTokenRange> ranges)
     {
+        // Code, URLs, paths and formulas are not prose, so their capitals do not vote.
+        var opaque = ranges.Where(range => range.Kind is TechnicalTokenKind.Code or TechnicalTokenKind.Url
+            or TechnicalTokenKind.Email or TechnicalTokenKind.Path or TechnicalTokenKind.Command
+            or TechnicalTokenKind.Math or TechnicalTokenKind.Html).OrderBy(range => range.Start).ToList();
+        var next = 0;
+        var covered = 0;
         var total = 0;
         var capitalized = 0;
         var hasLongCapitalizedWord = false;
         foreach (Match match in ProseWordPattern().Matches(text))
         {
+            for (; next < opaque.Count && opaque[next].Start <= match.Index; next++) covered = Math.Max(covered, opaque[next].End);
+            if (covered > match.Index) continue;
             total += 1;
             if (!match.Value.All(character => character is >= 'A' and <= 'Z')) continue;
             capitalized += 1;

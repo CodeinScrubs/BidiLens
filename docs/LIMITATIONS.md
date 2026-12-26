@@ -27,7 +27,7 @@ grammar words outnumber its Latin-script function words. The word lists are
 short and closed, and they do not cover every RTL language. A fragment without a
 listed word still follows its letters: `microcytosis شدید + target cells` stays
 LTR. An English sentence that uses RTL words without quoting them can be read as
-RTL. Pass an explicit direction, or use `strategy: 'majority'` to count letters
+RTL. Quoting them, also with single quotation marks, avoids this. Pass an explicit direction, or use `strategy: 'majority'` to count letters
 only. The native ports have no separate `majority` strategy; pass an explicit
 direction there.
 
@@ -47,12 +47,20 @@ In an RTL block, an isolate covers the whole visible term: attached digits and
 symbols (`5mg`, `C++`, `Hb↓`), spaced operators, slashes and arrows
 (`p < 0.05`, `ATP → ADP`), and
 bracket or quote pairs that enclose only its direction (`GPT-4 (Turbo)`).
+A spaced hyphen or colon joins two terms only between numbers or one-letter
+names (`16 - 32`, `x - 1`, `5 : 1`). At the start of a paragraph `1 - 5` is read
+as a list number, unless a comparison follows (`3 - 4 = -1`).
 A spaced comma or colon next to a technical token (`IgM: complement`) still
 separates two isolates, which then follow the RTL sentence order. So does an
 arrow between text of both directions: in `API → سرور` the arrow keeps its shape
 and points right, although the RTL sentence continues to the left.
 Punctuation inside an ordinary phrase does not separate it. `1.API` at the start
 of a paragraph is read as a list number followed by `API`.
+
+Isolates are a flat list. In an LTR block, a range, a signed number or a time
+with AM or PM inside an RTL phrase (`مدت 10-20 دقیقه`) therefore splits the
+phrase into three neighbors. The number stays in order, but the two RTL words
+around it change places. A plain number does not split the phrase.
 
 The scanner identifies suspicious structure, not malicious intent. It does
 not implement whole-script confusable analysis or language-specific source
@@ -81,7 +89,8 @@ hydration. Default React server markup follows standard HTML newline
 normalization. Browser or OS clipboard conventions are outside this contract;
 copy the original source when exact clipboard bytes matter.
 
-The core live stream is also provisional: adversarial overlaps between `$`,
+The core live stream is also provisional: it waits for enough letters before it
+leaves the fallback direction, and adversarial overlaps between `$`,
 environment identifiers, escapes, and incomplete math can differ from the batch
 policy before `finish()`. Repeated ambiguity can trigger exact rescans and
 quadratic behavior; there is no universal linear-time streaming guarantee.
@@ -103,7 +112,7 @@ inventing translations or relabeling existing examples would not close that gap.
 The current audit branch is not a production certification. The JavaScript
 core now validates full extended-grapheme rules against pinned Unicode 17
 vectors. Native engines do not segment graphemes in general; their isolation
-ranges match the JavaScript core on every single-line vector in the shared
+ranges match the JavaScript core on the vectors in the shared
 [parity table](CONFORMANCE.md#ports). UIKit multi-paragraph bases and
 restoration remain open audit repairs. UIKit replays the latest request after
 marked text ends, which is tested only with a simulated composition. Plain Android Views and WPF

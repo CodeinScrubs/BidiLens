@@ -5,8 +5,9 @@ import type { TechnicalTokenRange } from './detect.js';
 import { COMBINING_MARK_RANGES } from './generated/bidi-ranges.js';
 import { needsBidiIntervention } from './intervention.js';
 import { graphemeRangeExpander } from './graphemes.js';
+import { requireText } from './options.js';
 import type { BidiInterventionMode } from './intervention.js';
-import { joinsTerms, pairedMarks, termEnd, termStart } from './terms.js';
+import { includeBrackets, joinsTerms, pairedMarks, termEnd, termStart } from './terms.js';
 import type { Direction, DirectionalRun, InlineIsolation } from './types.js';
 import { containsCodePoint } from './unicode-ranges.js';
 
@@ -246,6 +247,7 @@ function normalizeIsolationPlan(
       if (isolation.direction !== 'ltr') continue;
       isolation.start = termStart(text, isolation.start, ordered[index - 1]?.end ?? 0);
       isolation.end = termEnd(text, isolation.end, ordered[index + 1]?.start ?? text.length);
+      if (pairs) includeBrackets(text, isolation, pairs, ordered[index - 1]?.end ?? 0, ordered[index + 1]?.start ?? text.length);
     }
   }
   const joins = (start: number, end: number, direction: Direction): boolean =>
@@ -325,7 +327,7 @@ function withoutEnclosedNumbers(
 }
 
 export function segmentDirectionalRuns(text: string): DirectionalRun[] {
-  if (!text) return [];
+  requireText(text);
   const runs: DirectionalRun[] = [];
   let currentDirection: Direction | null = null;
   let currentText = '';

@@ -491,12 +491,36 @@ fn is_known_technical_word(value: &str, custom: &HashSet<String>) -> bool {
 /// Reports whether capitals are the block's prose style rather than an
 /// identifier signal. `PLEASE READ THIS WARNING` is emphasized natural
 /// language; the same `API` token inside mixed-case prose is an acronym.
-fn uses_uppercase_prose(text: &str) -> bool {
+fn uses_uppercase_prose(text: &str, ranges: &[RawTechnicalTokenRange]) -> bool {
+    // Code, URLs, paths and formulas are not prose, so their capitals do not vote.
+    let mut opaque: Vec<&Range<usize>> = ranges
+        .iter()
+        .filter(|range| {
+            !matches!(
+                range.kind,
+                TechnicalTokenKind::Version
+                    | TechnicalTokenKind::Hash
+                    | TechnicalTokenKind::Identifier
+                    | TechnicalTokenKind::Number
+            )
+        })
+        .map(|range| &range.byte_range)
+        .collect();
+    opaque.sort_by_key(|range| range.start);
+    let mut next = 0;
+    let mut covered = 0;
     let words = built_in_regex(r"(?-u:\b)[A-Za-z]{2,}(?-u:\b)");
     let mut total = 0usize;
     let mut capitalized = 0usize;
     let mut has_long_capitalized_word = false;
     for found in words.find_iter(text) {
+        while next < opaque.len() && opaque[next].start <= found.start() {
+            covered = covered.max(opaque[next].end);
+            next += 1;
+        }
+        if covered > found.start() {
+            continue;
+        }
         total += 1;
         if found
             .as_str()
@@ -749,6 +773,15 @@ pub fn find_technical_token_ranges(
         |value| value,
         is_ipv6,
     );
+    add_matches(
+        text,
+        &mut ranges,
+        r"(\[[0-9A-Fa-f:]+\](?::[0-9]{1,5})?)(?:$|[^0-9])",
+        TechnicalTokenKind::Number,
+        1,
+        |value| value,
+        |value| is_ipv6(value[1..].split(']').next().unwrap_or_default()),
+    );
     add_spaced_number_ranges(text, &mut ranges);
     add_matches(
         text,
@@ -863,7 +896,7 @@ pub fn find_technical_token_ranges(
         .map(|value| value.to_ascii_lowercase())
         .collect();
     let identifiers = built_in_regex(r"(?-u:\b)[A-Za-z][A-Za-z0-9_.-]*(?-u:\b)");
-    let uppercase_prose = uses_uppercase_prose(text);
+    let uppercase_prose = uses_uppercase_prose(text, &ranges);
     for found in identifiers.find_iter(text) {
         if is_technical_identifier(found.as_str(), &custom, uppercase_prose) {
             add_range(&mut ranges, found.range(), TechnicalTokenKind::Identifier);

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isUtf8 } from 'node:buffer';
 import { lstat, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { basename, extname, isAbsolute, relative, resolve } from 'node:path';
 import process from 'node:process';
@@ -349,7 +350,9 @@ function createCliProgram(state: RuntimeState): Command {
       let shouldFail = false;
 
       for (const file of files) {
-        const text = await readFile(file, 'utf8');
+        const bytes = await readFile(file);
+        const text = bytes.toString('utf8');
+        if (!isUtf8(bytes)) line(state.stderr, `bidilens: ${file} is not valid UTF-8, so controls in it can be missed.`);
         const security = scanBidiSecurity(text, { mode: options.mode });
         if (!security.findings.length) continue;
         const highestRisk = highestFindingRisk(security.findings);
@@ -403,7 +406,7 @@ function createCliProgram(state: RuntimeState): Command {
     .option('-o, --output <path>', 'output path; defaults to stdout')
     .option('--keep-low', 'preserve low-risk ALM/LRM/RLM marks')
     .action(async (file: string, options: { output?: string; keepLow?: boolean }) => {
-      const text = await readFile(resolve(state.cwd, file), 'utf8');
+      const text = decodeUtf8(await readFile(resolve(state.cwd, file)), file);
       const remove: BidiControlRisk[] = options.keepLow ? ['high', 'medium'] : ['high', 'medium', 'low'];
       const result = sanitizeBidiControls(text, { remove });
       if (options.output) {
@@ -416,6 +419,15 @@ function createCliProgram(state: RuntimeState): Command {
     });
 
   return program;
+}
+
+/** Refuses other encodings, whose bytes would be replaced when written back. */
+function decodeUtf8(bytes: Uint8Array, file: string): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new Error(`${file} is not valid UTF-8. Convert it first; nothing was written.`);
+  }
 }
 
 export async function runCli(argv: readonly string[] = process.argv, runtime: CliRuntime = {}): Promise<number> {

@@ -16,6 +16,12 @@ internal static class TermSpans
     private const string SingleOperators = "+=<>\u2264\u2265\u2260\u2248~\u00B1\u00D7\u00F7*^\u2212&/\u2190\u2192\u2194\u21D0\u21D2\u21D4\u27F5\u27F6\u27F9";
     private const string WordPrefix = "#@$\u20AC\u00A3.\u00B0\u2191\u2193";
     private const string NumberPrefix = "\u00B1~\u2248<>\u2264\u2265+\u2212-";
+    /// <summary>Signs that also open a number after a space, as in <c>≈ 38</c>.</summary>
+    private const string SpacedPrefix = "\u00B1~\u2248<>\u2264\u2265";
+    private const string Comparisons = "=<>\u2264\u2265\u2248";
+
+    /// <summary>How far to look around a spaced sign.</summary>
+    private const int Context = 24;
     private const string Suffix = "+\u2212\u00B0\u2032\u2033%\u066A\u2030#\u00AE\u2122$\u20AC\u00A3\u2191\u2193";
 
     /// <summary>
@@ -67,8 +73,40 @@ internal static class TermSpans
         return partner;
     }
 
-    /// <summary>Start of the unspaced term that <paramref name="start"/> belongs to.</summary>
+    /// <summary>Start of the term that <paramref name="start"/> belongs to, with a spaced sign.</summary>
     internal static int TermStart(string text, int start, int limit)
+    {
+        var first = UnspacedStart(text, start, limit);
+        var sign = first - 1;
+        while (sign > limit && first - sign < 3 && IsBlank(text[sign])) sign--;
+        if (sign == first - 1 || sign < limit || !SpacedPrefix.Contains(text[sign]) || !StartsNumber(text, first)) return first;
+        if (sign > 0 && text[sign - 1] is var before
+            && !IsBlank(before) && !ParagraphBreaks.Contains(before) && !"([{:".Contains(before)) return first;
+        // A Markdown quotation: "> 5 people".
+        return text[sign] == '>' && OpensParagraph(text, sign) ? first : sign;
+    }
+
+    /// <summary>
+    /// Takes in a bracket whose partner the term already holds, as in
+    /// <c>(021) 1234567</c>, and an empty argument list, as in <c>API()</c>.
+    /// </summary>
+    internal static (int Start, int End) IncludeBrackets(string text, int start, int end, int[] pairs, int from, int limit)
+    {
+        if (start > from && pairs[start - 1] >= start && pairs[start - 1] < end) start--;
+        if (end < limit && pairs[end] >= start && pairs[end] < end) end++;
+        while (end < limit && text[end] is '(' or '[')
+        {
+            var close = pairs[end];
+            if (close < end || close >= limit) break;
+            var index = end;
+            while (index < close && !LetterAt(text, index)) index++;
+            if (index < close) break;
+            end = close + 1;
+        }
+        return (start, end);
+    }
+
+    private static int UnspacedStart(string text, int start, int limit)
     {
         var first = start;
         while (first > limit && IsTight(text, first - 1)) first--;
@@ -103,6 +141,10 @@ internal static class TermSpans
         while (first < last && text[first] is (' ' or '\t')) first++;
         while (last > first && text[last - 1] is (' ' or '\t')) last--;
         if (IsOperator(text.AsSpan(first, last - first))) return true;
+        if (last - first == 1 && first > start && last < end && text[first] is '-' or '\u2013' or ':')
+            return JoinsOperands(text, start, end, text[first]);
+        // "example.com/path?x=1"
+        if (end - start == 1 && text[start] == '?') return true;
         if (first != start || last != end || start == end) return false;
         if (end - start == 1 && EndsListMarker(text, start)) return false;
         for (var index = start; index < end; index++)
@@ -112,10 +154,78 @@ internal static class TermSpans
         return true;
     }
 
+    /// <summary>
+    /// <c>3 - 4 = -1</c>, <c>16 - 32</c>, <c>5 : 1</c> and <c>x - 1</c>. A spaced
+    /// hyphen or colon is also prose punctuation, so both sides must be numbers
+    /// or one-letter names.
+    /// </summary>
+    private static bool JoinsOperands(string text, int start, int end, char mark)
+    {
+        if (mark == ':' ? !IsPlainDigit(text, end) : !StartsNumber(text, end) && !IsName(text, end)) return false;
+        if (mark != ':' && ClosesCall(text, start)) return true;
+        var first = start;
+        while (IsDigit(text, first - 1)) first--;
+        if (first == start)
+        {
+            if (mark == ':' || start == 0 || !IsName(text, start - 1) || LetterBefore(text, start - 1) || IsDigit(text, start - 2))
+                return false;
+            first--;
+        }
+        // "1 - 5 people" can be item 1 of a list; "3 - 4 = -1" cannot.
+        return start - first > 3 || !OpensParagraph(text, first) || IsCompared(text, end);
+    }
+
+    /// <summary>A name of one letter, as in <c>x - 1</c>.</summary>
+    private static bool IsName(string text, int index) =>
+        index < text.Length && char.IsAsciiLetter(text[index]) && !LetterAt(text, index + 1) && !IsDigit(text, index + 1);
+
+    /// <summary>The bracket before <paramref name="end"/> closes an argument list, as in <c>f(x)</c>.</summary>
+    private static bool ClosesCall(string text, int end)
+    {
+        if (end < 1 || text[end - 1] != ')') return false;
+        var open = end - 2;
+        while (open > 0 && end - open < Context && text[open] is not ('(' or ')')
+            && !IsBlank(text[open]) && !ParagraphBreaks.Contains(text[open])) open--;
+        return open > 0 && text[open] == '(' && (LetterBefore(text, open) || IsDigit(text, open - 1));
+    }
+
+    /// <summary>An equals sign or comparison follows the operand at <paramref name="index"/>.</summary>
+    private static bool IsCompared(string text, int index)
+    {
+        var limit = Math.Min(text.Length, index + Context);
+        var next = index;
+        for (; next < limit && !IsBlank(text[next]) && !ParagraphBreaks.Contains(text[next]); next++)
+        {
+            if (Comparisons.Contains(text[next])) return true;
+        }
+        while (next < limit && IsBlank(text[next])) next++;
+        return next < limit && Comparisons.Contains(text[next]);
+    }
+
+    private static bool IsBlank(char value) => value is ' ' or '\t' or '\u00A0' or '\u202F';
+
+    /// <summary>Reports whether only blanks precede <paramref name="index"/> in its paragraph.</summary>
+    private static bool OpensParagraph(string text, int index)
+    {
+        while (index > 0 && IsBlank(text[index - 1])) index--;
+        return index == 0 || ParagraphBreaks.Contains(text[index - 1]);
+    }
+
+    /// <summary><c>5</c>, <c>-5</c>, <c>$5</c> or <c>-$5</c>.</summary>
+    private static bool StartsNumber(string text, int index)
+    {
+        if (index < text.Length && text[index] is '+' or '-' or '\u2212') index++;
+        if (index < text.Length && text[index] is '$' or '\u20AC' or '\u00A3') index++;
+        return IsPlainDigit(text, index);
+    }
+
+    private static bool IsPlainDigit(string text, int index) =>
+        index < text.Length && (text[index] is >= '0' and <= '9' || IsRtlDigit(text[index]));
+
     private static bool IsOperator(ReadOnlySpan<char> value) => value.Length switch
     {
         1 => SingleOperators.Contains(value[0]),
-        2 => value is "==" or "<=" or ">=" or "!=" or "->" or "<-" or "=>",
+        2 => value is "==" or "<=" or ">=" or "!=" or "->" or "<-" or "=>" or "&&" or "||",
         _ => false,
     };
 

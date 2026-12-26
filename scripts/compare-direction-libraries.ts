@@ -31,20 +31,18 @@ function download(path: string): Promise<string> {
 }
 
 async function readmes(): Promise<Line[]> {
-  const cache = resolve(folder, 'readmes.json');
-  try {
-    return JSON.parse(await readFile(cache, 'utf8')) as Line[];
-  } catch {
-    const queue = sources.files.entries();
-    const files: Line[] = [];
-    await Promise.all(Array.from({ length: 8 }, async () => {
-      for (const [index, [language, path]] of queue) files[index] = { language, text: await download(path) };
-    }));
-    const missing = files.filter((file) => !file.text).length;
-    if (missing > 0) throw new Error(`${missing} of ${files.length} files could not be downloaded. Run again.`);
-    await writeFile(cache, JSON.stringify(files));
-    return files;
-  }
+  // Each path names an exact commit, so a stored text can never be out of date.
+  const cache = resolve(folder, 'readmes-by-path.json');
+  const texts = JSON.parse(await readFile(cache, 'utf8').catch(() => '{}')) as Record<string, string>;
+  if (new Set(sources.files.map(([, path]) => path)).size !== sources.files.length) throw new Error('A file is listed twice.');
+  const queue = sources.files.filter(([, path]) => !texts[path]).values();
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    for (const [, path] of queue) texts[path] = await download(path);
+  }));
+  await writeFile(cache, JSON.stringify(texts));
+  const missing = sources.files.filter(([, path]) => !texts[path]).length;
+  if (missing > 0) throw new Error(`${missing} of ${sources.files.length} files could not be downloaded. Run again.`);
+  return sources.files.map(([language, path]) => ({ language, text: texts[path]! }));
 }
 
 const count = (text: string, pattern: RegExp): number => text.match(pattern)?.length ?? 0;

@@ -83,11 +83,9 @@ export function analyzeBlock(text: string, options: AnalyzeBlockOptions = {}): B
     ? (options.inheritedDirection ?? (options.fallback === 'rtl' ? 'rtl' : 'ltr'))
     : analysis.direction;
   const isolationOptions: {
-    excludeTechnicalTokens?: boolean;
     intervention?: BidiInterventionMode;
     technicalIdentifiers?: readonly string[];
   } = {};
-  if (options.excludeTechnicalTokens !== undefined) isolationOptions.excludeTechnicalTokens = options.excludeTechnicalTokens;
   if (options.intervention !== undefined) isolationOptions.intervention = options.intervention;
   if (options.technicalIdentifiers !== undefined) {
     isolationOptions.technicalIdentifiers = options.technicalIdentifiers;
