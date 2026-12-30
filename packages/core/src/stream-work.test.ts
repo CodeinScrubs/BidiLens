@@ -43,6 +43,7 @@ describe('work per streamed character', () => {
     ['inline code', 'دستور `npm test` را اجرا کنید '],
     ['closed math', 'مقدار \\(x + 1\\) است '],
     ['acronyms after a heading in capitals', 'HTTP ', 'WARNING '],
+    ['one long chat handle', 'a', 'سلام دوستان عزیز @'],
     ['addresses', 'نشانی https://x.test/a/است را ببینید ']
   ])('reads %s a bounded number of times', (_name, unit, start = '') => {
     const text = start + unit.repeat(Math.ceil(8_000 / unit.length));

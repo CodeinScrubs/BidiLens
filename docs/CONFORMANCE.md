@@ -45,7 +45,7 @@ is right for every sentence.
 ## Ports
 
 The TypeScript core is the reference. Kotlin, Rust, Swift and .NET each check
-948 direction fixtures and the 2,241 rows of
+948 direction fixtures and the 2,245 rows of
 [`native-parity.tsv`](../corpus/README.md#native-parity-table), which hold the
 direction and exact isolation ranges. CI fails when any port differs. The rows
 include 555 of the 621 single-line official grapheme vectors beside a word. The
@@ -69,7 +69,7 @@ code units later.
 | WPF | CI, on Windows | Flow direction and restoration |
 
 Screenshots are compared only on Windows with Arial. `tests/visual/terms.spec.ts`
-reads the painted position of every character in 44 terms.
+reads the painted position of every character in 68 terms, including chat handles.
 
 ## Language coverage
 

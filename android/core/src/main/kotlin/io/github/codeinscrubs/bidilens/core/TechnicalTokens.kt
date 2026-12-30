@@ -149,6 +149,7 @@ private val htmlPattern = Regex("</?[A-Za-z][^<>\\r\\n]*>")
 private val urlPattern = Regex("$WORD_START(?:https?|ftp)://[^$WHITESPACE<>{}\"']+", RegexOption.IGNORE_CASE)
 private val absolutePathPattern = Regex("(?=[A-Za-z./~])(?<![\\p{L}\\p{N}_])(?:[A-Za-z]:[\\\\/]|\\.{0,2}/|~/)[^$WHITESPACE<>()\\[\\]{}\"'“”‘’«»]+")
 private val scopedPackagePattern = Regex("(?=@)(?<![A-Za-z0-9_@])@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*", RegexOption.IGNORE_CASE)
+private val mentionPattern = Regex("""(?=@)(?<![\p{L}\p{N}\p{M}_@.+%/-])@[A-Za-z0-9_](?:[A-Za-z0-9_.]*[A-Za-z0-9_])?""")
 private val environmentPattern = Regex("(?:\\$\\{?[A-Z_][A-Z0-9_]*\\}?|%[A-Z_][A-Z0-9_]*%)")
 private val commandPattern = Regex(
     "$WORD_START(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)" +
@@ -445,6 +446,7 @@ fun findTechnicalTokenRanges(
         scopedPackagePattern,
         TechnicalTokenKind.IDENTIFIER,
     )
+    ranges.addMatches(text, mentionPattern, TechnicalTokenKind.IDENTIFIER)
     ranges.addMatches(
         text,
         environmentPattern,

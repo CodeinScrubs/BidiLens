@@ -131,11 +131,8 @@ export class BidiStream {
   #policyTokenPendingDotSeparator = false;
   #policyTokenSegmentTechnical = false;
   #policyTokenLastWordTechnical = false;
-  #policyTokenStableTechnical: 'url' | 'email' | 'path' | 'identifier' | null = null;
-  #policyTokenStableLtr = 0;
-  #policyTokenStableRtl = 0;
-  #policyTokenStableFirstStrong: Direction = 'neutral';
-  #policyTokenStablePathIsOpenEnded = false;
+  #stableSuffix: RegExp | null = null;
+  #stableCounts = { ltr: 0, rtl: 0, firstStrong: 'neutral' as Direction };
   #policyLtr = 0;
   #policyRtl = 0;
   #policyCorrectionLtr = 0;
@@ -853,49 +850,29 @@ export class BidiStream {
         firstStrong: this.#policyTokenFirstStrong
       };
     } else {
-      const lastCharacter = this.#policyToken.at(-1)!;
-      const stableContinues = this.#policyTokenStableTechnical === 'url'
-        ? !/[<>{}"']/u.test(lastCharacter)
-        : this.#policyTokenStableTechnical === 'path'
-          ? this.#policyTokenStablePathIsOpenEnded
-            ? !/[<>()[\]{}"'“”‘’«»]/u.test(lastCharacter)
-            : /[A-Za-z0-9_.\\/-]/u.test(lastCharacter)
-          : this.#policyTokenStableTechnical === 'email'
-            ? /[A-Za-z0-9._%+-]/u.test(lastCharacter)
-            : this.#policyTokenStableTechnical === 'identifier'
-              ? /[A-Za-z0-9._/-]/u.test(lastCharacter)
-              : false;
-      if (stableContinues) {
-        counts = {
-          ltr: this.#policyTokenStableLtr,
-          rtl: this.#policyTokenStableRtl,
-          firstStrong: this.#policyTokenStableFirstStrong
-        };
+      if (this.#stableSuffix) {
+        counts = this.#stableCounts;
       } else {
-        this.#policyTokenStableTechnical = null;
         const exact = this.#countToken(this.#policyToken);
         counts = exact;
         for (const range of exact.technicalTokens) {
           if (/^[A-Z]{2,5}$/u.test(range.text) && !this.#isKnownWord(range.text)) acronym += range.text.length;
         }
-        const stableRange = exact.technicalTokens.find((range) => range.end === this.#policyToken.length
-          && (range.kind === 'url'
-            || range.kind === 'email'
-            || range.kind === 'path'
-            || (range.kind === 'identifier' && range.text.includes('/'))));
-        const stableKind = stableRange?.kind;
-        // The slashes of an incomplete URL can look like a path. Its cached
-        // prose counts are not stable: the first domain character turns the
-        // complete scheme into excluded URL evidence.
-        const pendingUrl = stableKind === 'path' && /\b(?:https?|ftp):\/\/$/iu.test(this.#policyToken);
-        if (stableKind === 'url' || stableKind === 'email'
-          || (stableKind === 'path' && !pendingUrl) || stableKind === 'identifier') {
-          this.#policyTokenStableTechnical = stableKind;
-          this.#policyTokenStableLtr = exact.ltr;
-          this.#policyTokenStableRtl = exact.rtl;
-          this.#policyTokenStableFirstStrong = exact.firstStrong;
-          this.#policyTokenStablePathIsOpenEnded = stableKind === 'path'
-            && /^(?:[A-Za-z]:[\\/]|\.{0,2}\/|~\/)/u.test(this.#policyToken);
+        const tail = exact.technicalTokens.at(-1);
+        if (tail?.end === this.#policyToken.length) {
+          if (tail.kind === 'url') this.#stableSuffix = /[^<>{}"']/u;
+          else if (tail.kind === 'email') this.#stableSuffix = /[A-Za-z0-9._%+-]/u;
+          else if (tail.kind === 'identifier') {
+            if (tail.text.includes('/')) this.#stableSuffix = /[A-Za-z0-9._/-]/u;
+            else if (tail.text.startsWith('@')) this.#stableSuffix = /[A-Za-z0-9._]/u;
+          } else if (tail.kind === 'path' && !/\b(?:https?|ftp):\/\/$/iu.test(this.#policyToken)) {
+            // The slashes after a URL scheme are not yet a stable path.
+            this.#stableSuffix = /^(?:[A-Za-z]:[\\/]|\.{0,2}\/|~\/)/u.test(this.#policyToken)
+              ? /[^<>()[\]{}"'“”‘’«»]/u : /[A-Za-z0-9_.\\/-]/u;
+          }
+          if (this.#stableSuffix) {
+            this.#stableCounts = { ltr: exact.ltr, rtl: exact.rtl, firstStrong: exact.firstStrong };
+          }
         }
       }
     }
@@ -939,6 +916,9 @@ export class BidiStream {
   #recordPolicyCharacter(character: string, target: 'token' | 'structure'): void {
     const direction = this.#classify(character);
     if (target === 'token') {
+      // A delimiter in the middle of a chunk can end a handle or path even
+      // when the last character looks like a valid continuation.
+      if (this.#stableSuffix && !this.#stableSuffix.test(character)) this.#stableSuffix = null;
       if (direction === 'ltr') this.#policyTokenLtr += 1;
       if (direction === 'rtl') this.#policyTokenRtl += 1;
       if (direction === 'ltr') {
@@ -1845,11 +1825,7 @@ export class BidiStream {
     this.#policyTokenPendingDotSeparator = false;
     this.#policyTokenSegmentTechnical = false;
     this.#policyTokenLastWordTechnical = false;
-    this.#policyTokenStableTechnical = null;
-    this.#policyTokenStableLtr = 0;
-    this.#policyTokenStableRtl = 0;
-    this.#policyTokenStableFirstStrong = 'neutral';
-    this.#policyTokenStablePathIsOpenEnded = false;
+    this.#stableSuffix = null;
   }
 
   #resetPolicyStructure(): void {

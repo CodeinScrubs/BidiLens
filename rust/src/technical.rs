@@ -754,6 +754,15 @@ pub fn find_technical_token_ranges(
         |value| value,
         |_| true,
     );
+    add_matches(
+        text,
+        &mut ranges,
+        r"(?:^|[^\p{L}\p{N}\p{M}_@.+%/-])(@[A-Za-z0-9_](?:[A-Za-z0-9_.]*[A-Za-z0-9_])?)",
+        TechnicalTokenKind::Identifier,
+        1,
+        |value| value,
+        |_| true,
+    );
     add_command_ranges(text, &mut ranges);
     add_matches(
         text,

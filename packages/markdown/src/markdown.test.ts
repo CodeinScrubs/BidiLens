@@ -4,7 +4,7 @@ import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import rehypeStringify from 'rehype-stringify';
 import MarkdownIt from 'markdown-it';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   analyzeBidiMarkdown,
   createBidiMarkdownStream,

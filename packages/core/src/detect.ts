@@ -573,6 +573,11 @@ export function scanTechnicalTokens(
     trimTechnicalPunctuation
   );
   addMatches(text, ranges, /(?<![\w@])@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*/giu, 'identifier');
+  // A standalone chat handle includes its @, but not sentence-final dots.
+  // Do not start inside an address, a path or an existing word.
+  if (text.includes('@')) {
+    addMatches(text, ranges, /(?<![\p{L}\p{N}\p{M}_@.+%/-])@[A-Za-z0-9_](?:[A-Za-z0-9_.]*[A-Za-z0-9_])?/gu, 'identifier');
+  }
   addMatches(text, ranges, /(?:\$\{?[A-Z_][A-Z0-9_]*\}?|%[A-Z_][A-Z0-9_]*%)/gu, 'identifier');
   for (const match of text.matchAll(COMMAND)) {
     const argument = /^[ \t]+('[^']*'|"[^"]*"|[^ \t]+)/u.exec(match[2]!)?.[1] ?? '';

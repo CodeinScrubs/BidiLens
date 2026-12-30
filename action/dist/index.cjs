@@ -4220,6 +4220,9 @@ function scanTechnicalTokens(text, technicalIdentifiers, capitalsAreProse) {
     trimTechnicalPunctuation
   );
   addMatches(text, ranges, /(?<![\w@])@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*/giu, "identifier");
+  if (text.includes("@")) {
+    addMatches(text, ranges, /(?<![\p{L}\p{N}\p{M}_@.+%/-])@[A-Za-z0-9_](?:[A-Za-z0-9_.]*[A-Za-z0-9_])?/gu, "identifier");
+  }
   addMatches(text, ranges, /(?:\$\{?[A-Z_][A-Z0-9_]*\}?|%[A-Z_][A-Z0-9_]*%)/gu, "identifier");
   for (const match2 of text.matchAll(COMMAND)) {
     const argument = /^[ \t]+('[^']*'|"[^"]*"|[^ \t]+)/u.exec(match2[2])?.[1] ?? "";
