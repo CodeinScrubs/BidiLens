@@ -1,5 +1,28 @@
 # @bidilens/html
 
+## 0.6.0
+
+### Patch Changes
+
+- a7dcddb: `bidilens sanitize` refuses a file that is not valid UTF-8. It replaced the bytes it could not read and reported zero removed controls. `bidilens audit` warns about such a file.
+
+  Color and hyperlink sequences no longer split a word in terminal text, so colored text has the same direction as plain text. `renderBidiHtml()` with `blockTag: 'td'` or `'th'` adds no `div` around several cells.
+- 9cdbd7d: Keep an RTL phrase whole when an English sentence quotes it with a range, a signed number or a time inside: `Notes say مدت 10-20 دقیقه today`. The number split the phrase into three isolates, and the two RTL words around it changed places. The number is now an isolate inside the phrase.
+
+  `planNestedIsolation()` is new and gives a renderer this structure. `planInlineIsolation()` and `isolations` stay flat and unchanged. Kotlin, Swift, Rust and .NET have `nestedIsolations`, which their display formatters use.
+- Updated dependencies [a7dcddb]
+- Updated dependencies [c23baa5]
+- Updated dependencies [5320909]
+- Updated dependencies [717df3c]
+- Updated dependencies [9cdbd7d]
+- Updated dependencies [a7dcddb]
+- Updated dependencies [4a3ebb3]
+- Updated dependencies [717df3c]
+- Updated dependencies [287502a]
+- Updated dependencies [a7dcddb]
+- Updated dependencies [a7dcddb]
+  - @bidilens/core@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes

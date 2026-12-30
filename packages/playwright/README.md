@@ -40,7 +40,7 @@ origin first. Clipboard support remains browser/OS dependent, so projects
 should keep selection assertions on every browser and run real clipboard
 assertions where their CI environment supports them.
 
-### Physical order on one line (source, not in npm 0.5.0)
+### Physical order on one line (0.6.0+)
 
 Use `expectTextOrder` when the paragraph may be aligned left or centered:
 the words should still appear in the correct order relative to **each other**.

@@ -1,5 +1,33 @@
 # @bidilens/markdown
 
+## 0.6.0
+
+### Patch Changes
+
+- a7dcddb: A nested list no longer decides the direction of the list item around it when the list is loose, or in `applyBidi()`. It still does for an item without text of its own.
+
+  Line breaks and code separate the words around them in every adapter. In remark, rehype and the DOM, `Discussion<br>React` was read as one word, `DiscussionReact`. The alternative text of an image decides only for a block without other text.
+- a7dcddb: Markdown-It tokens that a host edits and renders again get the direction of their new text. Attributes from the earlier render were taken for the host's own. A block that the host makes right-to-left now has its Latin text isolated.
+
+  `stableThrough` no longer includes an indented code block, which a later line can extend. `securityDelta` reports a control that replaces another one at the same position. Changing a returned `document` no longer changes later results.
+- 9cdbd7d: Keep an RTL phrase whole when an English sentence quotes it with a range, a signed number or a time inside: `Notes say مدت 10-20 دقیقه today`. The number split the phrase into three isolates, and the two RTL words around it changed places. The number is now an isolate inside the phrase.
+
+  `planNestedIsolation()` is new and gives a renderer this structure. `planInlineIsolation()` and `isolations` stay flat and unchanged. Kotlin, Swift, Rust and .NET have `nestedIsolations`, which their display formatters use.
+- 080e192: Preserve existing Markdown block directions in Markdown-It, remark and rehype. Use fixed host directions for isolation and leave automatic direction to the browser.
+- 5da044c: Exclude hidden and non-prose subtrees from remark and rehype direction inference. Keep nested lists from changing the parent item's base and reconcile tight Markdown-It list directions with the visible item.
+- Updated dependencies [a7dcddb]
+- Updated dependencies [c23baa5]
+- Updated dependencies [5320909]
+- Updated dependencies [717df3c]
+- Updated dependencies [9cdbd7d]
+- Updated dependencies [a7dcddb]
+- Updated dependencies [4a3ebb3]
+- Updated dependencies [717df3c]
+- Updated dependencies [287502a]
+- Updated dependencies [a7dcddb]
+- Updated dependencies [a7dcddb]
+  - @bidilens/core@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @bidilens/playwright
 
+## 0.6.0
+
+### Minor Changes
+
+- d56e078: Add `expectTextOrder` to check physical token order on one line, including repeated tokens and nested markup. Reject hidden or zero-area text in `expectTokenAtBaseStart` instead of accepting empty geometry as a left-edge match.
+
+### Patch Changes
+
+- a7dcddb: `expectTextOrder()` accepts text in inline boxes that ignore `content-visibility: hidden`, as browsers and `@bidilens/dom` do.
+
 ## 0.5.0
 
 ### Patch Changes

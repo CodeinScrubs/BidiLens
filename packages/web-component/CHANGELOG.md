@@ -1,5 +1,26 @@
 # @bidilens/web-component
 
+## 0.6.0
+
+### Patch Changes
+
+- a7dcddb: `applyBidi()` removes its isolates when a block becomes neutral, and keeps a selection that starts in one block and ends in another. `<bidi-message>` keeps children that are added before the element is connected.
+- 9cdbd7d: Keep an RTL phrase whole when an English sentence quotes it with a range, a signed number or a time inside: `Notes say مدت 10-20 دقیقه today`. The number split the phrase into three isolates, and the two RTL words around it changed places. The number is now an isolate inside the phrase.
+
+  `planNestedIsolation()` is new and gives a renderer this structure. `planInlineIsolation()` and `isolations` stay flat and unchanged. Kotlin, Swift, Rust and .NET have `nestedIsolations`, which their display formatters use.
+- Updated dependencies [a7dcddb]
+- Updated dependencies [c23baa5]
+- Updated dependencies [5320909]
+- Updated dependencies [717df3c]
+- Updated dependencies [9cdbd7d]
+- Updated dependencies [a7dcddb]
+- Updated dependencies [4a3ebb3]
+- Updated dependencies [717df3c]
+- Updated dependencies [287502a]
+- Updated dependencies [a7dcddb]
+- Updated dependencies [a7dcddb]
+  - @bidilens/core@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes

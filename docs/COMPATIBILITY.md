@@ -38,6 +38,21 @@ that npm accepts the version, not that every version in it was tested.
 - Text without letters is `neutral` in batch functions and `ltr` in a stream,
   because their default `fallback` differs. Set `fallback` to make them equal.
 
+## Structured content and unsupported nodes
+
+Use a text adapter only when the host can give it a string. For rich content,
+keep the original nodes and choose the direction at a visible block boundary.
+Do not stringify a component tree or feed its HTML to a plain-text renderer.
+
+| Adapter | What happens to content other than plain text |
+|---|---|
+| [React](../packages/react/README.md) | String children take precedence over `text`. For structured children, pass matching visible prose as `text` for direction. React renders the children intact; BidiLens does not walk them to insert isolates. Place `BidiIsolate` or `BidiCode` at known boundaries. |
+| [Vue](../packages/vue/README.md) | `BidiMessage` reads and renders the required `text` prop, not a default slot. Use `BidiIsolate` for a slot, or keep rich VNodes in the host and use the composables. |
+| [Svelte](../packages/svelte/README.md) | Stores return analysis for strings. They neither traverse nor render components. The host maps ranges to its own text nodes and preserves other nodes. |
+| [Web Component](../packages/web-component/README.md) | Light DOM is an initial fallback. Intervention renders plain text and temporarily detaches original nodes. Restoration is not a guarantee of focus or component state. Do not put an editor or interactive subtree inside it. |
+| [Markdown](../packages/markdown/README.md) | Use the plugin for the parsed format. Keep custom renderers, raw HTML policy and sanitization in the host. Do not infer the direction of an unknown widget from its serialized markup. |
+| [DOM](../packages/dom/README.md) | Scope the adapter to static content. Keep framework-owned, editable and opaque widgets outside its scope or explicitly exclude them. |
+
 ## Native source
 
 | Platform | Minimum | Tested |

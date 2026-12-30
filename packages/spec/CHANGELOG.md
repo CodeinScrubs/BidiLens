@@ -1,5 +1,11 @@
 # @bidilens/spec
 
+## 0.6.0
+
+### Patch Changes
+
+- a7dcddb: State how `codePoint` offsets count a lone surrogate.
+
 ## 0.5.0
 
 No changes in this release.
