@@ -182,6 +182,10 @@ describe('direction detection', () => {
       const expected = detectDirection(prefix + suffix);
       expect(stream.snapshot().direction, suffix).toBe(expected);
       expect(stream.finish().direction).toBe(expected);
+      const chunked = createBidiStream({ lockAfterStrongCharacters: 1 });
+      chunked.push(prefix);
+      expect(chunked.push(suffix).direction, suffix).toBe(expected);
+      expect(chunked.finish().direction).toBe(expected);
     }
   });
 

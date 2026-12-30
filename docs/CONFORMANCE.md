@@ -69,7 +69,7 @@ code units later.
 | WPF | CI, on Windows | Flow direction and restoration |
 
 Screenshots are compared only on Windows with Arial. `tests/visual/terms.spec.ts`
-reads the painted position of every character in 44 terms.
+reads the painted position of every character in 68 terms, including chat handles.
 
 ## Language coverage
 

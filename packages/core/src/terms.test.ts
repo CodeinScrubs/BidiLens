@@ -47,16 +47,14 @@ describe('whole visible terms', () => {
     expect(planned('5-HT چیست و چرا')).toEqual(['5-HT']);
   });
 
-  it('grows linearly on repeated terms and unbalanced pairs', () => {
+  it.each(['5mg ', '(a', 'a)', '"a', 'a.', '5-', 'س a (b) '])('grows linearly on repeated %j', (unit) => {
     const cost = (text: string): number => Math.min(...[1, 2, 3].map(() => {
       const start = performance.now();
       planInlineIsolation(text, 'rtl');
       return performance.now() - start;
     }));
-    for (const unit of ['5mg ', '(a', 'a)', '"a', 'a.', '5-', 'س a (b) ']) {
-      cost(`س ${unit.repeat(500)}`);
-      const base = Math.max(1, cost(`س ${unit.repeat(1_000)}`));
-      expect(cost(`س ${unit.repeat(8_000)}`) / base, JSON.stringify(unit)).toBeLessThan(28);
-    }
+    cost(`س ${unit.repeat(500)}`);
+    const base = Math.max(1, cost(`س ${unit.repeat(1_000)}`));
+    expect(cost(`س ${unit.repeat(8_000)}`) / base, JSON.stringify(unit)).toBeLessThan(28);
   });
 });
