@@ -30,7 +30,7 @@ react-markdown examples. [Give an agent this starting point](../AGENTS.md).
 Markdown should add the Markdown plugin to that pipeline, not flatten the
 Markdown into `BidiMessage` and then observe React's DOM.
 
-The JavaScript recipes below work with the published `0.5.0` APIs. They use
+The JavaScript recipes below work with the published `0.6.0` APIs. They use
 ESM; server-side JavaScript and the CLI require Node.js 22.12 or newer. Browser
 adapters target current standards-based browsers. Native platforms have their
 own requirements in the linked guides. Keep your existing compatible framework
@@ -217,12 +217,12 @@ Version `0.4.0` adds the `guide` command; it is **not in `0.3.3`**. To try the
 published CLI without installing it globally:
 
 ```bash
-npx --package=@bidilens/cli@0.5.0 bidilens guide react
-npx --package=@bidilens/cli@0.5.0 bidilens guide dom --json
+npx --package=@bidilens/cli@0.6.0 bidilens guide react
+npx --package=@bidilens/cli@0.6.0 bidilens guide dom --json
 ```
 
 `npx` downloads the package when needed; the guide command itself is offline.
-With CLI `0.5.0` installed, run `bidilens guide`, `bidilens guide react`, or
+With CLI `0.6.0` installed, run `bidilens guide`, `bidilens guide react`, or
 `bidilens guide dom --json`. From a source checkout:
 
 ```bash

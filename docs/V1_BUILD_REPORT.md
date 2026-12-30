@@ -1,10 +1,7 @@
 # BidiLens current verification and release report
 
-The 0.6.0 source candidate contains 948 canonical cases. The records below
-describe earlier releases; a version bump is not proof of publication.
-
 > This report separates verified publication from broader production claims.
-> [Web/npm `0.5.0`](releases/npm-0.5.0.md) and Android `0.1.2` are public,
+> [Web/npm `0.6.0`](releases/npm-0.6.0.md) and Android `0.1.2` are public,
 > with protected publication and registry-only consumer checks. That does not
 > certify every language, device, accessibility path, or downstream application.
 
@@ -17,8 +14,8 @@ the unpublished audit-branch repairs. See the [latest repair ledger](audit-repai
 and [27-claim review](EXTERNAL_REVIEW_27_CLAIMS_2026_09.md) for current gates.
 
 **December npm `0.5.0`:** 947 canonical cases, including six curated
-Persian/English regressions. The current source has 948; the added case is not in
-that package. See the [verification record](releases/npm-0.5.0.md)
+Persian/English regressions. The extra case in [npm `0.6.0`](releases/npm-0.6.0.md)
+brings the CLI corpus to 948. See the [verification record](releases/npm-0.5.0.md)
 and [release review](release-review-2026-12-03.md) for the evidence boundaries.
 
 ## Historical 0.4.0 release evidence — 2026-09-07
@@ -262,7 +259,7 @@ native/desktop ideas found in sibling documentation are retained in the
 
 ## Release decision
 
-The [`0.5.0` web packages](releases/npm-0.5.0.md) and Android `0.1.2` modules are published for
+The [`0.6.0` web packages](releases/npm-0.6.0.md) and Android `0.1.2` modules are published for
 **maintainer-controlled, bounded pilots**. npm and Maven publication and
 registry verification are recorded above. The historical `v0.4.0` and
 `android-v0.1.2` annotated tags and immutable releases remain unchanged.

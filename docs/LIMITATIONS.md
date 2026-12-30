@@ -186,7 +186,7 @@ device dependent.
 Alignment and direction are separate policies. `physicalLeft`/`left` keeps
 Persian or other RTL text on the left side while preserving an RTL paragraph
 base. Defaults vary by adapter: React, Vue, and the DOM helper stylesheet
-inherit host alignment in the unreleased source repairs; native adapters can
+inherit host alignment in 0.6.0; native adapters can
 use content-relative `start`. Set alignment explicitly when the host contract
 requires a particular physical edge. BidiLens does not mirror an entire
 screen or override unrelated layout containers.

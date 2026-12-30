@@ -3,7 +3,7 @@
 This page says which behavior follows a published standard, which is a BidiLens
 heuristic, and what has not been verified. It describes the current source, not
 a released package. Release evidence is in
-[npm 0.5.0](releases/npm-0.5.0.md).
+[npm 0.6.0](releases/npm-0.6.0.md).
 
 BidiLens does not reorder text. The browser or native text engine runs the
 Unicode Bidirectional Algorithm (UAX #9). BidiLens chooses a base direction and
@@ -89,8 +89,9 @@ Sindhi, Syriac, Divehi and Yiddish have no dedicated fixtures.
 ## Not verified
 
 - Judgment of the expected results by native readers.
-- Physical phones and tablets, and Android versions other than API 35.
+- Physical phones and tablets. CI targets an API 35 emulator; the
+  [historical API 36.1 run](V1_BUILD_REPORT.md) is not current release evidence.
 - Real input methods, dictation and third-party keyboards.
-- Screen-reader output.
+- Screen-reader output. See the [manual observation protocol](ACCESSIBILITY.md#record-one-reproducible-observation).
 - Accuracy on chat, medical or news text. The corpus is a regression set; the
   [direction benchmark](DIRECTION_BENCHMARK.md) covers README files only.

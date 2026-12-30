@@ -34,7 +34,7 @@ matrix. Neither provides a universal latency certification.
 ## Current measurement (2026-12-25)
 
 One run of `pnpm run benchmark` on Windows 10.0.19045 x64, Node.js 25.2.1, and an
-Intel Core i7-4810MQ at 2.80 GHz. The source is unreleased.
+Intel Core i7-4810MQ at 2.80 GHz. This measurement predates the 0.6.0 release.
 
 | Workload | Average | Full reparse on every chunk |
 | --- | ---: | ---: |

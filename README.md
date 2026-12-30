@@ -4,8 +4,8 @@
 
 # BidiLens
 
-> Source candidate: [0.6.0](CHANGELOG.md). See the migration notes before
-> upgrading. The verified npm release below is separate from this source build.
+> [0.6.0 is on npm](docs/releases/npm-0.6.0.md). Read the [migration notes](CHANGELOG.md)
+> if your app depends on letter-count direction or a specific text alignment.
 
 **Render Persian, Arabic, Hebrew, and English together—without reversing your text.**
 
@@ -36,8 +36,8 @@ For a known field, native HTML may be enough. For an AI chat product,
 start with one answer behind a flag. The optional planner and browser
 checks add **no production dependency** and require no model or service.
 The examples cover plain React streams and already-parsed Markdown separately.
-The [Markdown source fixes](packages/markdown/README.md#host-direction-in-this-checkout)
-for authored directions, hidden content and nested lists postdate npm 0.5.0.
+The [Markdown fixes](packages/markdown/README.md#host-direction-in-this-checkout)
+for authored directions, hidden content and nested lists are available in npm 0.6.0.
 
 ## Try it on one message
 
@@ -86,11 +86,11 @@ browsers and Firefox. It is not in a store yet, so you load it yourself.
 recipes, compatibility checks, and rollback. You do not need every package
 or a project-wide RTL migration.
 
-**Available today:** JavaScript/web packages on npm (`0.5.0`) and Android on
+**Available today:** JavaScript/web packages on npm (`0.6.0`) and Android on
 Maven Central (`0.1.2`). Swift/iOS, .NET/Windows, and Rust remain source-level
 integrations with separate validation limits; they are not registry releases.
 
-The [npm verification record](docs/releases/npm-0.5.0.md) identifies the
+The [npm verification record](docs/releases/npm-0.6.0.md) identifies the
 published web source and tarballs. The [audit repair ledger](docs/audit-repair-status.md)
 records earlier fixes and evidence, including remaining native paragraph
 and platform-validation gaps. The [conformance report](docs/CONFORMANCE.md)
@@ -106,11 +106,11 @@ tests, integration recipes and a bounded pilot checklist.
 <summary>Release provenance and platform validation details</summary>
 
 > [!IMPORTANT]
-> The JavaScript/web `0.5.0` release is public across all 12 `@bidilens/*`
-> packages. The [verification record](docs/releases/npm-0.5.0.md) links to
+> The JavaScript/web `0.6.0` release is public across all 12 `@bidilens/*`
+> packages. The [verification record](docs/releases/npm-0.6.0.md) links to
 > the exact protected source, tarball hashes, SLSA provenance checks, and
-> registry-only consumer results. Version `0.5.0` fixes React and Markdown
-> rendering boundaries while preserving ordinary LTR behavior.
+> registry-only consumer results. Version `0.6.0` uses sentence grammar,
+> keeps mentions out of direction votes, and preserves nested number ranges.
 > Native Android core, Views, and Compose remain at signed Maven Central
 > version `0.1.2`, published separately from commit
 > `51dcd971efa5873a393b90cb6311c73f4315b8e8`. Their AARs, sample APK,
@@ -274,9 +274,9 @@ reordering and shaping; BidiLens supplies the application structure they need.
 
 All public packages are ESM-only, require maintained Node.js 22.12 or newer for
 server-side use, include declarations, a package README, license, and runnable example.
-Browser packages target current standards-based browsers. The complete `0.5.0`
+Browser packages target current standards-based browsers. The complete `0.6.0`
 package set is [published under the `@bidilens` npm scope](https://www.npmjs.com/org/bidilens);
-the prior `0.4.0`, `0.3.3`, `0.3.2`, and `0.3.1` sets remain available.
+the prior `0.5.0`, `0.4.0`, `0.3.3`, `0.3.2`, and `0.3.1` sets remain available.
 
 ## Consumer install
 
@@ -298,7 +298,7 @@ For a no-build browser page, the published Web Component also exposes a
 standalone entry that bundles the core and needs no import map:
 
 ```html
-<script type="module" src="https://unpkg.com/@bidilens/web-component@0.5.0"></script>
+<script type="module" src="https://unpkg.com/@bidilens/web-component@0.6.0"></script>
 <bidi-message text="React یک کتابخانه جاوااسکریپت بسیار محبوب است."></bidi-message>
 ```
 

@@ -100,7 +100,7 @@ browser passes are separate evidence; validate the actual downstream surface.
 Use the [gallery](problem-gallery/README.md), [case documentation](SCREENSHOT_CASES.md),
 [HTML source pairs](problem-gallery/index.json) and
 [fixture module](../scripts/fixtures/chatgpt-mobile-oct2.ts). The captures use the
-current **unreleased source branch**, not a claim about installed registry versions.
+repository source, not the installed registry tarballs.
 
 ```bash
 pnpm install --frozen-lockfile
