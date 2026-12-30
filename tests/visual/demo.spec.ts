@@ -4,12 +4,11 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { expectBidiBlock } from '../../packages/playwright/src/index.js';
 
-const DEMO_ORIGIN = 'http://127.0.0.1:4173';
 const FLAGSHIP = 'React یک کتابخانه جاوااسکریپت بسیار محبوب است.';
 const SHARED = 'The Persian word کتاب means “book”.';
 
 test('responsive panel headers do not clip controls in either UI language', async ({ page }) => {
-  await page.goto(DEMO_ORIGIN);
+  await page.goto('/');
   for (const language of ['en', 'fa']) {
     if (language === 'fa') await page.getByRole('button', { name: 'فارسی' }).click();
     for (const width of [320, 390, 768, 1024, 1280, 1440]) {
@@ -29,7 +28,7 @@ test('responsive panel headers do not clip controls in either UI language', asyn
 });
 
 test('selected policy drives the rendered Markdown preview', async ({ page }) => {
-  await page.goto(DEMO_ORIGIN);
+  await page.goto('/');
   await page.getByLabel('Load a mixed-direction preset').selectOption('flagship');
   const paragraph = page.locator('.markdown-body p');
   await expect(paragraph).toHaveCSS('direction', 'rtl');
@@ -40,7 +39,7 @@ test('selected policy drives the rendered Markdown preview', async ({ page }) =>
 });
 
 test('English content stays LTR inside the Persian-language UI', async ({ page }) => {
-  await page.goto(DEMO_ORIGIN);
+  await page.goto('/');
   await page.getByLabel('Input Markdown').fill('Ordinary English prose.');
   await page.getByRole('button', { name: 'فارسی' }).click();
   await expect(page.locator('main')).toHaveAttribute('dir', 'rtl');
@@ -56,7 +55,7 @@ test('completed streams reconcile direction and the demo renders without app err
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   const source = `Ordinary English ${'این جمله فارسی است و باید راست به چپ باشد. '.repeat(3)}`;
-  await page.goto(DEMO_ORIGIN);
+  await page.goto('/');
   await expect(page).toHaveTitle(/BidiLens/);
   await expect(page.locator('.hero h1')).toBeVisible();
   await expect(page.locator('vite-error-overlay')).toHaveCount(0);
@@ -103,7 +102,7 @@ test('falls back when the browser clipboard API never settles', async ({ page })
       }
     });
   });
-  await page.goto(DEMO_ORIGIN);
+  await page.goto('/');
   await page.getByLabel('Load a mixed-direction preset').selectOption('flagship');
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
 
@@ -130,7 +129,7 @@ test('exercises the offline bilingual playground, controls, corpus, copy, and ex
     await readFile(new URL('../../corpus/cases.json', import.meta.url), 'utf8')
   ) as unknown[];
   const initialHash = new URLSearchParams({ text: SHARED }).toString();
-  await page.goto(`${DEMO_ORIGIN}/#${initialHash}`);
+  await page.goto(`/#${initialHash}`);
 
   const input = page.getByLabel('Input Markdown');
   const direction = page.locator('.metric').filter({ hasText: 'Direction' }).locator('strong');
