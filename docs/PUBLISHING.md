@@ -1,5 +1,8 @@
 # Publishing checklist
 
+The 0.6.0 source candidate is prepared for all 12 packages. Do not mark it
+as published until the protected run and independent registry checks pass.
+
 The canonical source is published at
 [`CodeinScrubs/BidiLens`](https://github.com/CodeinScrubs/BidiLens). This
 checklist records the completed web/npm `0.5.0` and Android/Maven `0.1.2`

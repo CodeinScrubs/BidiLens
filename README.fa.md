@@ -4,6 +4,9 @@
 
 # BidiLens
 
+> کد مخزن برای [نسخهٔ 0.6.0](CHANGELOG.md) آماده شده است. پیش از ارتقا، تغییرات
+> تشخیص جهت متن را بخوانید. انتشار تأییدشده در npm جداگانه گزارش می‌شود.
+
 **نمایش متن ترکیبی فارسی، عربی، عبری و انگلیسی—بدون برعکس‌کردن متن اصلی.**
 
 [![CI](https://github.com/CodeinScrubs/BidiLens/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeinScrubs/BidiLens/actions/workflows/ci.yml)

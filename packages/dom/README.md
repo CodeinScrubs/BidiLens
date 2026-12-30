@@ -53,7 +53,7 @@ the value BidiLens already owns, that same-value assignment is not observable
 through the DOM. Call `restoreBidi(root)` before that handoff; subsequent author
 styles are then entirely outside BidiLens ownership.
 
-## Cleanup boundaries (unreleased)
+## Cleanup boundaries
 
 Direction evidence and isolation omit `script`, `style`, `template`, and
 currently unrendered subtrees (`display: none`, including normal `hidden`
@@ -90,7 +90,7 @@ wrappers from the visited blocks without removing authored wrappers or
 disabling the separate code policy. Use `includeRoot: true` if the root
 itself is the code element to annotate and later restore.
 
-## Extending selectors (unreleased)
+## Extending selectors
 
 `DEFAULT_BLOCK_SELECTOR` and `DEFAULT_CODE_SELECTOR` expose the adapter's
 default selector strings. Extend them per call without changing global state:

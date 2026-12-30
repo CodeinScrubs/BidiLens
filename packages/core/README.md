@@ -74,7 +74,7 @@ integrations remain the preferred path for structured documents. Use
 `first-strong` or `strict-uax9` only when compatibility with first-strong host
 behavior is required.
 
-In the repository source (not npm 0.5.0), a standalone ASCII handle like
+Starting in 0.6.0, a standalone ASCII handle like
 `@sample.user` counts as an identifier, not English prose. In
 `سلام @sample.user.` the reply is RTL, the handle reads LTR including its
 `@`, and the final period belongs to the sentence. This is a layout heuristic,
@@ -134,7 +134,7 @@ documented clamping behavior.
 Run the packaged example after building with
 `pnpm --filter @bidilens/core example`.
 
-## Control diagnostics (unreleased)
+## Control diagnostics
 
 `BIDI_CONTROLS` names the 12 Unicode `Bidi_Control` characters and the six
 deprecated formatting controls U+206A–U+206F already recognized by the scanner.

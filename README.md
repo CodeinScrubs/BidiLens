@@ -4,6 +4,9 @@
 
 # BidiLens
 
+> Source candidate: [0.6.0](CHANGELOG.md). See the migration notes before
+> upgrading. The verified npm release below is separate from this source build.
+
 **Render Persian, Arabic, Hebrew, and English together—without reversing your text.**
 
 [![CI](https://github.com/CodeinScrubs/BidiLens/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeinScrubs/BidiLens/actions/workflows/ci.yml)

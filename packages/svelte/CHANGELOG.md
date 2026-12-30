@@ -1,5 +1,22 @@
 # @bidilens/svelte
 
+## 0.6.0
+
+### Patch Changes
+
+- Updated dependencies [a7dcddb]
+- Updated dependencies [c23baa5]
+- Updated dependencies [5320909]
+- Updated dependencies [717df3c]
+- Updated dependencies [9cdbd7d]
+- Updated dependencies [a7dcddb]
+- Updated dependencies [4a3ebb3]
+- Updated dependencies [717df3c]
+- Updated dependencies [287502a]
+- Updated dependencies [a7dcddb]
+- Updated dependencies [a7dcddb]
+  - @bidilens/core@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes

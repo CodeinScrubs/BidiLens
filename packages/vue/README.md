@@ -20,7 +20,7 @@ const stream = useBidiStream(answer);
 
 Use `text-align="left"` when an RTL paragraph must stay physically left
 aligned. Direction detection and inline isolation still run normally.
-In the unreleased source, alignment is omitted by default so host classes and
+In 0.6.0, alignment is omitted by default so host classes and
 inherited alignment remain effective. Use `text-align="start"` explicitly for
 content-relative alignment.
 

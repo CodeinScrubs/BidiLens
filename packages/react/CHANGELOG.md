@@ -1,5 +1,28 @@
 # @bidilens/react
 
+## 0.6.0
+
+### Patch Changes
+
+- 9cdbd7d: Keep an RTL phrase whole when an English sentence quotes it with a range, a signed number or a time inside: `Notes say مدت 10-20 دقیقه today`. The number split the phrase into three isolates, and the two RTL words around it changed places. The number is now an isolate inside the phrase.
+
+  `planNestedIsolation()` is new and gives a renderer this structure. `planInlineIsolation()` and `isolations` stay flat and unchanged. Kotlin, Swift, Rust and .NET have `nestedIsolations`, which their display formatters use.
+- a7dcddb: `StreamingBidiMessage` keeps its direction when an answer ends with a line break. A finished Persian answer turned left-to-right when the last newline arrived.
+
+  It now follows the same policy props as `BidiMessage` (`strategy`, `fallback`, `technicalIdentifiers` and others); `streamOptions` wins where both are set. A non-finite number in `streamOptions` throws on an update too. When `children` is a string, its direction is read from that string, not from a different `text`.
+- Updated dependencies [a7dcddb]
+- Updated dependencies [c23baa5]
+- Updated dependencies [5320909]
+- Updated dependencies [717df3c]
+- Updated dependencies [9cdbd7d]
+- Updated dependencies [a7dcddb]
+- Updated dependencies [4a3ebb3]
+- Updated dependencies [717df3c]
+- Updated dependencies [287502a]
+- Updated dependencies [a7dcddb]
+- Updated dependencies [a7dcddb]
+  - @bidilens/core@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

@@ -43,7 +43,7 @@ rehype plugins also exclude nested lists from their parent item's evidence.
 They leave subtrees marked with the HTML hidden attribute, scripts, styles,
 templates and textareas alone. They cannot evaluate the CSS cascade.
 
-These changes are newer than npm 0.5.0. On that release, keep host-directed
+These changes are in 0.6.0. On 0.5.0, keep host-directed
 blocks outside the automatic transform or handle them in a dedicated host
 renderer. Check the actual rendered direction and isolation in either case.
 
