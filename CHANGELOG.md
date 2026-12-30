@@ -3,6 +3,21 @@
 All notable changes to this project are recorded here. The complete package set
 is published under the public `@bidilens` npm scope.
 
+## 0.6.0 — source candidate
+
+- **Direction change:** the default policy uses sentence grammar before letter
+  counts in mixed text. Use `strategy: 'majority'` for letter-count behavior.
+  Standalone ASCII mentions no longer vote as English prose. Streaming now
+  handles a delimiter in the middle of a chunk after a mention.
+- Keep numbers, operators and paired punctuation in technical terms; use
+  `planNestedIsolation` for phrases containing opposite-direction values.
+  Respect grapheme boundaries and keep adjacent emoji outside words.
+- Preserve host direction, hidden content, alignment and nested list boundaries
+  in the relevant adapters. See [compatibility](docs/COMPATIBILITY.md) before
+  migrating custom renderers.
+- Add `expectTextOrder` for single-line Playwright checks, and expand the shared
+  native parity suite. Native publication is separate from this npm release.
+
 ## 0.5.0 — 2026-12-03
 
 [Verified npm publication and package hashes](docs/releases/npm-0.5.0.md).

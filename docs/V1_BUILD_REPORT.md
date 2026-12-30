@@ -1,5 +1,8 @@
 # BidiLens current verification and release report
 
+The 0.6.0 source candidate contains 948 canonical cases. The records below
+describe earlier releases; a version bump is not proof of publication.
+
 > This report separates verified publication from broader production claims.
 > [Web/npm `0.5.0`](releases/npm-0.5.0.md) and Android `0.1.2` are public,
 > with protected publication and registry-only consumer checks. That does not
