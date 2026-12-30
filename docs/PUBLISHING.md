@@ -1,15 +1,18 @@
 # Publishing checklist
 
-The 0.6.0 source candidate is prepared for all 12 packages. Do not mark it
-as published until the protected run and independent registry checks pass.
-
 The canonical source is published at
 [`CodeinScrubs/BidiLens`](https://github.com/CodeinScrubs/BidiLens). This
-checklist records the completed web/npm `0.5.0` and Android/Maven `0.1.2`
+checklist records the completed web/npm `0.6.0` and Android/Maven `0.1.2`
 releases, preserves earlier publication evidence, and defines the controls
 required for future releases.
 
-## Current verified npm release — 2026-12-03
+## Current verified npm release — 2026-12-30
+
+[All 12 npm packages at 0.6.0](releases/npm-0.6.0.md) were checked against the
+exact publication artifacts and installed together in a registry-only project.
+The npm release does not change the native package versions.
+
+## Historical npm `0.5.0` release — 2026-12-03
 
 [npm `0.5.0` is public and independently verified](releases/npm-0.5.0.md)
 for the fixed group of all 12 packages. The report identifies the protected
@@ -168,7 +171,7 @@ new version.
 - MIT project license plus Unicode and imported-corpus notices;
 - human-controlled release preparation and protected npm publication
   workflows;
-- all 12 `@bidilens/*@0.5.0` packages published publicly with SLSA provenance;
+- all 12 `@bidilens/*@0.6.0` packages published publicly with SLSA provenance;
 - retained release tarballs whose SHA-512 values match the public registry;
 - per-package GitHub OIDC trusted publishers bound to `publish.yml` and the
   protected `npm-release` environment;
@@ -254,6 +257,11 @@ git status --short
 React hydration on React 18 and 19, package types, packed Markdown-It 13/14/15
 compatibility, dependency audit, SBOM validation, performance budgets, and the
 clean-release gate.
+
+The visual tests start a dedicated local demo server on `127.0.0.1:14173`.
+If the port is occupied, set `BIDILENS_VISUAL_PORT` to another unused port.
+The suite deliberately refuses to reuse a running server. To diagnose a busy
+machine after building the fixtures, run `pnpm exec playwright test --workers=2`.
 
 `release:check` rejects a dirty tree, packs each public package, checks files
 and dependency protocols, installs all local tarballs into a temporary strict

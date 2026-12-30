@@ -3,9 +3,9 @@
 **Historical evidence date** 2026-09-02
 
 The 932-case counts, version matrices and milestone results below describe
-the September snapshot. The December [release evidence](releases/npm-0.5.0.md)
+the September snapshot. The [npm 0.6.0 release evidence](releases/npm-0.6.0.md)
 covers 948 direction cases. The [corpus guide](../corpus/README.md) separates
-logical assertions from browser measurements. For newer source-only behavior,
+logical assertions from browser measurements. For host-directed content,
 see the [Markdown guide](../packages/markdown/README.md#host-direction-in-this-checkout).
 
 This file maps the binding “Ultimate Build Instruction — Cross-Platform

@@ -1,6 +1,6 @@
 # Maintainer outreach kit
 
-BidiLens web `0.5.0` and signed Android `0.1.2` are published for source review
+BidiLens web `0.6.0` and signed Android `0.1.2` are published for source review
 and bounded pilots. Android has emulator and public-consumer evidence;
 physical-device/OEM/IME/TalkBack and production validation remain pending.
 Neither availability is evidence of adoption. Contact maintainers with one
@@ -40,7 +40,7 @@ missing external validation are documented explicitly.
 
 The [mobile rendering packet](MIXED_DIRECTION_ENGINEERING_BRIEF.md) and
 [problem gallery](problem-gallery/README.md) illustrate cases for a bounded
-pilot. The [npm report](releases/npm-0.5.0.md) identifies the shipped web
+pilot. The [npm report](releases/npm-0.6.0.md) identifies the shipped web
 source separately from native and downstream validation.
 
 Would you be open to reviewing a small, reversible pilot in [specific renderer
@@ -54,7 +54,7 @@ Thank you,
 
 - Problem and quick start: [README](../README.md)
 - Published packages: [`@bidilens` on npm](https://www.npmjs.com/org/bidilens)
-- Versioned web release: [verified npm `0.5.0`](releases/npm-0.5.0.md)
+- Versioned web release: [verified npm `0.6.0`](releases/npm-0.6.0.md)
 - Versioned Android release: [`android-v0.1.2` on GitHub](https://github.com/CodeinScrubs/BidiLens/releases/tag/android-v0.1.2)
 - Native Android integration: [Android guide](../android/README.md)
 - Apple integration: [SwiftUI/UIKit guide](../apple/README.md)
@@ -77,7 +77,7 @@ pnpm run test:visual
 pnpm run release:check
 ```
 
-For an initial web review, install `@bidilens/core@0.5.0`; for Android, use one
+For an initial web review, install `@bidilens/core@0.6.0`; for Android, use one
 exact `io.github.codeinscrubs.bidilens:*:0.1.2` coordinate. Ask for confirmation
 of the host bug, feedback on the API boundary, or permission to prepare a small
 draft pull request. Do not claim universal rendering, zero defects,
@@ -92,7 +92,7 @@ package and no published NuGet or Swift registry artifact. A shared-corpus or
 host-native contribution may be preferable to installing BidiLens.
 
 The September messages describe the 932 fixtures in web `0.4.0`.
-For current web claims, use the [verified npm 0.5.0 report](releases/npm-0.5.0.md).
+For current web claims, use the [verified npm 0.6.0 report](releases/npm-0.6.0.md).
 Check Android evidence against its own release before citing a web repair.
 
 ## Pilot scope

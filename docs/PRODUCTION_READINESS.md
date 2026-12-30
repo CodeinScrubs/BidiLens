@@ -7,15 +7,15 @@ renderer, test exact source/copy/alignment behavior in that host, and roll out
 with an explicit rollback. No comparison establishes that one toolkit is best
 for every developer, renderer, or language.
 
-**December update:** [npm `0.5.0` is published and verified](releases/npm-0.5.0.md).
-The October distribution and source statuses below are historical. Platform,
+**2026-12-30 update:** [npm `0.6.0` is published and verified](releases/npm-0.6.0.md).
+The web row reflects that release; the October audit remains historical. Platform,
 language, accessibility, and downstream validation boundaries still apply.
 
 ## Which code was examined
 
 This review started from audit revision `74fe1ad` on draft
-[PR #162](https://github.com/CodeinScrubs/BidiLens/pull/162), which is newer
-than the public `main` revision `ad7cf20`. At review time, PR #162 and the
+[PR #162](https://github.com/CodeinScrubs/BidiLens/pull/162), which was newer
+than the then-public `main` revision `ad7cf20`. At review time, PR #162 and the
 outreach documentation [PR #163](https://github.com/CodeinScrubs/BidiLens/pull/163)
 each had 25 successful hosted checks and remained unmerged drafts. Those
 checks validate their recorded heads; they do not validate the changes added
@@ -24,7 +24,7 @@ results without treating them as current certification.
 
 | Surface | Distribution | What is still required |
 | --- | --- | --- |
-| JavaScript/web | npm `0.5.0`, ESM, Node ≥22.12 | Release the newer reviewed repairs, exercise the downstream renderer, complete accessibility and native-language review |
+| JavaScript/web | npm `0.6.0`, ESM, Node ≥22.12 | Exercise the downstream renderer, complete accessibility and native-language review |
 | Android Kotlin/Views/Compose | Maven Central `0.1.2` | Release newer source repairs, physical-device/OEM/IME/TalkBack tests and a downstream pilot |
 | Swift/UIKit/SwiftUI | Source package and Apple CI | Repair independent paragraph bases/restoration, validate the composition guard on Apple hosts/devices, VoiceOver validation and distribution decision |
 | .NET/WPF | Source projects and Windows CI | Broader ownership/inheritance/IME/accessibility validation, native cluster parity, NuGet release decision |

@@ -16,7 +16,7 @@ implementation or adoption claim.
   packages;
 - real typed framework/renderer integrations, SSR tests, examples, and
   package-local assertion depth;
-- 947 schema-validated fixtures in the published npm `0.5.0` corpus, with
+- 948 schema-validated fixtures in the published npm `0.6.0` corpus, with
   native-review metadata and 196 attributed comparison-project seeds awaiting
   native review;
 - Chromium, Firefox, and WebKit visual/geometry/selection tests, structured
@@ -30,7 +30,7 @@ implementation or adoption claim.
   isolated consumer install/runtime/CLI execution, audit, and validated SBOM.
 - public npm packages with SLSA provenance, registry-integrity verification,
   and a protected human-approved release workflow. See the
-  [`0.5.0` verification record](releases/npm-0.5.0.md) and earlier GitHub releases.
+  [`0.6.0` verification record](releases/npm-0.6.0.md) and earlier GitHub releases.
 - native Android Kotlin core, Views and Compose adapters, photographed-case
   sample, generated source corpus (948 source cases; Maven `0.1.2`
   evidence remains at 932), JVM/Robolectric tests, lint/AAR/APK gates,

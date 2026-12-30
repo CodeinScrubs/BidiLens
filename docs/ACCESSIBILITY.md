@@ -48,6 +48,38 @@ The following must be executed and recorded for any broad production claim:
 
 No item in that laboratory matrix is claimed complete in this repository.
 
+### Record one reproducible observation
+
+For [#189](https://github.com/CodeinScrubs/BidiLens/issues/189) and
+[#187](https://github.com/CodeinScrubs/BidiLens/issues/187), use synthetic
+messages, not private chats. Test the same build with the adapter off and on.
+
+1. Use `React یک کتابخانه جاوااسکریپت بسیار محبوب است.` and
+   `The Persian word کتاب means “book”.` in separate blocks. Repeat with
+   physical left alignment and with logical start alignment. In the first case
+   the English name should start the RTL sentence on its right; the final
+   period belongs at the other end. In the second, read the English sentence
+   from the left and keep the Persian word intact. Do not score alignment as
+   direction.
+2. On hardware, enter the text using a keyboard, then repeat by dictation.
+   Change language mid-sentence, move the caret, replace a selection, undo
+   and paste into a plain-text field. Compare the committed string to what
+   the input method produced, not an idealized transcript. Record unexpected
+   cursor jumps, lost composition and any generated characters separately.
+3. With a screen reader enabled, record the actual sequence heard at word and
+   line granularity, including whether a language change interrupts navigation.
+   Mark untested steps explicitly. A screenshot cannot establish spoken order.
+
+```text
+Build/commit and adapter:
+Physical device or simulator, OS, browser/app, locale:
+Keyboard or dictation provider, screen reader and voice:
+Synthetic input, direction and alignment settings:
+Expected order and reviewer language:
+Adapter off / on: visual, spoken, caret and copy results:
+Pass, fail or not tested for each check; reproduction steps:
+```
+
 ## Host responsibilities
 
 The host must retain semantic headings/lists/tables, expose meaningful labels,

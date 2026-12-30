@@ -3,7 +3,9 @@
 All notable changes to this project are recorded here. The complete package set
 is published under the public `@bidilens` npm scope.
 
-## 0.6.0 — source candidate
+## 0.6.0 — 2026-12-30
+
+[Verified npm publication and package hashes](docs/releases/npm-0.6.0.md).
 
 - **Direction change:** the default policy uses sentence grammar before letter
   counts in mixed text. Use `strategy: 'majority'` for letter-count behavior.

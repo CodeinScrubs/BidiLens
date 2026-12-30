@@ -2,14 +2,11 @@
 
 ## Supported versions
 
-The public `0.5.x` npm line and `0.1.x` Android line are supported. The latest
+The public `0.6.x` npm line and `0.1.x` Android line are supported. The latest
 patch release on each line receives security fixes; earlier source snapshots
 and superseded patches are not supported.
-The superseded npm `0.4.x` and earlier lines do not receive separate
+The superseded npm `0.5.x` and earlier lines do not receive separate
 backports; upgrade to the latest supported npm release.
-
-The public `0.6.x` npm line will become the supported line after publication
-is verified. Preparing the source does not end support for `0.5.x`.
 
 ## Reporting a vulnerability
 
