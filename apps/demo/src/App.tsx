@@ -209,6 +209,10 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
+    document.documentElement.lang = uiLanguage;
+  }, [uiLanguage]);
+
+  useEffect(() => {
     const controller = new AbortController();
     void fetch(corpusUrl, { signal: controller.signal })
       .then(async (response) => {
@@ -321,7 +325,7 @@ export function App() {
           <p>{t.intro}</p>
           <div className="hero-actions">
             <button className="secondary" onClick={() => setUiLanguage(uiLanguage === 'en' ? 'fa' : 'en')}>{t.language}</button>
-            <label className="toggle"><input type="checkbox" checked={theme === 'dark'} onChange={(event) => setTheme(event.target.checked ? 'dark' : 'light')} /> {t.theme}</label>
+            <label className="toggle"><input name="theme" type="checkbox" checked={theme === 'dark'} onChange={(event) => setTheme(event.target.checked ? 'dark' : 'light')} /> {t.theme}</label>
           </div>
         </div>
         <div className="metrics">
@@ -337,7 +341,7 @@ export function App() {
           <div className="panel-title stacked-title">
             <div><span>{t.input}</span><small>{t.inputHelp}</small></div>
             <div className="editor-actions">
-              <select aria-label={t.preset} defaultValue="" onChange={(event) => {
+              <select name="preset" aria-label={t.preset} defaultValue="" onChange={(event) => {
                 const preset = PRESETS.find((item) => item.id === event.target.value);
                 if (preset) setMarkdown(preset.text);
                 event.target.value = '';
@@ -345,16 +349,16 @@ export function App() {
                 <option value="">{t.presetPlaceholder}</option>
                 {PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset[uiLanguage]}</option>)}
               </select>
-              <label>{t.policy}<select aria-label={t.policy} value={policy} onChange={(event) => setPolicy(event.target.value as PlaygroundPolicy)}>
+              <label>{t.policy}<select name="policy" aria-label={t.policy} value={policy} onChange={(event) => setPolicy(event.target.value as PlaygroundPolicy)}>
                 <option value="content-majority">{t.contentMajority}</option>
                 <option value="first-strong">{t.firstStrong}</option>
               </select></label>
-              <label>{t.securityMode}<select aria-label={t.securityMode} value={securityMode} onChange={(event) => setSecurityMode(event.target.value as BidiSecurityMode)}>
+              <label>{t.securityMode}<select name="securityMode" aria-label={t.securityMode} value={securityMode} onChange={(event) => setSecurityMode(event.target.value as BidiSecurityMode)}>
                 {(['off', 'audit', 'warn', 'strict'] as const).map((mode) => <option key={mode} value={mode}>{mode}</option>)}
               </select></label>
             </div>
           </div>
-          <textarea aria-label={t.input} value={markdown} onChange={(event) => setMarkdown(event.target.value)} dir={analysis.direction === 'neutral' ? 'ltr' : analysis.direction} />
+          <textarea name="input" aria-label={t.input} value={markdown} onChange={(event) => setMarkdown(event.target.value)} dir={analysis.direction === 'neutral' ? 'ltr' : analysis.direction} />
         </article>
 
         <article className="panel preview-panel">
@@ -369,8 +373,8 @@ export function App() {
         <div className="panel-title stacked-title">
           <div><span>{t.stream}</span><small>{t.streamHelp}</small></div>
           <div className="editor-actions range-actions">
-            <label>{t.chunk}: <output>{chunkSize}</output><input aria-label={t.chunk} type="range" min="1" max="32" value={chunkSize} onChange={(event) => setChunkSize(Number(event.target.value))} /></label>
-            <label>{t.speed}: <output>{streamDelay}</output><input aria-label={t.speed} type="range" min="1" max="100" value={streamDelay} onChange={(event) => setStreamDelay(Number(event.target.value))} /></label>
+            <label>{t.chunk}: <output>{chunkSize}</output><input name="chunk" aria-label={t.chunk} type="range" min="1" max="32" value={chunkSize} onChange={(event) => setChunkSize(Number(event.target.value))} /></label>
+            <label>{t.speed}: <output>{streamDelay}</output><input name="speed" aria-label={t.speed} type="range" min="1" max="100" value={streamDelay} onChange={(event) => setStreamDelay(Number(event.target.value))} /></label>
             <button onClick={() => { position.current = 0; setStreamed(''); setStreaming(true); }} disabled={streaming}>{streaming ? t.streaming : t.streamStart}</button>
           </div>
         </div>
@@ -407,7 +411,7 @@ export function App() {
       </section>
 
       <section className="panel corpus-panel">
-        <div className="panel-title"><div><span>{t.corpus}</span><small>{t.corpusHelp(corpus.length)}</small></div><input className="corpus-search" aria-label={t.corpusSearch} placeholder={t.corpusSearch} value={corpusQuery} onChange={(event) => setCorpusQuery(event.target.value)} /></div>
+        <div className="panel-title"><div><span>{t.corpus}</span><small>{t.corpusHelp(corpus.length)}</small></div><input name="corpusSearch" className="corpus-search" aria-label={t.corpusSearch} placeholder={t.corpusSearch} value={corpusQuery} onChange={(event) => setCorpusQuery(event.target.value)} /></div>
         <div className="corpus-results">{filteredCorpus.map((fixture) => <article key={fixture.id} className="corpus-case"><div><strong>{fixture.id}</strong><span className={`direction-badge ${fixture.expected}`}>{fixture.expected}</span></div><BidiMessage as="p" text={fixture.text} fallback="neutral" /><small>{fixture.description} · {fixture.tags.join(', ')}{fixture.nativeSpeakerReviewed ? ` · ${t.reviewed}` : ''}</small><button className="secondary" onClick={() => setMarkdown(fixture.text)}>{t.load}</button></article>)}</div>
       </section>
 

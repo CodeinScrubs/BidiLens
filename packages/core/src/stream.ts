@@ -174,6 +174,7 @@ export class BidiStream {
   #policyBacktickAmbiguousDelimiter = 0;
   #policyPreviousWasSlash = false;
   #policyMathCloser: ')' | ']' = ')';
+  #simpleDisplay = false;
   #policyCommandQuote: "'" | '"' | null = null;
   #quotedCommandDefaultTrieNode: IdentifierTrieNode | null = DEFAULT_TECHNICAL_TRIE;
   #quotedCommandCustomTrieNode: IdentifierTrieNode | null;
@@ -277,7 +278,11 @@ export class BidiStream {
     // non-sticky, so let the incremental policy state settle the observable
     // snapshot after every boundary; exact reconciliation below still wins
     // for future-sensitive overlaps.
-    if (this.#strategy === 'majority') this.#refreshPolicyDirection(provisional?.firstStrong);
+    if (this.#simpleDisplay && !this.#exactLiveAnalysisDue && this.#strategy !== 'first-strong') {
+      // A checkpoint can update the provisional decision inside a chunk.
+      // Reapply the live margin and fallback at the observable boundary.
+      this.#refreshPolicyDirection(this.#policyStructureFirstStrong);
+    } else if (this.#strategy === 'majority') this.#refreshPolicyDirection(provisional?.firstStrong);
     if (this.#policyBacktickAmbiguousDelimiter > 0
       && this.#policyMode === 'backtick'
       && !this.#policyBacktickContentStarted) {
@@ -1146,7 +1151,14 @@ export class BidiStream {
         if (character === '(' || character === '[') {
           this.#policyMathCloser = character === '(' ? ')' : ']';
           this.#policyMode = 'paren';
-          if (character === '[') this.#exactLiveAnalysisDue = true;
+          if (character === '[') {
+            this.#exactLiveAnalysisDue = true;
+            // Start from an exact count. Only ordinary prose before the opener:
+            // no commands, URLs, isolate controls or capital-style ambiguity.
+            this.#simpleDisplay = this.#technicalIdentifiers.length === 0
+              && (this.#currentText.length === 2 || /\s/u.test(this.#currentText.at(-3)!))
+              && /^[a-z \t\p{Lo}\p{M}]*\\\[$/u.test(this.#currentText);
+          }
         }
         return;
       }
@@ -1585,7 +1597,18 @@ export class BidiStream {
       // Until a display closer arrives, its contents retain independent
       // token semantics (URLs, acronyms, paths, etc.). Reconcile at observable
       // push boundaries rather than treating every provisional letter as prose.
-      if (this.#policyMathCloser === ']') this.#exactLiveAnalysisDue = true;
+      if (this.#policyMathCloser === ']') {
+        // Single lowercase variables separated by arithmetic operators or
+        // spaces cannot become identifiers. Numbers contribute no letters.
+        // Fall back permanently for this formula at the first ambiguous
+        // adjacency (x1, 2x, API, paths, etc.) or closing backslash.
+        if (this.#simpleDisplay && (!/^[a-z0-9+*=^() \t]$/u.test(character)
+          || (/[a-z]/u.test(character) && /[a-z0-9]/u.test(this.#policyPreviousCharacter))
+          || (/[0-9]/u.test(character) && /[a-z]/u.test(this.#policyPreviousCharacter)))) {
+          this.#simpleDisplay = false;
+        }
+        if (!this.#simpleDisplay) this.#exactLiveAnalysisDue = true;
+      }
       if (character === '$' && !this.#policyCharacterEscaped && (this.#policyStructureLtr > 0 || this.#policyStructureRtl > 0)) {
         this.#exactLiveAnalysisDue = true;
       }
@@ -1829,6 +1852,7 @@ export class BidiStream {
   }
 
   #resetPolicyStructure(): void {
+    this.#simpleDisplay = false;
     this.#policyMode = 'plain';
     this.#policyStructureLtr = 0;
     this.#policyStructureRtl = 0;

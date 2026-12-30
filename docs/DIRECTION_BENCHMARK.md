@@ -43,7 +43,30 @@ the `dir="auto"` row for them.
   [`readme-sources.json`](../corpus/readme-sources.json) identifies them. Some
   RTL files may contain mislabelled lines that were not removed.
 - This measures base direction only. The other libraries do not plan inline
-  isolates, so isolation is not compared.
+  isolates, so the library comparison does not score isolation.
+
+## Controlled isolation check
+
+Run `pnpm exec tsx scripts/probe-isolation.ts` from the repository root with
+an authenticated GitHub CLI. It reads the first four pinned files per language
+from the same source list, not a new held-out set. No README text is saved.
+It takes up to 12 distinct six-word spans per file in the target script,
+normalizes spaces and inserts a URL, handle, time, version or Persian decimal
+at the beginning, middle or end. Each constructed input should have RTL base
+direction and one LTR range at the exact UTF-16 insertion offsets. A misplaced
+range is both a miss and an extra. A failed download aborts the run.
+
+| File language | Contexts | Cases | Direction errors | Missed | Extra | Changed source |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Persian | 47 | 705 | 0 | 0 | 0 | 0 |
+| Arabic | 47 | 705 | 0 | 0 | 0 | 0 |
+| Hebrew | 48 | 720 | 0 | 0 | 0 | 0 |
+| Urdu | 48 | 720 | 0 | 0 | 0 | 0 |
+
+These are 190 contexts with 15 variations each, not 2,850 independent
+sentences. The test measures inserted ranges and logical source identity.
+It does not label naturally occurring isolates, validate the file language,
+measure clipboard output or substitute for independent reader judgments.
 
 ## Run it again
 

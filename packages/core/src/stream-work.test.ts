@@ -68,8 +68,30 @@ describe('work per streamed character', () => {
     expect(work.calls - before).toBe(1);
   });
 
-  it('reads an open display formula once per push, plus the length checkpoints', () => {
-    const text = `مقدار \\[${'x + 1 '.repeat(60)}`;
-    expect(pushEachCharacter(text).calls).toBeLessThanOrEqual(text.length + 20);
+  it.each(['x + 1 ', 'x^2 + y^2 = 100 ', '2*(a + b) '])('bounds rescans for open arithmetic: %s', (unit) => {
+    const text = 'مقدار \\[' + unit.repeat(1000);
+    expect(pushEachCharacter(text).characters).toBeLessThan(text.length * 8);
+  });
+
+  it('keeps the batch letter policy through arithmetic, ambiguity, closing and reset', async () => {
+    const { detectDirection } = await import('./detect.js');
+    for (const fallback of ['ltr', 'neutral', 'rtl'] as const) {
+      for (const technicalIdentifiers of [[], ['x']]) {
+        const options = { strategy: 'majority' as const, fallback, technicalIdentifiers };
+        const stream = createBidiStream(options);
+        for (const tail of ['x + 1 ', 'x1', '2x', 'API', 'foo_bar', 'https://example.com', 'x + שלום']) {
+          const source = 'متن \\[x + y + ' + tail + '\\] درست است';
+          const expected = Array.from(source, (_, i) => detectDirection(source.slice(0, i + 1), options));
+          for (const size of [1, 3, 11, source.length]) {
+            stream.reset();
+            for (let end = 0; end < source.length; end += size) {
+              const snapshot = stream.push(source.slice(end, end + size));
+              expect(snapshot.direction).toBe(expected[snapshot.text.length - 1]);
+            }
+            expect(stream.finish().text).toBe(source);
+          }
+        }
+      }
+    }
   });
 });

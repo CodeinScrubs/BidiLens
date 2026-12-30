@@ -26,6 +26,9 @@ function readLeftToRight(element: Element, target: string): string {
 for (const [source, value] of [
   ['جلسه ساعت ۱۰:۳۰ است', '۱۰:۳۰'],
   ['تاریخ امروز ۱۴۰۵/۰۱/۰۲ است', '۱۴۰۵/۰۱/۰۲'],
+  ['مقدار ۱۲٫۵ است.', '۱۲٫۵'],
+  ['השעה עכשיו 12:30 בדיוק', '12:30'],
+  ['وقت ابھی ۱۲:۳۰ ہے', '۱۲:۳۰'],
   ['التاريخ هو ٢٠٢٦/١٢/٢٢ اليوم', '٢٠٢٦/١٢/٢٢'],
   ['نسبت تصویر 16:9 است', '16:9'],
   ['مقیاس نقشه 1:100 است', '1:100'],
@@ -37,6 +40,14 @@ for (const [source, value] of [
     await expect(block).toHaveAttribute('dir', 'rtl');
     await expect(block).toHaveText(source);
     expect(await block.evaluate(readLeftToRight, value)).toBe(value);
+    expect(await block.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return selection.toString();
+    })).toBe(source);
   });
 }
 

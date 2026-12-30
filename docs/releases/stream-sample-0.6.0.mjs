@@ -44,11 +44,28 @@ function trial([kind, text, chunk]) {
   return {firstMs:first, p95Ms:updates[Math.ceil(updates.length*.95)-1], worstMs:updates.at(-1),
     finishMs:finish, sumMs:updates.reduce((a,b)=>a+b,finish), sampledRssIncreaseMiB:(peak-before)/1048576};
 }
-const results = [];
-for (const entry of cases) {
-  trial(entry);
-  const runs = Array.from({length:3},()=>trial(entry));
-  results.push({kind:entry[0],units:entry[1].length,chunk:entry[2],runs,
-    median:Object.fromEntries(Object.keys(runs[0]).map(key=>[key,runs.map(row=>row[key]).sort((a,b)=>a-b)[1]]))});
+// Run one cold workload per fresh process. maxRSS is the OS high-water
+// mark in KiB, including Node startup and module imports, not JS heap.
+if (process.argv[2] === '--peak') {
+  const entry = cases.find(([name]) => name === process.argv[3]);
+  assert.ok(entry && ['core', 'markdown'].includes(entry[0]), 'Use --peak core or --peak markdown');
+  const baselineKiB = process.resourceUsage().maxRSS;
+  const stats = trial(entry);
+  const peakKiB = process.resourceUsage().maxRSS;
+  assert.ok(peakKiB > 0 && peakKiB >= baselineKiB, 'OS peak RSS unavailable');
+  console.log(JSON.stringify({kind:entry[0], units:entry[1].length, node:process.version,
+    baselineMiB:baselineKiB/1024, peakMiB:peakKiB/1024, ...stats}));
+} else {
+  runSamples();
 }
-console.log(JSON.stringify({node:process.version,platform:platform(),os:release(),cpu:cpus()[0].model,results},null,2));
+
+function runSamples() {
+  const results = [];
+  for (const entry of cases) {
+    trial(entry);
+    const runs = Array.from({length:3},()=>trial(entry));
+    results.push({kind:entry[0],units:entry[1].length,chunk:entry[2],runs,
+      median:Object.fromEntries(Object.keys(runs[0]).map(key=>[key,runs.map(row=>row[key]).sort((a,b)=>a-b)[1]]))});
+  }
+  console.log(JSON.stringify({node:process.version,platform:platform(),os:release(),cpu:cpus()[0].model,results},null,2));
+}

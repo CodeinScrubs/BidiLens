@@ -81,5 +81,21 @@ collection and unrelated allocations. The unclosed display formula
 (`math-open`) illustrates the [remaining cost of tiny chunks](../PERFORMANCE.md);
 batching reduces repeated work but does not remove the worst case.
 
+### Follow-up: process memory
+
+With the same installed versions and machine, run each of these three times:
+
+```sh
+node stream-sample-0.6.0.mjs --peak core
+node stream-sample-0.6.0.mjs --peak markdown
+```
+
+Each invocation runs one cold trial in a fresh process. The median OS peak
+resident set before the workload and after completion was 51.9 → 62.5 MiB
+for 100,000 core units and 52.1 → 140.6 MiB for 20,000 Markdown units.
+These are process high-water marks, including the runtime, imports, source,
+finalization and validation. They are neither live JS heap sizes nor memory
+limits. The two workloads differ and should not be ranked against each other.
+
 These tests do not certify every rendering host, input method or language.
 See [limitations](../LIMITATIONS.md) and the [publishing checklist](../PUBLISHING.md).

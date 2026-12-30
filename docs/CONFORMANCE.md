@@ -86,6 +86,13 @@ Counts are fixtures by first tag. None has been reviewed by a native speaker.
 
 Sindhi, Syriac, Divehi and Yiddish have no dedicated fixtures.
 
+The [controlled insertion test](DIRECTION_BENCHMARK.md#controlled-isolation-check)
+separately measures missed and extra ranges on external text fragments.
+It does not add reviewed fixtures to this table. To review a case, open a
+[language review](https://github.com/CodeinScrubs/BidiLens/issues/new?template=language_review.yml)
+with its exact ID and proposed corrections. Keep source permission, dialect,
+review date and adjudication separate from the automated test result.
+
 ## Not verified
 
 - Judgment of the expected results by native readers.
