@@ -131,7 +131,7 @@ export class BidiStream {
   #policyTokenPendingDotSeparator = false;
   #policyTokenSegmentTechnical = false;
   #policyTokenLastWordTechnical = false;
-  #policyTokenStableTechnical: 'url' | 'email' | 'path' | 'identifier' | null = null;
+  #policyTokenStableTechnical: 'url' | 'email' | 'path' | 'identifier' | 'mention' | null = null;
   #policyTokenStableLtr = 0;
   #policyTokenStableRtl = 0;
   #policyTokenStableFirstStrong: Direction = 'neutral';
@@ -862,9 +862,11 @@ export class BidiStream {
             : /[A-Za-z0-9_.\\/-]/u.test(lastCharacter)
           : this.#policyTokenStableTechnical === 'email'
             ? /[A-Za-z0-9._%+-]/u.test(lastCharacter)
-            : this.#policyTokenStableTechnical === 'identifier'
-              ? /[A-Za-z0-9._/-]/u.test(lastCharacter)
-              : false;
+            : this.#policyTokenStableTechnical === 'mention'
+              ? /[A-Za-z0-9._]/u.test(lastCharacter)
+              : this.#policyTokenStableTechnical === 'identifier'
+                ? /[A-Za-z0-9._/-]/u.test(lastCharacter)
+                : false;
       if (stableContinues) {
         counts = {
           ltr: this.#policyTokenStableLtr,
@@ -882,7 +884,7 @@ export class BidiStream {
           && (range.kind === 'url'
             || range.kind === 'email'
             || range.kind === 'path'
-            || (range.kind === 'identifier' && range.text.includes('/'))));
+            || (range.kind === 'identifier' && (range.text.includes('/') || range.text.startsWith('@')))));
         const stableKind = stableRange?.kind;
         // The slashes of an incomplete URL can look like a path. Its cached
         // prose counts are not stable: the first domain character turns the
@@ -890,7 +892,10 @@ export class BidiStream {
         const pendingUrl = stableKind === 'path' && /\b(?:https?|ftp):\/\/$/iu.test(this.#policyToken);
         if (stableKind === 'url' || stableKind === 'email'
           || (stableKind === 'path' && !pendingUrl) || stableKind === 'identifier') {
-          this.#policyTokenStableTechnical = stableKind;
+          // A plain handle can grow one character per chunk. Reconsider it at
+          // a slash (scoped package) or dash rather than swallowing later prose.
+          this.#policyTokenStableTechnical = stableRange?.kind === 'identifier'
+            && stableRange.text.startsWith('@') && !stableRange.text.includes('/') ? 'mention' : stableKind;
           this.#policyTokenStableLtr = exact.ltr;
           this.#policyTokenStableRtl = exact.rtl;
           this.#policyTokenStableFirstStrong = exact.firstStrong;

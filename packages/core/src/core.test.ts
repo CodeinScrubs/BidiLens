@@ -140,6 +140,51 @@ describe('direction detection', () => {
     expect(findTechnicalTokenRanges('An IMPORTANT note')).toEqual([]);
   });
 
+  it('keeps standalone chat handles out of prose evidence and punctuation out of the handle', () => {
+    const text = 'سلام @longaccountname';
+    const plan = analyzeBlock(text);
+    expect(plan.direction).toBe('rtl');
+    expect(plan.counts).toEqual({ ltr: 0, rtl: 4, total: 4 });
+    expect(plan.rawCounts.ltr).toBe(15);
+    expect(plan.isolations).toMatchObject([{ text: '@longaccountname', direction: 'ltr', start: 5, end: 21 }]);
+    expect(detectDirection(text, { excludeTechnicalTokens: false })).toBe('ltr');
+    const reply = analyzeBlock('كلم @exampleaccount و @second_2003 على طول.');
+    expect(reply.counts.ltr).toBe(0);
+    expect(reply.isolations.map(({ text }) => text)).toEqual(['@exampleaccount', '@second_2003']);
+    expect(findTechnicalTokenRanges('پیام به @sample.user.')).toMatchObject([
+      { text: '@sample.user', kind: 'identifier', start: 8, end: 20 }
+    ]);
+    expect(analyzeBlock('Hello @longaccountname!').isolations).toEqual([]);
+    expect(findTechnicalTokenRanges('name@example.com @scope/pkg')).toMatchObject([
+      { text: 'name@example.com', kind: 'email' }, { text: '@scope/pkg', kind: 'identifier' }
+    ]);
+    expect(findTechnicalTokenRanges('prefix@sample @@name فارسی@word')).toEqual([]);
+  });
+
+  it('reconciles split mentions during streaming and at the end of short replies', () => {
+    for (const text of ['سلام @longaccountname', '@sample.user سلام', 'سلام دوستان عزیز @longaccountname']) {
+      for (let split = 0; split <= text.length; split++) {
+        const stream = createBidiStream({ lockAfterStrongCharacters: 1 });
+        stream.push(text.slice(0, split));
+        stream.push(text.slice(split));
+        expect(stream.snapshot().direction, text).toBe('rtl');
+        expect(stream.finish().direction).toBe('rtl');
+      }
+    }
+  });
+
+  it('stops reusing mention evidence at punctuation, a package slash or new prose', () => {
+    for (const suffix of ['.user.', '/package', ':englishsentence', ' and a longer English reply']) {
+      const stream = createBidiStream({ lockAfterStrongCharacters: 1 });
+      const prefix = 'سلام @sample';
+      stream.push(prefix);
+      for (const character of suffix) stream.push(character);
+      const expected = detectDirection(prefix + suffix);
+      expect(stream.snapshot().direction, suffix).toBe(expected);
+      expect(stream.finish().direction).toBe(expected);
+    }
+  });
+
   it('keeps live stream direction reconciled with batch for uppercase prose', () => {
     const shouted = 'PLEASE READ THIS IMPORTANT WARNING کتاب';
     const stream = createBidiStream();

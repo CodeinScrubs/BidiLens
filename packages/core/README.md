@@ -74,6 +74,12 @@ integrations remain the preferred path for structured documents. Use
 `first-strong` or `strict-uax9` only when compatibility with first-strong host
 behavior is required.
 
+In the repository source (not npm 0.5.0), a standalone ASCII handle like
+`@sample.user` counts as an identifier, not English prose. In
+`سلام @sample.user.` the reply is RTL, the handle reads LTR including its
+`@`, and the final period belongs to the sentence. This is a layout heuristic,
+not a username validator. Set `excludeTechnicalTokens: false` to count raw letters.
+
 Raw-text token recognition is a heuristic, not a TeX/Markdown parser. Compact
 currency amounts (`$10`, `€12.50`, `۱۰€`) and signed numeric ranges (`10-20`,
 `10–20`, `-10--2`), grouped numbers (`1,000,000`, `۱٬۰۰۰٬۰۰۰`), and compact

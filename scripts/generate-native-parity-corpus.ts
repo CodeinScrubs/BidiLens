@@ -9,6 +9,11 @@ import { CHATGPT_PERSIAN_LINES } from './fixtures/chatgpt-persian-lines.js';
 // that all languages agree with the web implementation.
 type Authored = readonly [direction: 'ltr' | 'rtl', text: string];
 const authored: readonly Authored[] = [
+  // Synthetic chat handles, including the short-reply failure in #230.
+  ['rtl', 'سلام @longaccountname'],
+  ['rtl', 'كلم @exampleaccount و @second_2003 على طول.'],
+  ['rtl', 'پیام به @sample.user.'],
+  ['ltr', 'Ask @exampleaccount about کتاب today.'],
   // Persian, Arabic, Hebrew, and Urdu sentences whose nouns are mostly English.
   ['rtl', 'spherocyte واضح ندارد'],
   ['rtl', 'Kubernetes cluster را restart کنید'],

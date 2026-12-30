@@ -1,3 +1,7 @@
+سلام @longaccountname	rtl	5-21:ltr:identifier
+كلم @exampleaccount و @second_2003 على طول.	rtl	4-19:ltr:identifier,22-34:ltr:identifier
+پیام به @sample.user.	rtl	8-20:ltr:identifier
+Ask @exampleaccount about کتاب today.	ltr	4-19:ltr:identifier,26-30:rtl:oppositedirectionrun
 spherocyte واضح ندارد	rtl	0-10:ltr:oppositedirectionrun
 Kubernetes cluster را restart کنید	rtl	0-18:ltr:oppositedirectionrun,22-29:ltr:oppositedirectionrun
 Machine learning و deep learning در پزشکی کاربرد دارند	rtl	0-16:ltr:oppositedirectionrun,19-32:ltr:oppositedirectionrun
@@ -30,7 +34,7 @@ authentication service ٹھیک ہے	rtl	0-22:ltr:oppositedirectionrun
 مقدار C++ در خون بیمار است	rtl	6-9:ltr:oppositedirectionrun
 مقدار C# در خون بیمار است	rtl	6-8:ltr:oppositedirectionrun
 مقدار .NET در خون بیمار است	rtl	6-10:ltr:identifier
-مقدار @user در خون بیمار است	rtl	6-11:ltr:oppositedirectionrun
+مقدار @user در خون بیمار است	rtl	6-11:ltr:identifier
 مقدار #1 در خون بیمار است	rtl	6-8:ltr:number
 مقدار --flag در خون بیمار است	rtl	6-12:ltr:oppositedirectionrun
 مقدار p<0.05 در خون بیمار است	rtl	6-12:ltr:oppositedirectionrun
@@ -150,7 +154,7 @@ API ← React ⇐ Vue است	rtl	0-17:ltr:identifier
 fe80::1:2	neutral	
 فـــي @scope/pkg go و - snake_case well-known (the	rtl	6-19:ltr:oppositedirectionrun,24-50:ltr:oppositedirectionrun
 React؟ 1.API user@host.org + "	neutral	0-5:ltr:identifier,7-8:ltr:number,9-26:ltr:oppositedirectionrun
-go. مرحبا: 2,3-BPG) @user + ٪۵۲۰٪ | "	ltr	4-9:rtl:oppositedirectionrun,11-14:ltr:number,15-18:ltr:identifier,28-33:ltr:number
+go. مرحبا: 2,3-BPG) @user + ٪۵۲۰٪ | "	rtl	0-2:ltr:oppositedirectionrun,11-18:ltr:oppositedirectionrun,20-33:ltr:oppositedirectionrun
 deployment؛ فـــي) /usr/bin + مرحبا HTTP + کتاب‌خانه (37.5°C + دنیا	rtl	0-10:ltr:oppositedirectionrun,19-27:ltr:path,36-40:ltr:identifier,54-60:ltr:oppositedirectionrun
 = APÍ	neutral	
 على! (v2). 1️⃣ (10:30 AM	rtl	6-8:ltr:identifier,11-14:ltr:oppositedirectionrun,16-24:ltr:number
@@ -206,7 +210,7 @@ WARNING + enzymeهایی ::1، של + على + “	rtl	0-16:ltr:oppositedirectio
 `a ال! A - -5 | 2026-12-22T10:30Z! %PATH%	ltr	3-5:rtl:oppositedirectionrun,11-13:ltr:number,16-33:ltr:number,35-41:ltr:identifier
 ۱-API، the: /usr/binو	ltr	0-1:ltr:number,2-5:ltr:identifier,12-21:ltr:path
 world The: <b> + 10:30 AMمثلاً‌	ltr	11-25:ltr:oppositedirectionrun,25-31:rtl:oppositedirectionrun
-foo()! كان2026-12-22T10:30Z @userthe! `a	rtl	0-5:ltr:oppositedirectionrun,10-40:ltr:oppositedirectionrun
+foo()! كان2026-12-22T10:30Z @userthe! `a	rtl	0-5:ltr:oppositedirectionrun,10-36:ltr:oppositedirectionrun,39-40:ltr:oppositedirectionrun
 (021) 1234567 $x+1$ ) — مثلاً‌: از؟ A	rtl	0-19:ltr:oppositedirectionrun,36-37:ltr:oppositedirectionrun
 /usr/bin	neutral	
 𞤀 », €20 — مرحبا؛ في	rtl	6-9:ltr:number
@@ -229,7 +233,7 @@ a/3.5mg؟ ٢٠٢٦/١٢/٢٢؛ نمی‌کند	rtl	0-7:ltr:path,9-19:ltr:number
 ال | ה- a	rtl	8-9:ltr:oppositedirectionrun
 IMPORTANT — و | 2,3-BPG API/של) 127.0.0.1	rtl	0-9:ltr:oppositedirectionrun,16-27:ltr:oppositedirectionrun,32-41:ltr:number
 "API" anemia a/b/c, a — .NET, und (foo() | 5	ltr	
-``a`b`` @scope/pkg « + ) - @user ../src/x.ts/3–4	ltr	
+``a`b`` @scope/pkg « + ) - @user ../src/x.ts/3–4	neutral	
 2026-12-22T10:30Z! camelCase، »	neutral	
 IMPORTANT <b>؟ $HOME	ltr	10-13:ltr:html,15-20:ltr:identifier
 𝑥² + und؟ the! config.json؛ enzymeهایی | /usr/bin, snake_case	ltr	16-27:ltr:identifier,35-39:rtl:oppositedirectionrun,42-50:ltr:path,52-62:ltr:identifier
@@ -331,7 +335,7 @@ X = €20؟ ۱۰:۳۰ ١٢٫٥, از) hello — anemia	rtl	0-7:ltr:oppositedirec
 20% 37.5°C! WARNING	ltr	
 camelCase	neutral	
 A - F1	ltr	
-+98 912 345 6789 + fe80::1:2: ::1؛ the @user naïve	ltr	0-23:ltr:oppositedirectionrun,25-28:ltr:number,30-33:ltr:number
++98 912 345 6789 + fe80::1:2: ::1؛ the @user naïve	ltr	0-23:ltr:oppositedirectionrun,25-28:ltr:number,30-33:ltr:number,39-44:ltr:identifier
 to - فـــي) ال. 10:30. le 10^9/L	rtl	0-2:ltr:oppositedirectionrun,16-21:ltr:number,23-32:ltr:oppositedirectionrun
 20%	neutral	
 کتاب‌خانه/نمی‌کند | {x}	rtl	21-22:ltr:oppositedirectionrun
@@ -385,7 +389,7 @@ API، سلام. است | npm install: हिन्दी؟ anemia	rtl	0-3:ltr:id
 IMPORTANT A:, \(y\)	ltr	
 RNA/DNA - @scope/pkg ו؟ « | v1.2	rtl	0-7:ltr:path,10-20:ltr:identifier,28-32:ltr:version
 «3.5mg: well-known + و	ltr	1-2:ltr:number,21-22:rtl:oppositedirectionrun
-را C# | @user، user@host.org1:2:3	rtl	3-5:ltr:oppositedirectionrun,8-13:ltr:oppositedirectionrun,15-33:ltr:oppositedirectionrun
+را C# | @user، user@host.org1:2:3	rtl	3-5:ltr:oppositedirectionrun,8-13:ltr:identifier,15-33:ltr:oppositedirectionrun
 config.json، ו - is. anemia	ltr	0-11:ltr:identifier,13-14:rtl:oppositedirectionrun
 “	neutral	
 user@host.org؛ \(y\)	neutral	0-13:ltr:email,15-20:ltr:math
@@ -419,7 +423,7 @@ deadbeef	neutral
 של F1! IT/camelCase؛ deployment: ٢٠٢٦/١٢/٢٢ «	rtl	3-5:ltr:identifier,7-19:ltr:path,21-31:ltr:oppositedirectionrun,33-43:ltr:number
 مثلاً. ۱٬۲۰۰؟ 5-HT	rtl	7-12:ltr:number,14-18:ltr:oppositedirectionrun
 git status .NET) GPUهای../src/x.ts؛ --flag ($$x$$! A	rtl	0-15:ltr:command,17-20:ltr:identifier,24-34:ltr:path,36-42:ltr:oppositedirectionrun,44-49:ltr:math,51-52:ltr:oppositedirectionrun
-میں: @user. של مرحبا ``a`b``, config.json (v2)	rtl	5-10:ltr:oppositedirectionrun,21-28:ltr:code,30-46:ltr:identifier
+میں: @user. של مرحبا ``a`b``, config.json (v2)	rtl	5-10:ltr:identifier,21-28:ltr:code,30-46:ltr:identifier
 {x}، pipeline/`a. hello IT::1 — git	ltr	
 -5 (--flag: snake_case | 𞤀	ltr	0-2:ltr:number,12-22:ltr:identifier,25-27:rtl:oppositedirectionrun
 ۱-API + x‍ | (v2)؟ کتاب‌خانه. enzymeهایی	rtl	0-1:ltr:number,2-10:ltr:oppositedirectionrun,14-16:ltr:identifier,30-36:ltr:oppositedirectionrun
@@ -482,7 +486,7 @@ cm²! हिन्दी 90°؛ und	ltr	12-14:ltr:number
 npm install ۱-API$HOME، $x+1$: 3.5mg	ltr	
 @scope/pkg - 1/2؟ cm²	ltr	0-10:ltr:identifier,13-16:ltr:path
 𞤀. ۱٬۲۰۰/WARNING HTTP (به — $10 از	rtl	4-22:ltr:oppositedirectionrun,29-32:ltr:number
-ال — @user) हिन्दी: « 1:2:3؛ {x} - docker run	ltr	0-2:rtl:oppositedirectionrun,22-27:ltr:number,35-45:ltr:command
+ال — @user) हिन्दी: « 1:2:3؛ {x} - docker run	ltr	0-2:rtl:oppositedirectionrun,5-10:ltr:identifier,22-27:ltr:number,35-45:ltr:command
 user@host.org؛ 1:2:3 is (`code` | fe80::1:2	ltr	0-13:ltr:email,15-20:ltr:number,25-31:ltr:code,34-43:ltr:number
 WARNING ו	rtl	0-7:ltr:oppositedirectionrun
 کتاب‌خانه	rtl	
@@ -582,7 +586,7 @@ Straße: ```	ltr
 The npm install. to + میں react-markdown 2,3-BPG, a | ندارد	rtl	0-19:ltr:oppositedirectionrun,26-48:ltr:oppositedirectionrun,50-51:ltr:oppositedirectionrun
 €20) "API" میں/v1.2, به git status) v1.2 میں	rtl	0-3:ltr:number,6-9:ltr:identifier,15-19:ltr:version,24-34:ltr:command,36-40:ltr:version
 -5؛ 👩🏽‍💻 | ::1	neutral	0-2:ltr:number,14-17:ltr:number
-@user: user@host.org v1.2؟ של — npm install	ltr	7-25:ltr:oppositedirectionrun,27-29:rtl:oppositedirectionrun,32-43:ltr:command
+@user: user@host.org v1.2؟ של — npm install	rtl	0-5:ltr:identifier,7-25:ltr:oppositedirectionrun,32-43:ltr:command
 The	ltr	
 ؀۱۲. של! → את (𝑥²	rtl	0-3:ltr:number,15-18:ltr:oppositedirectionrun
 את .NET) f(x) | <b>؛ سلام	rtl	3-7:ltr:identifier,9-13:ltr:oppositedirectionrun,16-19:ltr:html
@@ -623,7 +627,7 @@ p<0.05IMPORTANT — ́) a: ±5% — API 2	ltr
 deadbeef IMPORTANT	ltr	
 the	ltr	
 IMPORTANT - في ندارد	rtl	0-9:ltr:oppositedirectionrun
-le GPUهای؛ ٢٠٢٦/١٢/٢٢, @user ؀۱۲ | F1, CN IX | فـــي	rtl	0-6:ltr:oppositedirectionrun,11-21:ltr:number,23-28:ltr:oppositedirectionrun,29-32:ltr:number,35-37:ltr:identifier,39-44:ltr:identifier
+le GPUهای؛ ٢٠٢٦/١٢/٢٢, @user ؀۱۲ | F1, CN IX | فـــي	rtl	0-6:ltr:oppositedirectionrun,11-21:ltr:number,23-28:ltr:identifier,29-32:ltr:number,35-37:ltr:identifier,39-44:ltr:identifier
 $10 + ::1) ٪۵۲۰٪/$10. @scope/pkg. API	neutral	
 API‌ها“، naïve كان	rtl	0-4:ltr:identifier,9-14:ltr:oppositedirectionrun
 می‌شود، میں، في + cm²! (v2) hello	rtl	18-21:ltr:oppositedirectionrun,23-33:ltr:oppositedirectionrun
@@ -634,7 +638,7 @@ API‌ها“، naïve كان	rtl	0-4:ltr:identifier,9-14:ltr:oppositedirectionr
 .NET999.1.1.1 نمی‌کند ١٢٫٥ של	rtl	0-13:ltr:identifier,22-26:ltr:number
 (021) 1234567	neutral	
 في deadbeef	rtl	3-11:ltr:hash
-``` — A: את (20% - ~/x/p<0.05 - https://x.test/a?b=1! @user	ltr	0-2:ltr:code,6-7:ltr:identifier,9-11:rtl:oppositedirectionrun,13-16:ltr:number,19-24:ltr:path,25-29:ltr:version,32-52:ltr:url
+``` — A: את (20% - ~/x/p<0.05 - https://x.test/a?b=1! @user	rtl	0-2:ltr:code,6-7:ltr:identifier,13-16:ltr:number,19-29:ltr:oppositedirectionrun,32-52:ltr:url,54-59:ltr:identifier
 %PATH% کتاب‌خانه. helloCN IX	rtl	0-6:ltr:identifier,18-28:ltr:identifier
 → ±5%؛ हिन्दी to — 999.1.1.1 €20! 10:30 AM	ltr	3-5:ltr:number,19-32:ltr:oppositedirectionrun,34-42:ltr:number
 f(x), ٪۵ user@host.org GPUهای، to	ltr	6-26:ltr:oppositedirectionrun,26-29:rtl:oppositedirectionrun
@@ -711,7 +715,7 @@ to) است	rtl	0-2:ltr:oppositedirectionrun
 %PATH%	neutral	
 ( ٪۵	neutral	
 ۱۰:۳۰	neutral	
-999.1.1.1؟ p<0.05/= und (@user، the, 127.0.0.1 - 3.5mg	ltr	0-9:ltr:version,13-17:ltr:version,37-46:ltr:number,49-50:ltr:number
+999.1.1.1؟ p<0.05/= und (@user، the, 127.0.0.1 - 3.5mg	ltr	0-9:ltr:version,13-17:ltr:version,25-30:ltr:identifier,37-46:ltr:number,49-50:ltr:number
 ה-! 3:1	rtl	4-7:ltr:number
 دنیا + فـــي! /usr/bin 5-HT | ال	rtl	14-27:ltr:oppositedirectionrun
 1/2) npm run build! دنیا2,3-BPG (𞤀: git	rtl	0-3:ltr:path,5-18:ltr:command,24-31:ltr:oppositedirectionrun,37-40:ltr:oppositedirectionrun
@@ -834,8 +838,8 @@ API، שלום. 5mg ۱۴۰۵/۰۱/۰۲ $10API (5-HT. le	ltr	0-3:ltr:identifier,5
 react-markdown1:2:3! npm run build	neutral	
 مثلاً‌ (ميشود/X =	rtl	14-15:ltr:identifier
 `code` + git status؟ to →؟ RNA/DNA. HTTP ((	ltr	0-19:ltr:oppositedirectionrun,27-34:ltr:path,36-40:ltr:identifier
-(021) 1234567 5 + على 127.0.0.1 — 5. @user world؛ a/b/c	ltr	1-15:ltr:number,18-21:rtl:oppositedirectionrun,22-31:ltr:number,34-35:ltr:number,50-55:ltr:path
-10:30؟ @user) (𞤀 user@host.org, ́ The: ```	ltr	0-5:ltr:number,15-17:rtl:oppositedirectionrun,18-31:ltr:email,40-42:ltr:code
+(021) 1234567 5 + على 127.0.0.1 — 5. @user world؛ a/b/c	ltr	1-15:ltr:number,18-21:rtl:oppositedirectionrun,22-31:ltr:number,34-35:ltr:number,37-42:ltr:identifier,50-55:ltr:path
+10:30؟ @user) (𞤀 user@host.org, ́ The: ```	ltr	0-5:ltr:number,7-12:ltr:identifier,15-17:rtl:oppositedirectionrun,18-31:ltr:email,40-42:ltr:code
 A: + 10:30 AM	neutral	
 world؛ $x+1$ | $x+1$😀. 1.API	ltr	7-12:ltr:math,15-20:ltr:math,24-25:ltr:number,26-29:ltr:identifier
 +98 912 345 6789 וhttps://x.test/a?b=1؛ it's) ۱-API	ltr	0-16:ltr:number,17-18:rtl:oppositedirectionrun,18-38:ltr:url,46-47:ltr:number,48-51:ltr:identifier
@@ -860,7 +864,7 @@ $$x$$؛ »: ٪۵۲۰٪؛ ۱۰:۳۰، F1 deadbeef	neutral	0-5:ltr:math,10-15:ltr:
 نمی‌کند API‌ها | Straße1.API user@host.org مرحبا: 𞤀	rtl	8-12:ltr:identifier,17-42:ltr:oppositedirectionrun
 go ۱-API) ؀۱۲ + A:	ltr	
 𝑥²) على؛ p<0.05 و	rtl	0-3:ltr:oppositedirectionrun,10-16:ltr:oppositedirectionrun
-F1) ו - سلام @user/und! @user	rtl	0-2:ltr:identifier,13-22:ltr:identifier,24-29:ltr:oppositedirectionrun
+F1) ו - سلام @user/und! @user	rtl	0-2:ltr:identifier,13-22:ltr:identifier,24-29:ltr:identifier
 → של! \(y\), ה-	rtl	6-11:ltr:math
 x‍ 999.1.1.1 2026-12-22T10:30Z! f(x) + « - <b>	ltr	
 $HOME/را	rtl	0-5:ltr:identifier
@@ -931,7 +935,7 @@ fe80::1:2 1:2:3: API‌هامی‌شود %PATH% | את 10:30, "	rtl	0-15:ltr:num
 C:\dir\f fe80::1:2 €20, ۷، 999.1.1.1: ́	neutral	
 می‌شود (ندارد + » 10:30 AM؛ ۱٬۲۰۰. على (.NET - X =	rtl	18-26:ltr:number,28-33:ltr:number,40-44:ltr:identifier,47-48:ltr:identifier
 docker run) = (999.1.1.1 + API 2 از to 10:30 AM	rtl	0-10:ltr:command,15-32:ltr:oppositedirectionrun,36-47:ltr:oppositedirectionrun
-@user: %PATH%	ltr	
+@user: %PATH%	neutral	
 مثلاً, ٪۵ DAT+ — %PATH%	rtl	7-14:ltr:oppositedirectionrun,17-23:ltr:identifier
 1.API CN IX	neutral	
 ٪۵۲۰٪, نمی‌کند + ۱-API + ../src/x.ts	rtl	0-5:ltr:number,17-36:ltr:oppositedirectionrun
@@ -1148,7 +1152,7 @@ APÍ — $HOME. +98 912 345 6789؟ cm² (v2) — `a	ltr	0-4:ltr:identifier,7-12
 ~/x. 2,3-BPG + 5x6 𞤀	ltr	0-3:ltr:path,5-8:ltr:number,9-12:ltr:identifier,19-21:rtl:oppositedirectionrun
 20% של, 1/2، \(y\)! 5mg + foo()	rtl	0-3:ltr:number,8-11:ltr:path,13-18:ltr:math,20-31:ltr:oppositedirectionrun
 API دنیا1️⃣؟ react-markdown ($10/على + pipeline 2026-12-22T10:30Z	rtl	0-3:ltr:identifier,13-27:ltr:identifier,29-32:ltr:number,39-65:ltr:oppositedirectionrun
-React از @user	rtl	0-5:ltr:identifier,9-14:ltr:oppositedirectionrun
+React از @user	rtl	0-5:ltr:identifier,9-14:ltr:identifier
 37.5°C API 2؟ את) فـــي؟ snake_case: X =	rtl	0-12:ltr:oppositedirectionrun,25-35:ltr:identifier,37-38:ltr:identifier
 999.1.1.1 →! 😀	neutral	
 pipeline, .NET (שלום؛ camelCase 37.5°C	ltr	11-14:ltr:identifier,16-20:rtl:oppositedirectionrun,22-36:ltr:oppositedirectionrun
@@ -1185,7 +1189,7 @@ it's: world. foo() + RNA/DNA! v1.2 («, " - @user	ltr
 »؟ 5mg، ́! فـــي, pipeline	rtl	3-6:ltr:oppositedirectionrun,18-26:ltr:oppositedirectionrun
 v1.2 camelCase/GPUهایعلى/p<0.05؛ %PATH%: A:	rtl	0-18:ltr:oppositedirectionrun,25-31:ltr:oppositedirectionrun,33-39:ltr:identifier,41-42:ltr:identifier
 של) go	rtl	4-6:ltr:oppositedirectionrun
-fe80::1:2 (@user - API‌ها. 1/2 + to؟ ) 127.0.0.1؛ ندارد	rtl	0-9:ltr:number,11-16:ltr:oppositedirectionrun,19-23:ltr:identifier,27-35:ltr:oppositedirectionrun,39-48:ltr:number
+fe80::1:2 (@user - API‌ها. 1/2 + to؟ ) 127.0.0.1؛ ندارد	rtl	0-9:ltr:number,11-16:ltr:identifier,19-23:ltr:identifier,27-35:ltr:oppositedirectionrun,39-48:ltr:number
 (v2) enzymeهایی؛ می‌شود 3:1! " + ו, ہے	rtl	0-11:ltr:oppositedirectionrun,24-27:ltr:number
 is؛ npm run build؟ ال — ~/x	ltr	4-17:ltr:command,19-21:rtl:oppositedirectionrun,24-27:ltr:path
 Straße؟ https://x.test/a?b=1 - deadbeef، The	ltr	8-28:ltr:url,31-39:ltr:hash
@@ -1195,7 +1199,7 @@ F1مثلاً‌! %PATH%، →! 5mg ۱٬۲۰۰	rtl	0-2:ltr:identifier,10-16:ltr:i
 دنیا	rtl	
 cm² ()، WARNING ::1 | 𝑥² (a. p<0.05دارد	ltr	16-19:ltr:number,32-36:ltr:version,36-40:rtl:oppositedirectionrun
 p<0.05 - 5x6 مثلاً؟ ہے ((v2)	rtl	0-12:ltr:oppositedirectionrun,25-27:ltr:identifier
-@user - APÍ؟ und it's. ../src/x.ts	ltr	8-12:ltr:identifier,24-35:ltr:path
+@user - APÍ؟ und it's. ../src/x.ts	ltr	0-5:ltr:identifier,8-12:ltr:identifier,24-35:ltr:path
 hello X =؟ ה-“) @scope/pkg, ندارد	rtl	0-7:ltr:oppositedirectionrun,16-26:ltr:identifier
 ́	neutral	
 " 𞤀) 1️⃣ שלום, C++	rtl	6-9:ltr:number,16-19:ltr:oppositedirectionrun
@@ -1212,7 +1216,7 @@ go 3:1؛ مثلاً (€20	rtl	0-6:ltr:command,15-18:ltr:number
 את - GPUهایفـــي API	rtl	5-8:ltr:identifier,17-20:ltr:identifier
 it's	ltr	
 a/b/c (10:30 AM	neutral	
-@user + «؟ IMPORTANT $$x$$ + deadbeef (npm install | the	ltr	21-37:ltr:oppositedirectionrun,39-50:ltr:command
+@user + «؟ IMPORTANT $$x$$ + deadbeef (npm install | the	ltr	0-5:ltr:identifier,21-37:ltr:oppositedirectionrun,39-50:ltr:command
 $$x$$؛ config.json	neutral	0-5:ltr:math,7-18:ltr:identifier
 C++؟ @scope/pkg \(y\)	ltr	5-21:ltr:oppositedirectionrun
 على) کتاب‌خانه	rtl	
@@ -1255,16 +1259,16 @@ $$x$$GPUهای + foo() + دنیا ۱۴۰۵/۰۱/۰۲، `a! على	rtl	0-8:ltr:ma
 user@host.org, 1,000,000 " npm run build » + 90°! 5	neutral	
 ́ - und/٢٠٢٦/١٢/٢٢. =؟ ۱٬۲۰۰, `code`	ltr	8-18:ltr:number,23-28:ltr:number,30-36:ltr:code
 "/git status — ה- - react-markdown	rtl	1-12:ltr:path,20-34:ltr:identifier
-في دارد/a/b/c/F1: “ + @user, @scope/pkg	rtl	8-16:ltr:path,22-27:ltr:oppositedirectionrun,29-39:ltr:identifier
+في دارد/a/b/c/F1: “ + @user, @scope/pkg	rtl	8-16:ltr:path,22-27:ltr:identifier,29-39:ltr:identifier
 go 127.0.0.1، $HOME	neutral	
 €20 - $x+1$ 5x6) IMPORTANT.NET. snake_case سلام	rtl	0-3:ltr:number,6-15:ltr:oppositedirectionrun,17-30:ltr:identifier,32-42:ltr:identifier
 10:30 AM! 😀؛ دارد, the 𝑥² | is	ltr	0-8:ltr:number,14-18:rtl:oppositedirectionrun
 مرحبا	rtl	
-p<0.05. @user — config.json git | p<0.05 + ۱۴۰۵/۰۱/۰۲ - 𞤀, (021) 1234567	ltr	2-6:ltr:version,16-27:ltr:identifier,36-53:ltr:oppositedirectionrun,56-58:rtl:oppositedirectionrun,61-73:ltr:number
+p<0.05. @user — config.json git | p<0.05 + ۱۴۰۵/۰۱/۰۲ - 𞤀, (021) 1234567	ltr	2-6:ltr:version,8-13:ltr:identifier,16-27:ltr:identifier,36-53:ltr:oppositedirectionrun,56-58:rtl:oppositedirectionrun,61-73:ltr:number
 10^9/L! كان/😀 + -5 (کتاب‌خانه	rtl	0-6:ltr:oppositedirectionrun,17-19:ltr:number
 999.1.1.1	neutral	
 ו | foo()، user@host.org را, react-markdown	rtl	4-9:ltr:oppositedirectionrun,11-24:ltr:email,29-43:ltr:identifier
-10:30. @user: हिन्दी، API‌ها npm run build/DAT+a	rtl	0-5:ltr:number,7-20:ltr:oppositedirectionrun,22-26:ltr:identifier,29-48:ltr:command
+10:30. @user: हिन्दी، API‌ها npm run build/DAT+a	rtl	0-5:ltr:number,7-12:ltr:identifier,14-20:ltr:oppositedirectionrun,22-26:ltr:identifier,29-48:ltr:command
 2026-12-22T10:30Z pipeline كِتَابٌ | 😀 hello 20% | The	ltr	0-17:ltr:number,27-34:rtl:oppositedirectionrun,46-49:ltr:number
 A: (»: ~/x 😀 1,000,000 naïve | (v2)	ltr	
 A: | $HOME 2026-12-22T10:30Z؛ را! a/b/c: a - 10^9/L	rtl	0-1:ltr:identifier,5-28:ltr:oppositedirectionrun,34-39:ltr:path,41-51:ltr:oppositedirectionrun
@@ -1354,7 +1358,7 @@ snake_case - snake_case	neutral
 Straße. user@host.org. user@host.org ::1 - 127.0.0.1 + npm run build | 3.5mg	ltr	
 #1؛ deployment، API - « (Straße + enzymeهایی، (/؀۱۲	ltr	1-2:ltr:number,16-19:ltr:identifier,40-44:rtl:oppositedirectionrun,47-51:ltr:path
 $x+1$) 中文؛ $HOME. ۱۰:۳۰	ltr	0-5:ltr:math,11-16:ltr:identifier,18-23:ltr:number
-GPUهای — @user	rtl	0-3:ltr:identifier,9-14:ltr:oppositedirectionrun
+GPUهای — @user	rtl	0-3:ltr:identifier,9-14:ltr:identifier
 3:1؛ ١٢٫٥/\(y\)، IT؛ https://x.test/a?b=1! كِتَابٌ! ٪۵) به	rtl	0-3:ltr:number,5-15:ltr:oppositedirectionrun,17-19:ltr:identifier,21-41:ltr:url,52-54:ltr:number
 37.5°C: ( + ../src/x.ts دنیا به	rtl	0-6:ltr:oppositedirectionrun,12-23:ltr:path
 سلام؛ 1.API, C#! 5mg؟ iscm²	ltr	0-4:rtl:oppositedirectionrun,6-7:ltr:number,8-11:ltr:identifier
@@ -1483,7 +1487,7 @@ x‍) كِتَابٌ und	ltr	4-11:rtl:oppositedirectionrun
 X =́! foo() (و، ٪۵۲۰٪ — ميشود	rtl	0-1:ltr:identifier,6-11:ltr:oppositedirectionrun,16-21:ltr:number
 React + کتاب‌خانه، "API". naïve	rtl	0-5:ltr:identifier,20-23:ltr:identifier,26-31:ltr:oppositedirectionrun
 RNA/DNA 10:30	neutral	
-a/b/c. نمی‌کند | API‌ها: @user! ../src/x.ts	rtl	0-5:ltr:path,17-21:ltr:identifier,25-30:ltr:oppositedirectionrun,32-43:ltr:path
+a/b/c. نمی‌کند | API‌ها: @user! ../src/x.ts	rtl	0-5:ltr:path,17-21:ltr:identifier,25-30:ltr:identifier,32-43:ltr:path
 سلام 90° fe80::1:2 | "API", The: config.json	rtl	5-18:ltr:number,22-25:ltr:identifier,28-31:ltr:oppositedirectionrun,33-44:ltr:identifier
 ندارد (```، deployment! 1,000,000	rtl	7-9:ltr:code,12-22:ltr:oppositedirectionrun,24-33:ltr:number
 999.1.1.1! C#! pipeline pipeline! deployment (pipeline	ltr	
@@ -1492,7 +1496,7 @@ naïve: docker run؛ سلام) کتاب‌خانه, سلام) 中文	rtl	0-5:ltr
 ہے	rtl	
 5mg — A؟ 20% a/b/c — a/b/c، 1️⃣	ltr	9-18:ltr:oppositedirectionrun,21-26:ltr:path,28-31:ltr:number
 A + a/b/c: world (API 2) =: /usr/bin: » مثلاً‌	ltr	4-9:ltr:path,18-23:ltr:identifier,28-36:ltr:path,40-46:rtl:oppositedirectionrun
-@user, p<0.05 2,3-BPG! کتاب‌خانه — سلام	rtl	0-21:ltr:oppositedirectionrun
+@user, p<0.05 2,3-BPG! کتاب‌خانه — سلام	rtl	0-5:ltr:identifier,7-21:ltr:oppositedirectionrun
 a؛ HTTP	ltr	3-7:ltr:identifier
 React את. →	rtl	0-5:ltr:identifier
 cm² 1:2:3) /usr/bin (۱۴۰۵/۰۱/۰۲ F1 (CN IX 1️⃣	ltr	
