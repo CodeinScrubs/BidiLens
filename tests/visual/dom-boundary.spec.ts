@@ -11,6 +11,33 @@ const bundle = buildSync({
   globalName: 'BidiLensDom'
 }).outputFiles[0]!.text;
 
+test('a stale selection in a replaced message list does not stop direction updates', async ({ page }) => {
+  await page.setContent('<button>Stay here</button><main><p>A</p><p>B</p><p>C</p><p>D</p></main>');
+  await page.addScriptTag({ content: bundle });
+  const result = await page.evaluate(() => {
+    const api = (window as unknown as { BidiLensDom: typeof DomAdapter }).BidiLensDom;
+    const root = document.querySelector('main')!;
+    const button = document.querySelector('button')!;
+    button.focus();
+    const range = document.createRange();
+    range.selectNodeContents(root.lastElementChild!);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const before = selection.toString();
+    root.replaceChildren();
+    const paragraph = document.createElement('p');
+    paragraph.textContent = 'React یک کتابخانه برای ساخت رابط کاربری است.';
+    root.append(paragraph);
+    // In WebKit the selection can still point at child index 3 of <main>.
+    api.applyBidi(root);
+    const direction = getComputedStyle(paragraph).direction;
+    api.restoreBidi(root);
+    return { before, direction, focused: document.activeElement === button, text: paragraph.textContent };
+  });
+  expect(result).toEqual({ before: 'D', direction: 'rtl', focused: true, text: 'React یک کتابخانه برای ساخت رابط کاربری است.' });
+});
+
 test('an authored translation stays between the surrounding words on both reading axes', async ({ page }) => {
   await page.setContent(`<main style="text-align:left">
     <p><span>Translate</span> <bdi dir="rtl">«این پیام به صورت خودکار ارسال شده است»</bdi> <span>now.</span></p>

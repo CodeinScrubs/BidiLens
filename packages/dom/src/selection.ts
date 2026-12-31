@@ -12,6 +12,11 @@ export function preserveSelection(scope: ParentNode, partial = false): () => voi
   if (!selection || !anchor || !focus || !root.contains(anchor) || !root.contains(focus)) return () => {};
   const anchorOffset = selection.anchorOffset;
   const focusOffset = selection.focusOffset;
+  // WebKit can keep the old child index after a list is replaced by fewer
+  // nodes. There is no valid range to restore; do not guess a new caret.
+  const outside = (node: Node, offset: number): boolean =>
+    offset > (node.nodeValue?.length ?? node.childNodes.length);
+  if (outside(anchor, anchorOffset) || outside(focus, focusOffset)) return () => {};
   const position = (node: Node, offset: number): number => {
     const range = document!.createRange();
     range.selectNodeContents(root);
