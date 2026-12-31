@@ -1,0 +1,114 @@
+[
+  {
+    "id": "fa-leading",
+    "expected": "rtl",
+    "lines": [
+      "Kotlin در این مثال مقدار خالی را قبول نمی‌کند.",
+      "Search results را چطور به زبان فارسی ببینم؟",
+      "Data Science یکی از موضوعات مورد علاقه من است.",
+      "۲) Docker Desktop روی این دستگاه نصب نمی‌شود.",
+      "Open source project یعنی چه؟",
+      "retryCount در تنظیمات وجود ندارد.",
+      "✨ New York در کدام منطقه زمانی است؟",
+      "https://example.org/downloads/win-x64.zip را بگیر."
+    ]
+  },
+  {
+    "id": "fa-inside",
+    "expected": "rtl",
+    "lines": [
+      "عدد ۱۲٫۵ را در فایل summary.csv بنویس.",
+      "آیا @reza_81 این تغییر را تأیید کرد؟",
+      "برای «sign in with your Google account» معادل بهتری داریم؟",
+      "مقدار maxRetries را در config.json تغییر بده.",
+      "این دکمه با عنوان Save and continue به مرحله بعد می‌رود.",
+      "می‌خواهم با TypeScript و JavaScript کار کنم.",
+      "کاربر گفت: «Can you send me the report before tomorrow morning?»",
+      "فایل را از C:\\Users\\Guest\\Report.docx کپی کنید."
+    ]
+  },
+  {
+    "id": "ar-he",
+    "expected": "rtl",
+    "lines": [
+      "Windows لا يمكنه فتح هذا الملف الآن.",
+      "هل يمكنني استخدام Visual Studio Code هنا؟",
+      "تأكد من تثبيت الحزمة react-dom قبل المتابعة.",
+      "npm install هو الأمر المطلوب في البداية.",
+      "Ubuntu לא עולה אחרי העדכון האחרון.",
+      "איך שומרים קובץ בשם main.ts במחשב?",
+      "Code review הוא שלב חשוב מאוד בתהליך.",
+      "נשלח לך קישור לכתובת test@example.org בשעה 10:30."
+    ]
+  },
+  {
+    "id": "ur-more",
+    "expected": "rtl",
+    "lines": [
+      "React Native میں یہ بٹن نظر نہیں آتا۔",
+      "یہ فائل Google Drive میں محفوظ ہے۔",
+      "Settings میں زبان کیسے تبدیل کروں؟",
+      "نیا ورژن v2.4.1 کہاں ملے گا؟",
+      "GitHub په دې پاڼه کې نه خلاصیږي.",
+      "ئەم فایلە بە Visual Studio Code بکەرەوە.",
+      "README.md را به پوشه جدید منتقل کن.",
+      "הטקסט בערבית «مرحبا بالعالم» מופיע ליד API."
+    ]
+  },
+  {
+    "id": "en-leading",
+    "expected": "ltr",
+    "lines": [
+      "«ثبت نام» opens the registration form.",
+      "العربية is one of the supported languages.",
+      "שלום means hello to the reader.",
+      "کتاب کو پڑھیں is the prompt we need to translate.",
+      "«درخواست شما با موفقیت ثبت شد» means it worked.",
+      "✨ تهران: add this city to the list.",
+      "فراموشی رمز عبور is a link, not a title.",
+      "۱۲:۳۰ امروز is the time we saved."
+    ]
+  },
+  {
+    "id": "en-inside",
+    "expected": "ltr",
+    "lines": [
+      "Open the folder پروژه and select the second file.",
+      "Should I use «ورود به حساب کاربری» or «ورود» here?",
+      "Display שלום beside the current user.",
+      "Translate «این پیام به صورت خودکار ارسال شده است» now.",
+      "I found the error خطای اتصال on line 42.",
+      "The text نمونہ should stay selectable.",
+      "Use «הורדת קובץ» as the label for the button.",
+      "Please keep the word سلام at the end."
+    ]
+  },
+  {
+    "id": "en-technical",
+    "expected": "ltr",
+    "lines": [
+      "Use API v2 for «پاسخ آزمایش را دوباره بررسی کنید».",
+      "SQL query for «مجموع تعداد درخواست‌های موفق امروز»",
+      "Test getUserName('نام کاربر') before release.",
+      "Run npm test after updating العربية in the settings.",
+      "JSON example: {\"message\":\"سلام دنیا\"}.",
+      "The URL https://example.com/fa/راهنما is stable.",
+      "Ctrl+C copies «این متن را در حافظه کپی کنید».",
+      "Debugging React Native: why does ورود stay visible?"
+    ]
+  },
+  {
+    "id": "ltr-controls",
+    "expected": "ltr",
+    "lines": [
+      "This paragraph is plain English.",
+      "TypeScript supports optional properties.",
+      "Überprüfen Sie die Spracheinstellung.",
+      "日本語のメッセージを表示します。",
+      "Перезапустите приложение после обновления.",
+      "Please email help@example.com at 12:45.",
+      "Why did the deployment fail on Windows 11?",
+      "🚀 The download is complete!"
+    ]
+  }
+]
