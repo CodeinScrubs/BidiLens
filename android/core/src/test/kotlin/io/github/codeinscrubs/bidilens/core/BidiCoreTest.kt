@@ -239,7 +239,7 @@ class BidiCoreTest {
     fun matchesTheSharedParityCorpus() {
         val lines = checkNotNull(javaClass.classLoader?.getResourceAsStream("native-parity.tsv"))
             .bufferedReader().readLines()
-        assertEquals(2245, lines.size)
+        assertEquals(2255, lines.size)
         val failures = lines.mapNotNull { line ->
             val (text, direction, ranges) = line.split('\t')
             val analysis = analyzeBidi(text)
@@ -504,7 +504,7 @@ class BidiCoreTest {
         // the text, overlapping numbers, and emails or paths that never complete.
         val units = listOf(
             "\u0633 API ", "\u0633a,", "a-", "a.", "a/", "a@", "git a ", "git ", "1,", "1:", "1.", "1-", "0:",
-            "\${A", "A/", "<a", "\\(", "`", "A: ",
+            "\${A", "A/", "<a", "\\(", "`", "A: ", "𞤀/",
         )
         for (unit in units) {
             val text = unit.repeat(32_768 / unit.length)

@@ -22,21 +22,25 @@ public static partial class BidiAnalyzer
 
     private static readonly Regex Ipv6Endpoint = Pattern(@"\[[0-9A-Fa-f:]+\](?::[0-9]{1,5}(?![0-9]))?");
 
+    private static readonly Regex PathPrefix = Pattern(@"(?<![\p{L}\p{N}_])(?:[A-Za-z]:[\\/]|\.{0,2}/|~/)");
+    private static readonly Regex PathBody = Pattern(@"\G[^\s<>()\[\]{}""'“”‘’«»]+");
+    private static readonly Regex Mention = Pattern(@"(?<![\p{L}\p{N}\p{M}_@.+%/-])@[A-Za-z0-9_](?:[A-Za-z0-9_.]*[A-Za-z0-9_])?");
+    private static readonly Regex Phone = Pattern(@"(?<![\p{L}\p{N}_])\+?[0-9][0-9 ()-]{6,}[0-9](?![\p{L}\p{N}_])");
+
     private static readonly (Regex Regex, TechnicalTokenKind Kind)[] TechnicalPatterns =
     [
         (Pattern(@"(?<![\\\p{L}\p{N}_])\\b[A-Za-z0-9_-]+\\b(?![\\\p{L}\p{N}_])"), TechnicalTokenKind.Code),
         (Pattern(@"(?<![\\\p{L}\p{N}_])\[\[:<:\]\][A-Za-z0-9_-]+\[\[:>:\]\](?![\\\p{L}\p{N}_])"), TechnicalTokenKind.Code),
         (Pattern(@"</?[A-Za-z][^<>\r\n]*>"), TechnicalTokenKind.Html),
         (Pattern(@"(?<![A-Za-z0-9_])(?:https?|ftp)://[^\s<>{}""']+", RegexOptions.IgnoreCase), TechnicalTokenKind.Url),
-        (Pattern(@"(?<![\p{L}\p{N}_])(?:[A-Za-z]:[\\/]|\.{0,2}/|~/)[^\s<>()\[\]{}""'“”‘’«»]+"), TechnicalTokenKind.Path),
         (Pattern(@"(?<![A-Za-z0-9_@])@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*", RegexOptions.IgnoreCase), TechnicalTokenKind.Identifier),
-        (Pattern(@"(?<![\p{L}\p{N}\p{M}_@.+%/-])@[A-Za-z0-9_](?:[A-Za-z0-9_.]*[A-Za-z0-9_])?"), TechnicalTokenKind.Identifier),
+        (Mention, TechnicalTokenKind.Identifier),
         (Pattern(@"(?:\$\{?[A-Z_][A-Z0-9_]*\}?|%[A-Z_][A-Z0-9_]*%)"), TechnicalTokenKind.Identifier),
         (Pattern(@"(?<![A-Za-z0-9_])(?:npm|pnpm|yarn|npx|git|pip|python|node|cargo|go|docker|kubectl)(?:[ \t]+(?!(?:" + TechnicalCommands.ProsePattern + @")[.:]*(?![@./\\A-Za-z0-9_:=+-]))(?:--?[A-Za-z0-9_-]+|[@./\\A-Za-z0-9_:=+-]+|'[^'\r\n]*'|""[^""\r\n]*""))+"), TechnicalTokenKind.Command),
         (Ipv4, TechnicalTokenKind.Number),
         (Ipv6, TechnicalTokenKind.Number),
         (Ipv6Endpoint, TechnicalTokenKind.Number),
-        (Pattern(@"(?<![\p{L}\p{N}_])\+?[0-9][0-9 ()-]{6,}[0-9](?![\p{L}\p{N}_])"), TechnicalTokenKind.Number),
+        (Phone, TechnicalTokenKind.Number),
         (Pattern(@"(?<![A-Za-z0-9_])[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}(?:[T ][0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:Z|[+-][0-9]{2}:?[0-9]{2})?)?(?![A-Za-z0-9_])"), TechnicalTokenKind.Number),
         (Pattern(@"(?<![A-Za-z0-9_])[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:\s?[AP]M)?(?![A-Za-z0-9_])", RegexOptions.IgnoreCase), TechnicalTokenKind.Number),
         (Pattern(@"(?<![A-Za-z0-9_])v?[0-9]+(?:\.[0-9]+){1,}(?![A-Za-z0-9_])"), TechnicalTokenKind.Version),
@@ -136,6 +140,7 @@ public static partial class BidiAnalyzer
         CodeRanges.Add(text, ranges);
         AddMathRanges(text, ranges);
         AddEmailAndRelativePathRanges(text, ranges);
+        AddAbsolutePathRanges(text, ranges);
         var normalizedCustomIdentifiers = customIdentifiers is null
             ? null
             : new HashSet<string>(customIdentifiers, StringComparer.OrdinalIgnoreCase);
@@ -152,10 +157,7 @@ public static partial class BidiAnalyzer
                     && (HasAttachedQueryBoundary(text, match.Index, before: true)
                         || HasAttachedQueryBoundary(text, match.Index + match.Length, before: false)))
                     continue;
-                // `𞤀/x` is not a path: the lookbehind cannot see an astral letter.
-                if (match.Index > 1 && char.IsLowSurrogate(text[match.Index - 1])
-                    && regex.ToString().StartsWith(@"(?<![\p{L}", StringComparison.Ordinal)
-                    && HasAttachedQueryBoundary(text, match.Index, before: true))
+                if ((regex == Phone || regex == Mention) && HasAstralWordBefore(text, match.Index, regex == Mention))
                     continue;
                 if (kind == TechnicalTokenKind.Command)
                 {
@@ -163,10 +165,7 @@ public static partial class BidiAnalyzer
                     if (!prefix.Success || !TechnicalCommands.IsCommandArgument(prefix.Groups[1].Value, prefix.Groups[2].Value)) continue;
                 }
                 var length = match.Length;
-                if (kind is TechnicalTokenKind.Url or TechnicalTokenKind.Path)
-                {
-                    length = TrimTechnicalSuffix(match.Value, kind == TechnicalTokenKind.Url);
-                }
+                if (kind == TechnicalTokenKind.Url) length = TrimTechnicalSuffix(match.Value, true);
                 if (length <= 0) continue;
                 if (regex == Ipv4 && !CodeRanges.IsIpv4(match.Value)) continue;
                 if (regex == Ipv6 && !CodeRanges.IsIpv6(match.Value)) continue;
@@ -214,6 +213,34 @@ public static partial class BidiAnalyzer
         }
         return merged.ConvertAll(range =>
             new TechnicalTokenRange(text[range.Start..range.End], range.Start, range.End, range.Kind));
+    }
+
+    private static bool HasAstralWordBefore(string text, int start, bool includeMarks = false)
+    {
+        if (start < 2 || !char.IsSurrogatePair(text, start - 2)) return false;
+        if (HasAttachedQueryBoundary(text, start, before: true)) return true;
+        return includeMarks && Rune.GetUnicodeCategory(UnicodeClassifier.RuneAt(text, start - 2)) is
+            UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
+    }
+
+    private static void AddAbsolutePathRanges(string text, List<TechnicalTokenRange> ranges)
+    {
+        var cursor = 0;
+        while (cursor < text.Length)
+        {
+            var prefix = PathPrefix.Match(text, cursor);
+            if (!prefix.Success) break;
+            var start = prefix.Index;
+            // A UTF-16 lookbehind can miss an astral letter. Reject just the
+            // first dot of 𞤀../x and let ./x match, without rescanning long tails.
+            cursor = start + 1;
+            if (HasAstralWordBefore(text, start)) continue;
+            var body = PathBody.Match(text, start + prefix.Length);
+            if (!body.Success) continue;
+            cursor = body.Index + body.Length;
+            var end = start + TrimTechnicalSuffix(text[start..cursor], false);
+            if (end > start) ranges.Add(new(text[start..end], start, end, TechnicalTokenKind.Path));
+        }
     }
 
     private static bool HasAttachedQueryBoundary(string text, int index, bool before)

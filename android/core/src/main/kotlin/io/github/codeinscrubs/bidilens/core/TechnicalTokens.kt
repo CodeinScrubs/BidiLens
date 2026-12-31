@@ -85,6 +85,19 @@ private fun MutableList<TechnicalTokenRange>.addRange(
     if (end > start) add(TechnicalTokenRange(source.substring(start, end), start, end, kind))
 }
 
+// JVM lookbehind may see just the low surrogate. Use the same L/N classes
+// as the expression, and include marks for the standalone handle rule.
+private fun hasAstralWordBefore(text: String, start: Int, includeMarks: Boolean = false): Boolean {
+    if (start < 2 || !text[start - 1].isLowSurrogate()) return false
+    val previous = Character.codePointBefore(text, start)
+    if (isAttachedQueryBoundary(previous)) return true
+    return includeMarks && when (Character.getType(previous)) {
+        Character.NON_SPACING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt(),
+        Character.ENCLOSING_MARK.toInt() -> true
+        else -> false
+    }
+}
+
 private fun MutableList<TechnicalTokenRange>.addMatches(
     source: String,
     regex: Regex,
@@ -95,12 +108,8 @@ private fun MutableList<TechnicalTokenRange>.addMatches(
 ) {
     for (match in regex.findAll(source)) {
         val groupValue = match.groups[group] ?: continue
-        // `𞤀/x` is not a path: a JVM lookbehind cannot see an astral letter.
-        val first = match.range.first
-        if ((regex === absolutePathPattern || regex === phonePattern) &&
-            first > 1 && source[first - 1].isLowSurrogate() &&
-            Character.isLetterOrDigit(Character.codePointBefore(source, first))
-        ) continue
+        if ((regex === mentionPattern || regex === phonePattern) &&
+            hasAstralWordBefore(source, match.range.first, regex === mentionPattern)) continue
         val original = groupValue.value
         if (!validate(original)) continue
         val value = normalize(original)
@@ -147,7 +156,25 @@ private const val WHITESPACE =
 // Compiled once: this runs for every message, and compiling dominates short text.
 private val htmlPattern = Regex("</?[A-Za-z][^<>\\r\\n]*>")
 private val urlPattern = Regex("$WORD_START(?:https?|ftp)://[^$WHITESPACE<>{}\"']+", RegexOption.IGNORE_CASE)
-private val absolutePathPattern = Regex("(?=[A-Za-z./~])(?<![\\p{L}\\p{N}_])(?:[A-Za-z]:[\\\\/]|\\.{0,2}/|~/)[^$WHITESPACE<>()\\[\\]{}\"'“”‘’«»]+")
+private val pathPrefix = Regex("(?=[A-Za-z./~])(?<![\\p{L}\\p{N}_])(?:[A-Za-z]:[\\\\/]|\\.{0,2}/|~/)")
+private val pathBody = Regex("[^$WHITESPACE<>()\\[\\]{}\"'“”‘’«»]+")
+
+private fun addAbsolutePathRanges(text: String, ranges: MutableList<TechnicalTokenRange>) {
+    var cursor = 0
+    while (cursor < text.length) {
+        val prefix = pathPrefix.find(text, cursor) ?: break
+        val start = prefix.range.first
+        // Reject only this start, not the whole path. In 𞤀../x the second
+        // dot can start ./x. Do not scan the unbounded body until accepted.
+        cursor = start + 1
+        if (hasAstralWordBefore(text, start)) continue
+        val body = pathBody.matchAt(text, prefix.range.last + 1) ?: continue
+        cursor = body.range.last + 1
+        val value = trimTechnicalPunctuation(text.substring(start, cursor))
+        ranges.addRange(text, start, start + value.length, TechnicalTokenKind.PATH)
+    }
+}
+
 private val scopedPackagePattern = Regex("(?=@)(?<![A-Za-z0-9_@])@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*", RegexOption.IGNORE_CASE)
 private val mentionPattern = Regex("""(?=@)(?<![\p{L}\p{N}\p{M}_@.+%/-])@[A-Za-z0-9_](?:[A-Za-z0-9_.]*[A-Za-z0-9_])?""")
 private val environmentPattern = Regex("(?:\\$\\{?[A-Z_][A-Z0-9_]*\\}?|%[A-Z_][A-Z0-9_]*%)")
@@ -435,12 +462,7 @@ fun findTechnicalTokenRanges(
 
     addEmailRanges(text, ranges)
     addRelativePathRanges(text, ranges)
-    ranges.addMatches(
-        text,
-        absolutePathPattern,
-        TechnicalTokenKind.PATH,
-        normalize = ::trimTechnicalPunctuation,
-    )
+    addAbsolutePathRanges(text, ranges)
     ranges.addMatches(
         text,
         scopedPackagePattern,

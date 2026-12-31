@@ -45,7 +45,7 @@ is right for every sentence.
 ## Ports
 
 The TypeScript core is the reference. Kotlin, Rust, Swift and .NET each check
-948 direction fixtures and the 2,245 rows of
+948 direction fixtures and the 2,255 rows of
 [`native-parity.tsv`](../corpus/README.md#native-parity-table), which hold the
 direction and exact isolation ranges. CI fails when any port differs. The rows
 include 555 of the 621 single-line official grapheme vectors beside a word. The
@@ -55,9 +55,10 @@ test reads them.
 The ranges in this table are generated from the TypeScript planner. It proves
 that the ports agree, not that a decision is right.
 
-The ports do not include direction streaming. One known difference remains: when
-an Adlam letter directly precedes `../a/b`, Kotlin and .NET start the path two
-code units later.
+The ports do not include direction streaming. The shared table includes ten
+supplementary-character boundary cases: for example, in `𞤀../a/b` the
+first dot touches a letter but the second starts `./a/b` at UTF-16 offset 3.
+Earlier Kotlin and .NET source started the path two code units later.
 
 ## Rendering
 

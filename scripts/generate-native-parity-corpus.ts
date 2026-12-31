@@ -9,6 +9,18 @@ import { CHATGPT_PERSIAN_LINES } from './fixtures/chatgpt-persian-lines.js';
 // that all languages agree with the web implementation.
 type Authored = readonly [direction: 'ltr' | 'rtl', text: string];
 const authored: readonly Authored[] = [
+  // A rejected path prefix must not hide a later valid start. Preserve UTF-16
+  // offsets across supplementary letters and numbers; emoji still delimit.
+  ['rtl', '𞤀../a/b'],
+  ['rtl', '𞤀./x'],
+  ['rtl', '𞤀~/x'],
+  ['rtl', '𞤀/x'],
+  ['rtl', '𞤀../a/b!'],
+  ['ltr', '𞤀@account'],
+  ['rtl', 'سلام 𝟙../x'],
+  ['rtl', 'سلام 🙂../x'],
+  ['rtl', 'سلام 𞤀C:/file'],
+  ['rtl', 'سلام 𞤀/x𞤀../y'],
   // Synthetic chat handles, including the short-reply failure in #230.
   ['rtl', 'سلام @longaccountname'],
   ['rtl', 'كلم @exampleaccount و @second_2003 على طول.'],
