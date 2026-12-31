@@ -23,7 +23,6 @@ interface Fixture {
 interface Phrase {
   language: string;
   text: string;
-  nativeSpeakerReviewed?: boolean;
 }
 
 interface ReviewedSiblingSeed {
@@ -337,8 +336,8 @@ for (const [phraseIndex, phrase] of rtlPhrases.entries()) {
       `RTL ${phrase.language} prose with a ${token.tags[0]} token in ${['leading', 'middle', 'trailing'][placement]} position.`,
       text,
       'rtl',
-      [phrase.language, 'mixed', ...token.tags, `${['leading', 'middle', 'trailing'][placement]}-technical`],
-      { nativeSpeakerReviewed: phrase.nativeSpeakerReviewed ?? false }
+      // A phrase review cannot certify all token placements or the Persian suffix.
+      [phrase.language, 'mixed', ...token.tags, `${['leading', 'middle', 'trailing'][placement]}-technical`]
     ));
   }
 }

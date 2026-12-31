@@ -8,6 +8,11 @@ motivated BidiLens.
 
 Run `pnpm run corpus:check` to see case counts, expected neutrals, native review
 counts and direction errors by first tag. Some tags name a test category.
+The `foreignFaSuffix` column counts non-Persian `middle-technical` rows
+that use the Persian continuation `و سپس ادامه دهید.` after the token.
+These are useful mixed-language regressions, not examples of natural
+prose in just the tagged language. Exclude them from single-language
+review; a review of the opening phrase cannot certify the whole string.
 Only fixtures with explicit isolation or security expectations contribute
 to those columns. Empty lists assert that there are no matching ranges or
 findings. Isolation errors count fixtures with a different ordered plan.
@@ -99,8 +104,9 @@ CLI's packaged copy is byte-for-byte equivalent.
    English sentence starts at the left edge.
 5. Confirm technical/opposite-direction runs remain internally readable and
    do not pull neighboring punctuation.
-6. Update the authored template, regenerate the corpus, and set
-   `nativeSpeakerReviewed` only for templates you personally reviewed.
+6. Update the generator, regenerate the corpus, and set
+   `nativeSpeakerReviewed` only for complete fixture IDs you personally
+   reviewed. Never propagate a phrase review to all token placements.
 7. Include your language and the reviewed fixture IDs in the pull request.
 
 Do not edit only the generated JSON; regeneration would overwrite it.

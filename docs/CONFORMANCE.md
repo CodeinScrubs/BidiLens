@@ -75,14 +75,18 @@ reads the painted position of every character in 68 terms, including chat handle
 
 Counts are fixtures by first tag. None has been reviewed by a native speaker.
 
-| Language | Fixtures | With expected isolates |
-|---|---:|---:|
-| Persian | 281 | 69 |
-| Arabic | 141 | 40 |
-| Hebrew | 132 | 30 |
-| Urdu | 90 | 30 |
-| Kurdish Sorani | 60 | 0 |
-| Pashto | 40 | 0 |
+| First tag | Fixtures | With expected isolates | With a foreign Persian suffix |
+|---|---:|---:|---:|
+| Persian | 281 | 69 | 0 |
+| Arabic | 141 | 40 | 33 |
+| Hebrew | 132 | 30 | 34 |
+| Urdu | 90 | 30 | 20 |
+| Kurdish Sorani | 60 | 0 | 20 |
+| Pashto | 40 | 0 | 13 |
+
+The last column counts a subset, not additional fixtures. These 120
+mixed-language templates use a Persian continuation after a technical
+token. See [how to select review cases](../corpus/README.md#what-the-numbers-mean).
 
 Sindhi, Syriac, Divehi and Yiddish have no dedicated fixtures.
 

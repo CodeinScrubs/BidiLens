@@ -75,11 +75,12 @@ describe('work per streamed character', () => {
 
   it('keeps the batch letter policy through arithmetic, ambiguity, closing and reset', async () => {
     const { detectDirection } = await import('./detect.js');
+    const urlTail = new URL('https://example.test/part?q=1').href;
     for (const fallback of ['ltr', 'neutral', 'rtl'] as const) {
       for (const technicalIdentifiers of [[], ['x']]) {
         const options = { strategy: 'majority' as const, fallback, technicalIdentifiers };
         const stream = createBidiStream(options);
-        for (const tail of ['x + 1 ', 'x1', '2x', 'API', 'foo_bar', 'https://example.com', 'x + שלום']) {
+        for (const tail of ['x + 1 ', 'x1', '2x', 'API', 'foo_bar', urlTail, 'x + שלום']) {
           const source = 'متن \\[x + y + ' + tail + '\\] درست است';
           const expected = Array.from(source, (_, i) => detectDirection(source.slice(0, i + 1), options));
           for (const size of [1, 3, 11, source.length]) {
