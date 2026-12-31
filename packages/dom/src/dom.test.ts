@@ -10,6 +10,34 @@ import {
 } from './index.js';
 
 describe('DOM adapter', () => {
+  it('does not let an authored isolate outvote its surrounding prose', () => {
+    document.body.innerHTML = `<main>
+      <p>Translate <bdi dir="rtl">«این پیام به صورت خودکار ارسال شده است»</bdi> now.</p>
+      <ul><li>کاربر گفت: <bdi>Can you send me the report before tomorrow morning?</bdi></li></ul>
+      <p><bdi>سلام</bdi></p>
+    </main>`;
+    const root = document.querySelector('main')!;
+    const before = root.innerHTML;
+    const isolates = [...root.querySelectorAll('bdi')];
+    for (let pass = 0; pass < 2; pass += 1) {
+      applyBidi(root);
+      expect([...root.querySelectorAll('p,li')].map((node) => node.getAttribute('dir'))).toEqual(['ltr', 'rtl', 'ltr']);
+      expect(root.querySelectorAll('bdi')).toHaveLength(isolates.length);
+      isolates.forEach((node, i) => expect(root.querySelectorAll('bdi')[i]).toBe(node));
+    }
+    restoreBidi(root);
+    expect(root.innerHTML).toBe(before);
+  });
+
+  it('still counts text edited inside an isolate it created itself', () => {
+    document.body.innerHTML = '<main><p>Say hello to سلام</p></main>';
+    const root = document.querySelector('main')!;
+    applyBidi(root);
+    root.querySelector('bdi')!.textContent = 'این یک پیام جدید با متن بسیار طولانی است';
+    applyBidi(root);
+    expect(root.querySelector('p')!.dir).toBe('rtl');
+  });
+
   it('keeps a nested list, breaks and code out of the sentence around them', () => {
     const persian = 'سلام دنیا این یک متن فارسی است';
     document.body.innerHTML = `<main><ul><li id="outer">hello<ul><li>${persian}</li></ul></li><li id="empty"><ul><li>${persian}</li></ul></li></ul>

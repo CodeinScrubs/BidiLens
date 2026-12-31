@@ -11,6 +11,37 @@ const bundle = buildSync({
   globalName: 'BidiLensDom'
 }).outputFiles[0]!.text;
 
+test('an authored translation stays between the surrounding words on both reading axes', async ({ page }) => {
+  await page.setContent(`<main style="text-align:left">
+    <p><span>Translate</span> <bdi dir="rtl">«این پیام به صورت خودکار ارسال شده است»</bdi> <span>now.</span></p>
+    <p><span>او گفت</span> <bdi dir="ltr">Can you send me the report before tomorrow morning?</bdi> <span>و رفت.</span></p>
+  </main>`);
+  await page.addScriptTag({ content: bundle });
+  const result = await page.evaluate(() => {
+    const api = (window as unknown as { BidiLensDom: typeof DomAdapter }).BidiLensDom;
+    const root = document.querySelector('main')!;
+    const original = root.innerHTML;
+    const paragraphs = [...root.querySelectorAll('p')];
+    const sources = paragraphs.map((p) => p.textContent);
+    api.applyBidi(root);
+    api.applyBidi(root);
+    const observations = paragraphs.map((p, i) => {
+      const [start, quote, end] = [...p.children].map((node) => node.getBoundingClientRect().left);
+      const selection = window.getSelection()!;
+      selection.selectAllChildren(p);
+      return {
+        dir: getComputedStyle(p).direction, alignment: getComputedStyle(p).textAlign,
+        ordered: i === 0 ? start! < quote! && quote! < end! : start! > quote! && quote! > end!,
+        intact: selection.toString() === sources[i]
+      };
+    });
+    api.restoreBidi(root);
+    return { observations, restored: root.innerHTML === original };
+  });
+  expect(result.observations).toEqual(['ltr', 'rtl'].map((dir) => ({ dir, alignment: 'left', ordered: true, intact: true })));
+  expect(result.restored).toBe(true);
+});
+
 test('unrendered metadata cannot choose a visible paragraph base or receive isolation wrappers', async ({ page }) => {
   await page.setContent(`<style>.absent { display: none; } .force-display { display: inline !important; }</style><main style="text-align:left">
     <p id="hidden">سلام React دنیا <span hidden>This lengthy English metadata should never determine the visible language.</span></p>
