@@ -36,14 +36,14 @@ const BLOCK = /^(?:p|div|ul|ol|li|dl|dd|dt|h[1-6]|blockquote|figcaption|table|tr
  * The displayed source projection; excluded subtrees retain their own DOM.
  * Breaks, blocks and excluded content separate the words around them.
  */
-export function renderedText(element: Element, excludedSelector?: string): string {
+export function renderedText(element: Element, exclude?: (child: Element) => boolean): string {
   const parts: string[] = [];
   const visit = (node: Node): void => {
     if (node.nodeType === 3) { parts.push((node as Text).data); return; }
     if (node.nodeType !== 1) return;
     const child = node as Element;
     if (isUnrenderedElement(child)) return;
-    if (child !== element && excludedSelector && child.matches(excludedSelector)) { parts.push(' '); return; }
+    if (child !== element && exclude?.(child)) { parts.push(' '); return; }
     const separates = child !== element && (child.localName === 'br' || BLOCK.test(child.localName));
     if (separates) parts.push('\n');
     for (const descendant of child.childNodes) visit(descendant);

@@ -1,7 +1,6 @@
-import { chromium, expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { build } from 'esbuild';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 const URL_WITH_RESULTS = 'https://www.google.com/search?q=placenta+accreta';
@@ -399,58 +398,64 @@ test.describe('the built extension', () => {
     }
   });
 
-  test('fixes a page when loaded, and its switch turns it off and on', async () => {
-    const extension = resolve('apps/extension/dist/chrome');
-    const profile = await mkdtemp(join(tmpdir(), 'bidilens-extension-'));
-    const context = await chromium.launchPersistentContext(profile, {
-      channel: 'chromium',
-      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`]
-    });
-    try {
-      const page = await context.newPage();
-      const errors: Error[] = [];
-      page.on('pageerror', (error) => errors.push(error));
-      await serve(page);
-      // The content script runs in a context that carries the extension's address.
-      const session = await context.newCDPSession(page);
-      let origin = '';
-      session.on('Runtime.executionContextCreated', ({ context: { origin: found } }) => {
-        if (found.startsWith('chrome-extension://')) origin = found;
+  test.use({
+    context: async ({ playwright }, use) => {
+      const extension = resolve('apps/extension/dist/chrome');
+      // Playwright owns this temporary profile. Fixture teardown runs separately
+      // from the assertions and waits for Chromium to release its cache files.
+      const context = await playwright.chromium.launchPersistentContext('', {
+        channel: 'chromium',
+        args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`]
       });
-      await session.send('Runtime.enable');
-      // The first page can open before the browser has registered the extension.
-      await expect(async () => {
-        await page.goto(URL_WITH_RESULTS);
-        await expect(page.locator('#paragraph')).toHaveCSS('direction', 'rtl', { timeout: 1000 });
-      }).toPass({ timeout: 15_000 });
-      await expect(page.locator('textarea')).toHaveCSS('direction', 'rtl');
-      await expect(page.locator('#english')).toHaveCSS('direction', 'ltr');
-
-      const popup = await context.newPage();
-      popup.on('pageerror', (error) => errors.push(error));
-      await popup.goto(`${origin}/popup.html`);
-      const main = popup.getByRole('switch', { name: 'Fix text on Google Search' });
-      const searchBox = popup.getByRole('switch', { name: 'Fix the search box while I type' });
-      await expect(main).toBeChecked();
-      await searchBox.uncheck();
-      await expect(page.locator('textarea')).toHaveCSS('direction', 'ltr');
-      await expect(page.locator('#paragraph')).toHaveCSS('direction', 'rtl');
-      await main.uncheck();
-      await expect(searchBox).toBeDisabled();
-      await expect(page.locator('#paragraph')).toHaveCSS('direction', 'ltr');
-      await expect(page.locator('[data-bidilens-dir]')).toHaveCount(0);
-      // The choice stays after the popup and the page are opened again.
-      await popup.reload();
-      await expect(main).not.toBeChecked();
-      await page.reload();
-      await page.waitForTimeout(300);
-      await expect(page.locator('[data-bidilens-dir]')).toHaveCount(0);
-      await main.check();
-      await expect(page.locator('#paragraph')).toHaveCSS('direction', 'rtl');
-      expect(errors).toEqual([]);
-    } finally {
-      await context.close();
-      await rm(profile, { recursive: true, force: true });
+      try {
+        await use(context);
+      } finally {
+        await context.close();
+      }
     }
+  });
+
+  test('fixes a page when loaded, and its switch turns it off and on', async ({ context }) => {
+    const page = await context.newPage();
+    const errors: Error[] = [];
+    page.on('pageerror', (error) => errors.push(error));
+    await serve(page);
+    // The content script runs in a context that carries the extension's address.
+    const session = await context.newCDPSession(page);
+    let origin = '';
+    session.on('Runtime.executionContextCreated', ({ context: { origin: found } }) => {
+      if (found.startsWith('chrome-extension://')) origin = found;
+    });
+    await session.send('Runtime.enable');
+    // The first page can open before the browser has registered the extension.
+    await expect(async () => {
+      await page.goto(URL_WITH_RESULTS);
+      await expect(page.locator('#paragraph')).toHaveCSS('direction', 'rtl', { timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    await expect(page.locator('textarea')).toHaveCSS('direction', 'rtl');
+    await expect(page.locator('#english')).toHaveCSS('direction', 'ltr');
+
+    const popup = await context.newPage();
+    popup.on('pageerror', (error) => errors.push(error));
+    await popup.goto(`${origin}/popup.html`);
+    const main = popup.getByRole('switch', { name: 'Fix text on Google Search' });
+    const searchBox = popup.getByRole('switch', { name: 'Fix the search box while I type' });
+    await expect(main).toBeChecked();
+    await searchBox.uncheck();
+    await expect(page.locator('textarea')).toHaveCSS('direction', 'ltr');
+    await expect(page.locator('#paragraph')).toHaveCSS('direction', 'rtl');
+    await main.uncheck();
+    await expect(searchBox).toBeDisabled();
+    await expect(page.locator('#paragraph')).toHaveCSS('direction', 'ltr');
+    await expect(page.locator('[data-bidilens-dir]')).toHaveCount(0);
+    // The choice stays after the popup and the page are opened again.
+    await popup.reload();
+    await expect(main).not.toBeChecked();
+    await page.reload();
+    await page.waitForTimeout(300);
+    await expect(page.locator('[data-bidilens-dir]')).toHaveCount(0);
+    await main.check();
+    await expect(page.locator('#paragraph')).toHaveCSS('direction', 'rtl');
+    expect(errors).toEqual([]);
   });
 });

@@ -213,7 +213,7 @@ internal static class Program
         }
         // Each unit once drove a quadratic scan or a regex timeout: isolates that
         // recount the text, overlapping numbers, and paths that never complete.
-        foreach (var unit in new[] { "س API ", "سa,", "a-", "a@", "git a ", "1,", "1:", "1.", "1-", "0:", "${A", "A/" })
+        foreach (var unit in new[] { "س API ", "سa,", "a-", "a@", "git a ", "1,", "1:", "1.", "1-", "0:", "${A", "A/", "𞤀/" })
         {
             var text = string.Concat(Enumerable.Repeat(unit, 32_768 / unit.Length));
             var timer = System.Diagnostics.Stopwatch.StartNew();
@@ -223,7 +223,7 @@ internal static class Program
                 throw new InvalidOperationException($"Repeated {unit} took {timer.Elapsed}.");
         }
         var parity = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "native-parity.tsv"));
-        Equal(2245, parity.Length, "native parity row count");
+        Equal(2255, parity.Length, "native parity row count");
         foreach (var line in parity)
         {
             var columns = line.Split('\t');

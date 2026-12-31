@@ -45,7 +45,7 @@ const ids = new Set<string>();
 // Keep non-language groups (edge, neutral, Markdown, etc.) separate. A tag
 // describes the fixture collection, not an inferred language or dialect.
 const metrics = new Map<string, {
-  cases: number; neutral: number; directionErrors: number; reviewed: number;
+  cases: number; neutral: number; directionErrors: number; reviewed: number; foreignFaSuffix: number;
   isolationCases: number; isolationErrors: number; securityCases: number; securityErrors: number;
 }>();
 
@@ -87,11 +87,14 @@ for (const item of cases) {
   }
   const group = item.tags[0]!;
   const counts = metrics.get(group) ?? {
-    cases: 0, neutral: 0, directionErrors: 0, reviewed: 0,
+    cases: 0, neutral: 0, directionErrors: 0, reviewed: 0, foreignFaSuffix: 0,
     isolationCases: 0, isolationErrors: 0, securityCases: 0, securityErrors: 0
   };
   metrics.set(group, counts);
   counts.cases += 1;
+  if (group !== 'fa' && item.tags.includes('middle-technical') && item.text.endsWith('و سپس ادامه دهید.')) {
+    counts.foreignFaSuffix += 1;
+  }
   if (item.nativeSpeakerReviewed) counts.reviewed += 1;
   if (item.expected === 'neutral') counts.neutral += 1;
   const actual = detectDirection(item.text, { strategy: 'content-majority', fallback: 'neutral' });

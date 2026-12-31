@@ -1,3 +1,13 @@
+𞤀../a/b	rtl	3-8:ltr:path
+𞤀./x	rtl	3-5:ltr:path
+𞤀~/x	rtl	3-5:ltr:path
+𞤀/x	rtl	3-4:ltr:oppositedirectionrun
+𞤀../a/b!	rtl	3-8:ltr:path
+𞤀@account	ltr	0-2:rtl:oppositedirectionrun
+سلام 𝟙../x	rtl	8-11:ltr:path
+سلام 🙂../x	rtl	7-11:ltr:path
+سلام 𞤀C:/file	rtl	7-8:ltr:identifier,9-14:ltr:path
+سلام 𞤀/x𞤀../y	rtl	8-9:ltr:oppositedirectionrun,12-15:ltr:path
 سلام @longaccountname	rtl	5-21:ltr:identifier
 كلم @exampleaccount و @second_2003 على طول.	rtl	4-19:ltr:identifier,22-34:ltr:identifier
 پیام به @sample.user.	rtl	8-20:ltr:identifier

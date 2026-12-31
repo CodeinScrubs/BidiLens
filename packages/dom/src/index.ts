@@ -304,12 +304,16 @@ function rememberOriginalDirection(element: HTMLElement, direction: ResolvedDire
 
 function textForDirection(element: HTMLElement, codeSelector: string): string {
   if (element.matches(codeSelector)) return renderedText(element);
+  // Host-provided <bdi> is an independent phrase. Our own wrappers are
+  // presentation only: their text must still vote after edits or reapplication.
+  const exclude = (child: Element): boolean => child.matches(codeSelector)
+    || (child.localName === 'bdi' && isHTMLElement(child) && !generatedIsolates.has(child));
   if (element.localName === 'li') {
     // A nested list has items of its own. It decides only for an item without text.
-    const own = renderedText(element, `${codeSelector}, ul, ol`);
+    const own = renderedText(element, (child) => child.matches('ul, ol') || exclude(child));
     if (/\p{L}/u.test(own)) return own;
   }
-  return renderedText(element, codeSelector);
+  return renderedText(element, exclude);
 }
 
 function annotateCode(element: HTMLElement, hostDirection = inheritedDirection(element)): void {

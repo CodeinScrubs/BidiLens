@@ -42,9 +42,23 @@ test('English content stays LTR inside the Persian-language UI', async ({ page }
   await page.goto('/');
   await page.getByLabel('Input Markdown').fill('Ordinary English prose.');
   await page.getByRole('button', { name: 'فارسی' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fa');
   await expect(page.locator('main')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('[data-case="toolkit-live"]')).toHaveCSS('direction', 'ltr');
   await expect(page.locator('.markdown-body p')).toHaveCSS('direction', 'ltr');
+  // Keyboard navigation must keep working when the host direction changes.
+  const language = page.getByRole('button', { name: 'English' });
+  await language.focus();
+  await page.keyboard.press('Tab');
+  const theme = page.getByRole('checkbox', { name: 'پوستهٔ تیره' });
+  await expect(theme).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+  await page.keyboard.press('Shift+Tab');
+  await expect(language).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByLabel('Input Markdown')).toHaveValue('Ordinary English prose.');
 });
 
 test('completed streams reconcile direction and the demo renders without app errors', async ({ page }, testInfo) => {

@@ -29,6 +29,14 @@ inherited `text-align: left`, `right`, or `center` remain effective. Choose
 desired. Published `0.4.0` helper styles still set block/cell alignment to
 `start`; override that on managed blocks or omit the helper when physical
 alignment is inherited.
+On the current source branch (after 0.6.0), an authored `<bdi>` is an
+independent phrase. For example, in
+`Translate <bdi dir="rtl">«این پیام به صورت خودکار ارسال شده است»</bdi> now.`
+the English words decide the paragraph direction. If only the isolate
+remains, the configured fallback applies. BidiLens-generated wrappers do
+not hide later edits from detection. This does not infer quotation boundaries
+in unstructured text; mark known translations or names at the rendering layer.
+
 `restoreBidi` restores the original direction attributes and inline
 `unicode-bidi` values remembered in the current JavaScript session. Reapplying
 after dynamic content becomes ordinary LTR removes BidiLens-owned presentation,

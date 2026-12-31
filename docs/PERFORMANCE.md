@@ -126,12 +126,23 @@ character-by-character streams of `$A$1 ` repetitions. Such ambiguous
 environment/math overlaps remain a worst-case limitation even though ordinary
 price prose and dense delimiter regression tests pass. Batch input where
 possible, limit untrusted response length, and reconcile at `finish()`.
-Open bracketed display math also requires exact analysis at push boundaries
-until it closes. Long unclosed spans with tiny chunks can therefore perform
-quadratic total work. On one development machine, 2,000 characters of an open
-`\[` formula pushed one at a time took about 1.6 seconds in total, and 4,000 took
-6.4; a line break ends the cost. This correctness-first fallback is not active for
-ordinary plain-text streams.
+In npm 0.6.0 an open `\[` display formula requests whole-paragraph analysis
+at each push. The newer source counts simple arithmetic incrementally after
+the opening checkpoint. This covers lowercase single-letter variables,
+digits, spaces, tabs and `+ * = ^ ( )` after a plain prefix. The opener must be
+at the start or after whitespace. Custom identifiers, adjacent letters and
+digits, a closing backslash and ambiguous syntax use exact reconciliation.
+Long unclosed spans outside the fast path can still take quadratic total work.
+
+On one Windows host (Node 24.15.0), the 776-unit open formula from the
+[release sampler](releases/npm-0.6.0.md#streaming-sample) took 260.0 ms on npm
+0.6.0 and 7.4 ms on this source for one-unit pushes, 6.2 and 3.0 ms for
+64-unit pushes. This paired measurement times push through finish, one warm-up
+then five alternating trials per version, median, no RSS sampling. Do not
+compare its absolute times with the instrumented release table. CI uses a
+[character-work bound](../packages/core/src/stream-work.test.ts) instead of a
+machine-specific speed ratio.
+
 An external 11.8x BMP lookup microbenchmark targets a different implementation;
 it is not an end-to-end BidiLens speedup and is not used as a product claim.
 

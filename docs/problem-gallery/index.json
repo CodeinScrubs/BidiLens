@@ -3,6 +3,7 @@
   "capturedAt": "2026-12-30T21:52:26.382Z",
   "sourceVersion": "0.6.0",
   "captureInputs": {
+    "packages/core/src/stream.ts": "4ba78602058331f99e1734b5a9e57e6314e3aca6612b67fb1d55114d99de78e2",
     "package.json": "4a9e2cbbc07965da776d10921007da485624282b3213d0f481b259c77f558cbe",
     "pnpm-lock.yaml": "875524cb63e99d30a61f55faec21b0091ea2ca48de5c45abaf6915623878e44e",
     "scripts/generate-problem-gallery.ts": "5e60e68da60b374464618aaf851809b6f32b512e167a0c3063ecc18a6933c850"
@@ -34,7 +35,7 @@
     "packages/core/src/paragraph.ts": "02032b85031bd9cd65a0a25004eaef58020733635cf927da83f72e9589ae1ab4",
     "packages/core/src/security.ts": "4bcc6f0a91a780eecd22c021fd1fc30a69ac68c5b3e7944721cd877ebebe0dbb",
     "packages/core/src/segments.ts": "ca58ff422f6512a7210335de91f2233ce1c4ca72c7f39a28b420fbea018a5ef1",
-    "packages/core/src/stream.ts": "4ba78602058331f99e1734b5a9e57e6314e3aca6612b67fb1d55114d99de78e2",
+    "packages/core/src/stream.ts": "47752c8c68626b27b343489dcfef00e3f5d25cec8e9cb38d5aa195646e2f7d66",
     "packages/core/src/terms.ts": "602d7a5f0a3518548319f3a26639672d5ecc3101c389d9891a4d285a298c635e",
     "packages/core/src/types.ts": "b7ea5f9f937a5b84b7a34903e7443af86476a01de2c45f068a90b3bfccb2b94d",
     "packages/core/src/unicode-ranges.ts": "dd434b058deac98b0c01d897dfefac50a8582ba716f797fdb11c97d94482118d",

@@ -6,6 +6,7 @@
 //   npm install --ignore-scripts --prefix <folder> direction@2.0.1 \
 //     @rtl-resolver/core@0.2.0 react-rtl-utils@1.0.1 bidi-js@1.1.0 react react-dom
 //   pnpm exec tsx scripts/compare-direction-libraries.ts <folder>
+// Append --examples for the small authored set and real browser baselines.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -98,17 +99,46 @@ const bidi = ((await load('bidi-js')).default as () => {
 const direction = await import(pathToFileURL(resolve(folder, 'node_modules/direction/index.js')).href) as { direction: Detector };
 const detectors: Record<string, Detector> = {
   BidiLens: (text) => detectDirection(text),
-  'dir="auto" (bidi-js)': (text) => (bidi.getEmbeddingLevels(text).paragraphs[0]!.level === 1 ? 'rtl' : 'ltr'),
+  'bidi-js (auto level)': (text) => (bidi.getEmbeddingLevels(text).paragraphs[0]!.level === 1 ? 'rtl' : 'ltr'),
   direction: direction.direction,
   'rtl-resolver': (await load('@rtl-resolver/core')).detectDirection as Detector,
   'react-rtl-utils': (await load('react-rtl-utils')).detectDirection as Detector
 };
 
-const lines = mixedLines(await readmes());
-const languages = ['fa', 'ar', 'he', 'ur', 'en'];
+const examples = process.argv.includes('--examples');
+const groups = examples
+  ? JSON.parse(await readFile('scripts/fixtures/mixed-prose.json', 'utf8')) as Array<{ id: string; expected: string; lines: string[] }>
+  : [];
+const lines = examples
+  ? groups.flatMap(({ id, lines }) => lines.map((text) => ({ language: id, text })))
+  : mixedLines(await readmes());
+const languages = examples ? groups.map(({ id }) => id) : ['fa', 'ar', 'he', 'ur', 'en'];
+if (examples) {
+  const { chromium, firefox, webkit } = await import('@playwright/test');
+  for (const engine of [chromium, firefox, webkit]) {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage();
+      const directions = await page.evaluate((values) => {
+        const block = document.createElement('p');
+        block.dir = 'auto';
+        document.body.append(block);
+        return values.map((text) => {
+          block.textContent = text;
+          return getComputedStyle(block).direction;
+        });
+      }, lines.map(({ text }) => text));
+      const byText = new Map(lines.map(({ text }, i) => [text, directions[i]!]));
+      detectors[`${engine.name()} ${browser.version()} dir="auto"`] = (text) => byText.get(text)!;
+    } finally {
+      await browser.close();
+    }
+  }
+}
 const wrong = (detect: Detector, language: string): string => {
   const own = lines.filter((line) => line.language === language);
-  const errors = own.filter((line) => detect(line.text) !== (language === 'en' ? 'ltr' : 'rtl')).length;
+  const expected = examples ? groups.find(({ id }) => id === language)!.expected : language === 'en' ? 'ltr' : 'rtl';
+  const errors = own.filter((line) => detect(line.text) !== expected).length;
   return `${errors} (${(100 * errors / own.length).toFixed(1)}%)`;
 };
 console.log(`| Wrong direction | ${languages.join(' | ')} |`);

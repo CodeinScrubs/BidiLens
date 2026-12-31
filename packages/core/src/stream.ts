@@ -174,6 +174,7 @@ export class BidiStream {
   #policyBacktickAmbiguousDelimiter = 0;
   #policyPreviousWasSlash = false;
   #policyMathCloser: ')' | ']' = ')';
+  #simpleDisplay = false;
   #policyCommandQuote: "'" | '"' | null = null;
   #quotedCommandDefaultTrieNode: IdentifierTrieNode | null = DEFAULT_TECHNICAL_TRIE;
   #quotedCommandCustomTrieNode: IdentifierTrieNode | null;
@@ -277,7 +278,11 @@ export class BidiStream {
     // non-sticky, so let the incremental policy state settle the observable
     // snapshot after every boundary; exact reconciliation below still wins
     // for future-sensitive overlaps.
-    if (this.#strategy === 'majority') this.#refreshPolicyDirection(provisional?.firstStrong);
+    if (this.#simpleDisplay && !this.#exactLiveAnalysisDue && this.#strategy !== 'first-strong') {
+      // A checkpoint can update the provisional decision inside a chunk.
+      // Reapply the live margin and fallback at the observable boundary.
+      this.#refreshPolicyDirection(this.#policyStructureFirstStrong);
+    } else if (this.#strategy === 'majority') this.#refreshPolicyDirection(provisional?.firstStrong);
     if (this.#policyBacktickAmbiguousDelimiter > 0
       && this.#policyMode === 'backtick'
       && !this.#policyBacktickContentStarted) {
@@ -475,8 +480,8 @@ export class BidiStream {
     this.#updateLiveDirection();
   }
 
-  /** Remembers the evidence before a token or a possible formula, tag, or code span. */
   #markEvidence(character: string): void {
+    // Remembers the evidence before a token or a possible formula, tag, or code span.
     const opens = STRUCTURE_OPENER.test(character);
     const starts = !/\s/u.test(character) && (this.#policyMode === 'plain' || this.#policyMode === 'command')
       && !this.#policyToken && (this.#policyMode === 'plain' || /\s/u.test(this.#policyPreviousCharacter));
@@ -495,8 +500,8 @@ export class BidiStream {
     if (countCapitals) pushCapital(this.#capitals, character);
   }
 
-  /** Reads the text since `mark` again, now that its technical ranges are known. */
   #replayEvidence(mark: EvidenceMark | null, ranges: readonly OpaqueRange[] = []): void {
+    // Reads the text since `mark` again, now that its technical ranges are known.
     if (!mark) return;
     this.#grammar = mark.grammar.clone();
     this.#capitals = { ...mark.capitals };
@@ -510,8 +515,8 @@ export class BidiStream {
     }
   }
 
-  /** Sentence evidence outside a URL or path that is still arriving. */
   #settledRtl(): boolean {
+    // Sentence evidence outside a URL or path that is still arriving.
     return (this.#policyToken && this.#policyTokenContributionRtl < this.#policyTokenRtl && this.#tokenMark
       ? this.#tokenMark.grammar : this.#grammar).settledRtl;
   }
@@ -528,8 +533,8 @@ export class BidiStream {
     this.#resetParagraph();
   }
 
-  /** The batch result for the current paragraph. */
   #detectCurrent(): Direction {
+    // The batch result for the current paragraph.
     const strategy = this.#strategy;
     return detectDirection(this.#currentText, {
       ...this.#tokenOptions(),
@@ -792,8 +797,8 @@ export class BidiStream {
     return this.#acronymLtr > 0 && capitalsAreProse(this.#capitals) ? this.#acronymLtr : 0;
   }
 
-  /** Sentence grammar settles a block whose letter counts are close. */
   #evidenceMargin(ltr: number, rtl: number): number {
+    // Sentence grammar settles a block whose letter counts are close.
     return this.#hasRtlSentenceGrammar(ltr, rtl) ? Number.POSITIVE_INFINITY : Math.abs(rtl - ltr);
   }
 
@@ -886,13 +891,13 @@ export class BidiStream {
     return counts;
   }
 
-  /** `first-strong` reads marks such as RLM; the other policies read letters. */
   #classify(character: string): Direction {
+    // `first-strong` reads marks such as RLM; the other policies read letters.
     return this.#strategy === 'first-strong' ? classifyBidiStrongCharacter(character) : classifyCharacter(character);
   }
 
-  /** Counts one token. Capitals are judged for the whole block, not here. */
   #countToken(token: string) {
+    // Counts one token. Capitals are judged for the whole block, not here.
     const technicalTokens = scanTechnicalTokens(token, this.#technicalIdentifiers, false);
     const counts = { ltr: 0, rtl: 0, firstStrong: 'neutral' as Direction, technicalTokens };
     let index = 0;
@@ -1146,7 +1151,13 @@ export class BidiStream {
         if (character === '(' || character === '[') {
           this.#policyMathCloser = character === '(' ? ')' : ']';
           this.#policyMode = 'paren';
-          if (character === '[') this.#exactLiveAnalysisDue = true;
+          if (character === '[') {
+            this.#exactLiveAnalysisDue = true;
+            // Start from an exact count. Only ordinary prose before the opener:
+            // no commands, URLs, isolate controls or capital-style ambiguity.
+            this.#simpleDisplay = !this.#technicalIdentifiers.length
+              && /^(?:[a-z \t\p{Lo}\p{M}]*[ \t])?\\\[$/u.test(this.#currentText);
+          }
         }
         return;
       }
@@ -1585,7 +1596,17 @@ export class BidiStream {
       // Until a display closer arrives, its contents retain independent
       // token semantics (URLs, acronyms, paths, etc.). Reconcile at observable
       // push boundaries rather than treating every provisional letter as prose.
-      if (this.#policyMathCloser === ']') this.#exactLiveAnalysisDue = true;
+      if (this.#policyMathCloser === ']') {
+        // Single lowercase variables separated by arithmetic operators or
+        // spaces cannot become identifiers. Numbers contribute no letters.
+        // Fall back permanently for this formula at the first ambiguous
+        // adjacency (x1, 2x, API, paths, etc.) or closing backslash.
+        if (!this.#simpleDisplay || !/^[a-z0-9+*=^() \t]$/u.test(character)
+          || /[a-z][a-z0-9]|[0-9][a-z]/u.test(this.#policyPreviousCharacter + character)) {
+          this.#simpleDisplay = false;
+          this.#exactLiveAnalysisDue = true;
+        }
+      }
       if (character === '$' && !this.#policyCharacterEscaped && (this.#policyStructureLtr > 0 || this.#policyStructureRtl > 0)) {
         this.#exactLiveAnalysisDue = true;
       }
@@ -1829,6 +1850,7 @@ export class BidiStream {
   }
 
   #resetPolicyStructure(): void {
+    this.#simpleDisplay = false;
     this.#policyMode = 'plain';
     this.#policyStructureLtr = 0;
     this.#policyStructureRtl = 0;
